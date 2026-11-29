@@ -1417,7 +1417,7 @@ public class DrawerView extends FrameLayout {
         ((PillStrip) tabBar).endDrag();
         if (toChip instanceof TextView) ((TextView) toChip).setTextColor(pal.accent);
         if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.subtext);
-        android.graphics.Bitmap pic = snaps.get(key);
+        android.graphics.Bitmap pic = picFor(key);
         // an even, unhurried glide for whatever distance is left (no fast snap, no overshoot)
         long ms = Anim.dur(getContext(), Math.max(380, Math.round(520 * (1f - Math.min(0.5f, done)))));
         final android.animation.TimeInterpolator ease = Anim.EASE_IN_OUT;
@@ -1479,7 +1479,7 @@ public class DrawerView extends FrameLayout {
         box.setTranslationX(tx);
         if (dir != swipeDir) {
             swipeDir = dir;
-            android.graphics.Bitmap pic = edge ? null : snaps.get(keys.get(next));
+            android.graphics.Bitmap pic = edge ? null : picFor(keys.get(next));
             peek.setImageBitmap(pic);
             peek.setVisibility(pic != null ? VISIBLE : GONE);
         }
@@ -1511,10 +1511,17 @@ public class DrawerView extends FrameLayout {
         }, 900); // after the list's own entrance animation
     }
 
+    /** The neighbour's picture, drawn right now if it isn't ready yet: the swipe never shows an empty drawer. */
+    private android.graphics.Bitmap picFor(String key) {
+        android.graphics.Bitmap b = snaps.get(key);
+        if (b == null && grid.getWidth() > 0 && box.getHeight() > 0) { prerender(key); b = snaps.get(key); }
+        return b;
+    }
+
     private void keepSnap(String key, android.graphics.Bitmap b) {
         snaps.remove(key);
         snaps.put(key, b);
-        while (snaps.size() > 6) { String k = snaps.keySet().iterator().next(); snaps.remove(k); }
+        while (snaps.size() > 8) { String k = snaps.keySet().iterator().next(); snaps.remove(k); }
     }
 
     /** While the drawer is open and idle, draw a picture of each other tab (one per idle moment), so the very first
@@ -1526,9 +1533,6 @@ public class DrawerView extends FrameLayout {
                 if (!open || searchMode || selecting || box.getTranslationX() != 0 || grid.getWidth() == 0) return false;
                 for (String key : tabKeys()) {
                     if (key.equals(tab) || snaps.containsKey(key)) continue;
-                    boolean hasWidgets = false;
-                    for (DrawerGrid.W w : allWidgets()) if (key.equals(w.tab)) hasWidgets = true;
-                    if (hasWidgets) continue; // widgets can't be drawn off screen: that tab gets its picture once you open it
                     prerender(key);
                     postDelayed(new Runnable() { @Override public void run() { prerenderNext(); } }, 120);
                     return false;

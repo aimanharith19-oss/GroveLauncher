@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.65.2
+- App drawer tab swipe never goes blank: the next tab (including tabs with widgets) is always drawn and slides in beside the current one, instead of fading out to an empty drawer first.
+
 ### What's new in 1.65.1
 - **Drawer tab swipe slides the real next tab in, every time**: while the drawer sits open the launcher quietly draws each tab once in the background, so even the first swipe to a tab shows its apps sliding in beside your finger (before, a tab you hadn't opened yet just faded in). When the swipe lands, the picture stays on top while the real list is built underneath and then melts away, so there's no pop or jump at the end. Pictures are sharper too.
 
