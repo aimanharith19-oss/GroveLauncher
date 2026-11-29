@@ -536,6 +536,49 @@ public class DrawerView extends FrameLayout {
         List<DrawerGroups.Group> folders = DrawerGroups.foldersIn(allFolders, folderTab());
         if ((tab.equals("work") || tab.equals("personal")) && !repo.hasWorkProfile()) tab = "all";
 
+        List<Object> items = computeItems(c, repo, q, tabs, folders);
+        int listStart = lastListStart;
+        Set<String> inTab = lastInTab ? new HashSet<String>() : null;
+        String sort = Prefs.drawerSort(c);
+        flat = items;
+        boolean withWidgets = q.isEmpty();
+        buildSections(items, q.isEmpty() && "az".equals(sort), listStart);
+        if (!withWidgets && grid.isEditing()) grid.finishEdit();
+        // While searching the grid is hidden (results show instead), so don't rebuild it on every keystroke.
+        if (q.isEmpty() || selecting) grid.setData(items, withWidgets ? widgets() : new ArrayList<DrawerGrid.W>(), cols(), rowHeight());
+        empty.setText(q.isEmpty() ? (inTab != null ? "This tab is empty — long-press the tab to add apps" : "No apps")
+                : "No apps match “" + q + "”");
+        empty.setVisibility(items.isEmpty() && q.isEmpty() ? VISIBLE : GONE);
+        searchEverywhere.setVisibility(GONE);
+        wave.setLetters(q.isEmpty() && "az".equals(sort) ? sections : new String[0]);
+        buildTabs(tabs, repo.hasWorkProfile());
+        buildFrequent();
+        updateSelectBar();
+        clearBtn.setVisibility(search.length() > 0 ? VISIBLE : GONE);
+        boolean nowSearching = !q.isEmpty() && !selecting;
+        acrylic.setSource(nowSearching ? inline : box);
+        acrylic.setShadow(nowSearching ? (inline.canScrollUp() ? 1f : 0f) : scroll.getScrollY() / (float) Ui.dp(getContext(), 24));
+        if (nowSearching) {
+            inline.setVisibility(VISIBLE);
+            box.setVisibility(GONE);
+            tabScroll.setVisibility(GONE);
+            frequent.setVisibility(GONE);
+            if (!searchMode) inline.scrollToTop();
+            inline.queryChanged();
+        } else {
+            inline.setVisibility(GONE);
+            box.setVisibility(VISIBLE);
+        }
+        searchMode = nowSearching;
+        if (nowSearching && collapse > 0f) animateCollapse(0f);
+        updateTabRow();
+    }
+
+    private int lastListStart;
+    private boolean lastInTab;
+
+    /** The drawer's items for the current tab (folders, favourites, new apps, then the rest), for a search query or none. */
+    private List<Object> computeItems(Context c, final AppRepository repo, String q, List<DrawerGroups.Group> tabs, List<DrawerGroups.Group> folders) {
         List<AppInfo> apps = new ArrayList<>();
         Set<String> inTab = null;
         if (tab.startsWith("t")) inTab = new HashSet<>(DrawerGroups.find(tabs, parseId(tab)).apps);
@@ -636,38 +679,9 @@ public class DrawerView extends FrameLayout {
             for (AppInfo a : apps) if (!inFolders.contains(a.key) && !favKeys.contains(a.key)) items.add(a);
             newApps = new HashSet<>();
         }
-        flat = items;
-        boolean withWidgets = q.isEmpty();
-        buildSections(items, q.isEmpty() && "az".equals(sort), listStart);
-        if (!withWidgets && grid.isEditing()) grid.finishEdit();
-        // While searching the grid is hidden (results show instead), so don't rebuild it on every keystroke.
-        if (q.isEmpty() || selecting) grid.setData(items, withWidgets ? widgets() : new ArrayList<DrawerGrid.W>(), cols(), rowHeight());
-        empty.setText(q.isEmpty() ? (inTab != null ? "This tab is empty — long-press the tab to add apps" : "No apps")
-                : "No apps match “" + q + "”");
-        empty.setVisibility(items.isEmpty() && q.isEmpty() ? VISIBLE : GONE);
-        searchEverywhere.setVisibility(GONE);
-        wave.setLetters(q.isEmpty() && "az".equals(sort) ? sections : new String[0]);
-        buildTabs(tabs, repo.hasWorkProfile());
-        buildFrequent();
-        updateSelectBar();
-        clearBtn.setVisibility(search.length() > 0 ? VISIBLE : GONE);
-        boolean nowSearching = !q.isEmpty() && !selecting;
-        acrylic.setSource(nowSearching ? inline : box);
-        acrylic.setShadow(nowSearching ? (inline.canScrollUp() ? 1f : 0f) : scroll.getScrollY() / (float) Ui.dp(getContext(), 24));
-        if (nowSearching) {
-            inline.setVisibility(VISIBLE);
-            box.setVisibility(GONE);
-            tabScroll.setVisibility(GONE);
-            frequent.setVisibility(GONE);
-            if (!searchMode) inline.scrollToTop();
-            inline.queryChanged();
-        } else {
-            inline.setVisibility(GONE);
-            box.setVisibility(VISIBLE);
-        }
-        searchMode = nowSearching;
-        if (nowSearching && collapse > 0f) animateCollapse(0f);
-        updateTabRow();
+        lastListStart = listStart;
+        lastInTab = inTab != null;
+        return items;
     }
 
     private void buildSections(List<Object> items, boolean on, int start) {
@@ -1275,6 +1289,7 @@ public class DrawerView extends FrameLayout {
         // rebuilding the grid waits for the slide to finish, so the swipe itself stays smooth
         if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 540 : Anim.calm(c) ? 400 : 280));
         revealList();
+        snaps.clear(); // fresh pictures each time it opens (apps may have changed)
         snapLater();
         if (focusSearch || Prefs.sp(c).getBoolean("drawer_keyboard", false)) expandSearch(true);
     }
@@ -1421,8 +1436,15 @@ public class DrawerView extends FrameLayout {
                         box.setTranslationX(0);
                         box.setAlpha(1f);
                         if (peek.getVisibility() == VISIBLE) {
-                            peek.setVisibility(GONE);
-                            peek.setImageBitmap(null);
+                            // the picture stays on top while the real list is built and drawn underneath, then melts away:
+                            // no pop or jump when the swipe lands
+                            postOnAnimation(new Runnable() { @Override public void run() { postOnAnimation(new Runnable() {
+                                @Override public void run() {
+                                    peek.animate().alpha(0f).setDuration(Anim.dur(getContext(), 140)).withEndAction(new Runnable() {
+                                        @Override public void run() { peek.setVisibility(GONE); peek.setImageBitmap(null); peek.setAlpha(1f); }
+                                    }).start();
+                                }
+                            }); } });
                         } else {
                             // no picture of that tab yet: a gentle cross-fade rather than a second slide (that read as a bounce)
                             box.setTranslationX(dir * w * 0.12f);
@@ -1469,6 +1491,8 @@ public class DrawerView extends FrameLayout {
     }
 
     /** Keep a small picture of this tab (at the top of its list) so a swipe can show it sliding in. */
+    private static final float SNAP = 0.6f;
+
     private void snapLater() {
         postDelayed(new Runnable() {
             @Override public void run() {
@@ -1476,16 +1500,78 @@ public class DrawerView extends FrameLayout {
                 int w = box.getWidth(), h = box.getHeight();
                 if (w == 0 || h == 0) return;
                 try {
-                    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w / 2, h / 2, android.graphics.Bitmap.Config.ARGB_8888);
+                    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.round(w * SNAP), Math.round(h * SNAP), android.graphics.Bitmap.Config.ARGB_8888);
                     android.graphics.Canvas cv = new android.graphics.Canvas(b);
-                    cv.scale(0.5f, 0.5f);
+                    cv.scale(SNAP, SNAP);
                     box.draw(cv);
-                    snaps.remove(tab);
-                    snaps.put(tab, b);
-                    while (snaps.size() > 6) { String k = snaps.keySet().iterator().next(); snaps.remove(k); }
+                    keepSnap(tab, b);
                 } catch (Throwable ignored) { }
+                prerenderNext();
             }
         }, 900); // after the list's own entrance animation
+    }
+
+    private void keepSnap(String key, android.graphics.Bitmap b) {
+        snaps.remove(key);
+        snaps.put(key, b);
+        while (snaps.size() > 6) { String k = snaps.keySet().iterator().next(); snaps.remove(k); }
+    }
+
+    /** While the drawer is open and idle, draw a picture of each other tab (one per idle moment), so the very first
+     *  swipe to any tab already slides the real next tab in beside the list. */
+    private void prerenderNext() {
+        if (!open) return;
+        android.os.Looper.myQueue().addIdleHandler(new android.os.MessageQueue.IdleHandler() {
+            @Override public boolean queueIdle() {
+                if (!open || searchMode || selecting || box.getTranslationX() != 0 || grid.getWidth() == 0) return false;
+                for (String key : tabKeys()) {
+                    if (key.equals(tab) || snaps.containsKey(key)) continue;
+                    boolean hasWidgets = false;
+                    for (DrawerGrid.W w : allWidgets()) if (key.equals(w.tab)) hasWidgets = true;
+                    if (hasWidgets) continue; // widgets can't be drawn off screen: that tab gets its picture once you open it
+                    prerender(key);
+                    postDelayed(new Runnable() { @Override public void run() { prerenderNext(); } }, 120);
+                    return false;
+                }
+                return false;
+            }
+        });
+    }
+
+    private void prerender(String key) {
+        Context c = getContext();
+        String was = tab;
+        Set<String> wasNew = newApps;
+        int wasStart = lastListStart;
+        boolean wasIn = lastInTab;
+        try {
+            tab = key;
+            List<DrawerGroups.Group> tabs = DrawerGroups.tabs(c), allFolders = DrawerGroups.folders(c);
+            List<Object> items = computeItems(c, AppRepository.get(c), "", tabs, DrawerGroups.foldersIn(allFolders, folderTab()));
+            DrawerGrid g = new DrawerGrid(c, gridHost);
+            g.setData(items, new ArrayList<DrawerGrid.W>(), cols(), rowHeight());
+            int gw = grid.getWidth();
+            g.measure(MeasureSpec.makeMeasureSpec(gw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            g.layout(0, 0, gw, g.getMeasuredHeight());
+            int w = box.getWidth(), h = box.getHeight();
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.round(w * SNAP), Math.round(h * SNAP), android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(b);
+            cv.scale(SNAP, SNAP);
+            // where the list starts inside the drawer (below the header; the "frequent" row only shows on All)
+            float gx = scroll.getLeft() + scrollContent.getLeft() + grid.getLeft();
+            float gy = scroll.getTop() + scrollContent.getTop() + grid.getTop()
+                    - (frequent.getVisibility() == VISIBLE && !"all".equals(key) ? frequent.getHeight() : 0);
+            cv.translate(gx, gy);
+            g.draw(cv);
+            g.removeAllViews();
+            keepSnap(key, b);
+        } catch (Throwable ignored) {
+        } finally {
+            tab = was;
+            newApps = wasNew;
+            lastListStart = wasStart;
+            lastInTab = wasIn;
+        }
     }
 
     // ------------------------------------------------------------------ swipe down to close, pinch to resize
