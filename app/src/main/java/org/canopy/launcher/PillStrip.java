@@ -41,7 +41,7 @@ final class PillStrip extends LinearLayout {
         dragging = true;
         if (anim != null) anim.cancel();
         if (b == null || !rectOf(b, to)) to.set(from);
-        lerp(cur, from, to, t);
+        stretch(cur, from, to, t);
         has = true;
         invalidate();
     }
@@ -63,17 +63,31 @@ final class PillStrip extends LinearLayout {
         from.set(cur);
         endRect.set(to);
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(Anim.dur(getContext(), 560)); // slow and smooth, like YouTube's
-        anim.setInterpolator(Anim.EASE_IN_OUT); // even glide, no fast snap or overshoot
+        anim.setDuration(Anim.dur(getContext(), 480));
+        anim.setInterpolator(new android.view.animation.LinearInterpolator()); // the easing lives in stretch()
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator v) {
-                lerp(cur, from, endRect, (float) v.getAnimatedValue());
+                stretch(cur, from, endRect, (float) v.getAnimatedValue());
                 invalidate();
             }
         });
         anim.start();
     }
     private final RectF endRect = new RectF();
+
+    private static final android.view.animation.Interpolator EDGE = new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
+
+    /** Stretchy pill: the edge facing the new tab leaves first and the other edge catches up, so the pill
+     *  stretches toward the tab and then shrinks into it. */
+    private static void stretch(RectF out, RectF a, RectF b, float t) {
+        float lead = EDGE.getInterpolation(Math.min(1f, t / 0.7f));
+        float trail = EDGE.getInterpolation(Math.max(0f, (t - 0.3f) / 0.7f));
+        float mid = EDGE.getInterpolation(t);
+        boolean right = b.centerX() >= a.centerX();
+        float l = a.left + (b.left - a.left) * (right ? trail : lead);
+        float r = a.right + (b.right - a.right) * (right ? lead : trail);
+        out.set(l, a.top + (b.top - a.top) * mid, r, a.bottom + (b.bottom - a.bottom) * mid);
+    }
 
     private static void lerp(RectF out, RectF a, RectF b, float t) {
         out.set(a.left + (b.left - a.left) * t, a.top + (b.top - a.top) * t, a.right + (b.right - a.right) * t, a.bottom + (b.bottom - a.bottom) * t);
