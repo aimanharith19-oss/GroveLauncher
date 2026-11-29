@@ -77,8 +77,10 @@ public class DrawerView extends FrameLayout {
     private final TextView selectCount;
     private final HorizontalScrollView tabScroll;
     // ---- YouTube-style tab paging: the list follows the finger, the next tab slides in beside it, the pill slides along
-    private ImageView peek;                       // a picture of the neighbouring tab, slid in beside the list
-    private final java.util.LinkedHashMap<String, android.graphics.Bitmap> snaps = new java.util.LinkedHashMap<>();
+    private FrameLayout peek;                     // the neighbouring tab's real list, slid in beside the current one
+    private LinearLayout peekContent, peekFreq;
+    private DrawerGrid peekGrid;
+    private String peekKey;
     private int swipeDir;                         // +1 = towards the next tab, -1 = previous
     private int keepScroll = -1; // where the strip was before it was rebuilt (a rebuild would jump it to the start)
     private View revealTab; // the selected tab: shown in full once the strip has been laid out
@@ -270,8 +272,15 @@ public class DrawerView extends FrameLayout {
         box.addView(wave, new LayoutParams(-1, -1));
         scroll.setVerticalScrollBarEnabled(false);
         stack.addView(box, new LayoutParams(-1, -1));
-        peek = new ImageView(c);
-        peek.setScaleType(ImageView.ScaleType.FIT_XY);
+        peek = new FrameLayout(c);
+        peekContent = new LinearLayout(c);
+        peekContent.setOrientation(LinearLayout.VERTICAL);
+        peekFreq = new LinearLayout(c);
+        peekFreq.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
+        peekContent.addView(peekFreq, new LinearLayout.LayoutParams(-1, -2));
+        peekGrid = new DrawerGrid(c, gridHost);
+        peekContent.addView(peekGrid, new LinearLayout.LayoutParams(-1, -2));
+        peek.addView(peekContent, new LayoutParams(-1, -2));
         peek.setVisibility(GONE);
         stack.addView(peek, new LayoutParams(-1, -1));
         stack.addView(acrylic, new LayoutParams(-1, -2, Gravity.TOP));
@@ -819,7 +828,9 @@ public class DrawerView extends FrameLayout {
         }, 150);
     }
 
-    private void buildFrequent() {
+    private void buildFrequent() { fillFrequent(frequent, tab); }
+
+    private void fillFrequent(LinearLayout frequent, String tab) {
         frequent.removeAllViews();
         boolean show = Prefs.drawerFrequent(getContext()) && search.length() == 0 && "az".equals(Prefs.drawerSort(getContext()))
                 && "all".equals(tab) && !selecting;
@@ -1289,8 +1300,7 @@ public class DrawerView extends FrameLayout {
         // rebuilding the grid waits for the slide to finish, so the swipe itself stays smooth
         if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 540 : Anim.calm(c) ? 400 : 280));
         revealList();
-        snaps.clear(); // fresh pictures each time it opens (apps may have changed)
-        snapLater();
+        clearPeek();
         if (focusSearch || Prefs.sp(c).getBoolean("drawer_keyboard", false)) expandSearch(true);
     }
 
@@ -1406,68 +1416,49 @@ public class DrawerView extends FrameLayout {
         goToTab(keys.get(next), dir, Math.abs(box.getTranslationX()) / Math.max(1f, box.getWidth()));
     }
 
-    /** Slide to another tab: the list moves out, the next one (its picture, then the real list) moves in, the pill follows. */
+    /** Slide to another tab: both real lists move together (the next one is fully built before it shows), the pill follows. */
     private void goToTab(final String key, final int dir, float done) {
         final float w = Math.max(1, box.getWidth());
         if (Anim.haptics(getContext())) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
         final View fromChip = chipFor(tab);
         final View toChip = chipFor(key);
-        // the pill glides now; the strip is rebuilt when the list lands and the pill simply carries on to the same spot
         ((PillStrip) tabBar).select(toChip);
         ((PillStrip) tabBar).endDrag();
         if (toChip instanceof TextView) ((TextView) toChip).setTextColor(pal.accent);
         if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.subtext);
-        android.graphics.Bitmap pic = picFor(key);
-        // an even, unhurried glide for whatever distance is left (no fast snap, no overshoot)
-        long ms = Anim.dur(getContext(), Math.max(380, Math.round(520 * (1f - Math.min(0.5f, done)))));
-        final android.animation.TimeInterpolator ease = Anim.EASE_IN_OUT;
-        if (pic != null) {
-            peek.setImageBitmap(pic);
-            peek.setVisibility(VISIBLE);
+        long ms = Anim.dur(getContext(), Math.max(280, Math.round(400 * (1f - Math.min(0.6f, done)))));
+        final android.animation.TimeInterpolator ease = Anim.STANDARD;
+        box.animate().cancel();
+        peek.animate().cancel();
+        box.setAlpha(1f);
+        if (showPeek(key)) {
             peek.setTranslationX(box.getTranslationX() + dir * w);
             peek.animate().translationX(0).setDuration(ms).setInterpolator(ease).start();
         }
-        box.animate().translationX(-dir * w * (pic != null ? 1f : 0.25f)).alpha(pic != null ? 1f : 0f).setDuration(pic != null ? ms : ms / 2).setInterpolator(ease)
+        box.animate().translationX(-dir * w).setDuration(ms).setInterpolator(ease)
                 .withEndAction(new Runnable() {
                     @Override public void run() {
                         tab = key;
-                        refresh();
+                        refresh();            // the real list now shows exactly what the neighbour showed, in the same spot
                         scroll.scrollTo(0, 0);
                         box.setTranslationX(0);
-                        box.setAlpha(1f);
-                        if (peek.getVisibility() == VISIBLE) {
-                            // the picture stays on top while the real list is built and drawn underneath, then melts away:
-                            // no pop or jump when the swipe lands
-                            postOnAnimation(new Runnable() { @Override public void run() { postOnAnimation(new Runnable() {
-                                @Override public void run() {
-                                    peek.animate().alpha(0f).setDuration(Anim.dur(getContext(), 140)).withEndAction(new Runnable() {
-                                        @Override public void run() { peek.setVisibility(GONE); peek.setImageBitmap(null); peek.setAlpha(1f); }
-                                    }).start();
-                                }
-                            }); } });
-                        } else {
-                            // no picture of that tab yet: a gentle cross-fade rather than a second slide (that read as a bounce)
-                            box.setTranslationX(dir * w * 0.12f);
-                            box.setAlpha(0f);
-                            box.animate().translationX(0).alpha(1f).setDuration(Anim.dur(getContext(), 360)).setInterpolator(ease).start();
-                        }
+                        clearPeek();
                         acrylic.invalidate();
-                        snapLater();
                     }
                 }).start();
     }
 
     private void settleBack() {
         final float w = Math.max(1, box.getWidth());
-        long ms = Anim.dur(getContext(), 380);
-        box.animate().translationX(0).alpha(1f).setDuration(ms).setInterpolator(Anim.EASE_IN_OUT).start();
+        long ms = Anim.dur(getContext(), 300);
+        box.animate().translationX(0).alpha(1f).setDuration(ms).setInterpolator(Anim.STANDARD).start();
         if (peek.getVisibility() == VISIBLE)
-            peek.animate().translationX(swipeDir * w).setDuration(ms).setInterpolator(Anim.EASE_IN_OUT)
-                    .withEndAction(new Runnable() { @Override public void run() { peek.setVisibility(GONE); peek.setImageBitmap(null); } }).start();
+            peek.animate().translationX(swipeDir * w).setDuration(ms).setInterpolator(Anim.STANDARD)
+                    .withEndAction(new Runnable() { @Override public void run() { clearPeek(); } }).start();
         ((PillStrip) tabBar).endDrag();
     }
 
-    /** While dragging: put the neighbour's picture beside the list and slide the pill part of the way. */
+    /** While dragging: the neighbour's real list sits right beside this one and both follow the finger. */
     private void dragTabs(float dx) {
         final float w = Math.max(1, box.getWidth());
         List<String> keys = tabKeys();
@@ -1479,70 +1470,16 @@ public class DrawerView extends FrameLayout {
         box.setTranslationX(tx);
         if (dir != swipeDir) {
             swipeDir = dir;
-            android.graphics.Bitmap pic = edge ? null : picFor(keys.get(next));
-            peek.setImageBitmap(pic);
-            peek.setVisibility(pic != null ? VISIBLE : GONE);
+            if (edge) clearPeek(); else showPeek(keys.get(next));
         }
         if (peek.getVisibility() == VISIBLE) peek.setTranslationX(tx + dir * w);
-        else if (!edge) box.setAlpha(1f - Math.min(0.5f, Math.abs(dx) / w));
         acrylic.invalidate();
-        // the pill follows the finger
         ((PillStrip) tabBar).drag(chipFor(tab), edge ? null : chipFor(keys.get(next)), Math.min(1f, Math.abs(dx) / w));
     }
 
-    /** Keep a small picture of this tab (at the top of its list) so a swipe can show it sliding in. */
-    private static final float SNAP = 0.6f;
-
-    private void snapLater() {
-        postDelayed(new Runnable() {
-            @Override public void run() {
-                if (!open || searchMode || selecting || scroll.getScrollY() != 0 || box.getTranslationX() != 0) return;
-                int w = box.getWidth(), h = box.getHeight();
-                if (w == 0 || h == 0) return;
-                try {
-                    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.round(w * SNAP), Math.round(h * SNAP), android.graphics.Bitmap.Config.ARGB_8888);
-                    android.graphics.Canvas cv = new android.graphics.Canvas(b);
-                    cv.scale(SNAP, SNAP);
-                    box.draw(cv);
-                    keepSnap(tab, b);
-                } catch (Throwable ignored) { }
-                prerenderNext();
-            }
-        }, 900); // after the list's own entrance animation
-    }
-
-    /** The neighbour's picture, drawn right now if it isn't ready yet: the swipe never shows an empty drawer. */
-    private android.graphics.Bitmap picFor(String key) {
-        android.graphics.Bitmap b = snaps.get(key);
-        if (b == null && grid.getWidth() > 0 && box.getHeight() > 0) { prerender(key); b = snaps.get(key); }
-        return b;
-    }
-
-    private void keepSnap(String key, android.graphics.Bitmap b) {
-        snaps.remove(key);
-        snaps.put(key, b);
-        while (snaps.size() > 8) { String k = snaps.keySet().iterator().next(); snaps.remove(k); }
-    }
-
-    /** While the drawer is open and idle, draw a picture of each other tab (one per idle moment), so the very first
-     *  swipe to any tab already slides the real next tab in beside the list. */
-    private void prerenderNext() {
-        if (!open) return;
-        android.os.Looper.myQueue().addIdleHandler(new android.os.MessageQueue.IdleHandler() {
-            @Override public boolean queueIdle() {
-                if (!open || searchMode || selecting || box.getTranslationX() != 0 || grid.getWidth() == 0) return false;
-                for (String key : tabKeys()) {
-                    if (key.equals(tab) || snaps.containsKey(key)) continue;
-                    prerender(key);
-                    postDelayed(new Runnable() { @Override public void run() { prerenderNext(); } }, 120);
-                    return false;
-                }
-                return false;
-            }
-        });
-    }
-
-    private void prerender(String key) {
+    /** Builds the other tab's list (same layout, padding and widgets as the real one) beside the current list. */
+    private boolean showPeek(String key) {
+        if (key.equals(peekKey) && peek.getVisibility() == VISIBLE) return true;
         Context c = getContext();
         String was = tab;
         Set<String> wasNew = newApps;
@@ -1552,30 +1489,34 @@ public class DrawerView extends FrameLayout {
             tab = key;
             List<DrawerGroups.Group> tabs = DrawerGroups.tabs(c), allFolders = DrawerGroups.folders(c);
             List<Object> items = computeItems(c, AppRepository.get(c), "", tabs, DrawerGroups.foldersIn(allFolders, folderTab()));
-            DrawerGrid g = new DrawerGrid(c, gridHost);
-            g.setData(items, new ArrayList<DrawerGrid.W>(), cols(), rowHeight());
-            int gw = grid.getWidth();
-            g.measure(MeasureSpec.makeMeasureSpec(gw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            g.layout(0, 0, gw, g.getMeasuredHeight());
-            int w = box.getWidth(), h = box.getHeight();
-            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.round(w * SNAP), Math.round(h * SNAP), android.graphics.Bitmap.Config.ARGB_8888);
-            android.graphics.Canvas cv = new android.graphics.Canvas(b);
-            cv.scale(SNAP, SNAP);
-            // where the list starts inside the drawer (below the header; the "frequent" row only shows on All)
-            float gx = scroll.getLeft() + scrollContent.getLeft() + grid.getLeft();
-            float gy = scroll.getTop() + scrollContent.getTop() + grid.getTop()
-                    - (frequent.getVisibility() == VISIBLE && !"all".equals(key) ? frequent.getHeight() : 0);
-            cv.translate(gx, gy);
-            g.draw(cv);
-            g.removeAllViews();
-            keepSnap(key, b);
-        } catch (Throwable ignored) {
+            List<DrawerGrid.W> ws = widgets();
+            peekContent.setPadding(scrollContent.getPaddingLeft(), scroll.getPaddingTop(), scrollContent.getPaddingRight(), 0);
+            peekGrid.setPadding(grid.getPaddingLeft(), grid.getPaddingTop(), grid.getPaddingRight(), grid.getPaddingBottom());
+            peekGrid.setData(items, ws, cols(), rowHeight());
+            fillFrequent(peekFreq, key);
+        } catch (Throwable t) {
+            tab = was;
+            clearPeek();
+            return false;
         } finally {
             tab = was;
             newApps = wasNew;
             lastListStart = wasStart;
             lastInTab = wasIn;
         }
+        peekKey = key;
+        peek.setAlpha(1f);
+        peek.setVisibility(VISIBLE);
+        return true;
+    }
+
+    private void clearPeek() {
+        peek.animate().cancel();
+        peek.setVisibility(GONE);
+        peek.setTranslationX(0);
+        peekKey = null;
+        peekGrid.setData(new ArrayList<Object>(), new ArrayList<DrawerGrid.W>(), cols(), Math.max(1, rowHeight()));
+        peekFreq.removeAllViews();
     }
 
     // ------------------------------------------------------------------ swipe down to close, pinch to resize
