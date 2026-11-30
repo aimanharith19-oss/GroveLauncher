@@ -118,10 +118,10 @@ public class DrawerView extends FrameLayout {
         searchBar = header;
         header.setGravity(Gravity.CENTER_VERTICAL);
         // Same design as the tab names: a flat soft pill, tab colours and type
-        header.setBackground(Ui.round(Ui.alpha(pal.accent, 0x1F), Ui.dp(c, 20)));
+        header.setBackground(pal.guard ? Ui.control(c, 0, 20) : Ui.round(Ui.alpha(pal.accent, 0x1F), Ui.dp(c, 20)));
         header.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 4), 0);
         ImageView glass = new ImageView(c);
-        glass.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.accent));
+        glass.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.guard ? pal.subtext : pal.accent));
         header.addView(glass, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
         search = new EditText(c);
         Ui.tintField(c, search);
@@ -164,7 +164,7 @@ public class DrawerView extends FrameLayout {
         tabBar = new PillStrip(c);
         android.graphics.drawable.GradientDrawable tabPill = new android.graphics.drawable.GradientDrawable();
         tabPill.setColor(Ui.alpha(pal.accent, 0x2E));
-        tabPill.setCornerRadius(Ui.dp(c, 20));
+        tabPill.setCornerRadius(Ui.radius(c, true, 20));
         ((PillStrip) tabBar).setPill(tabPill, false);
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
@@ -296,7 +296,7 @@ public class DrawerView extends FrameLayout {
         // Multi-select action bar (Nova-style batch actions)
         selectBar = new LinearLayout(c);
         selectBar.setGravity(Gravity.CENTER_VERTICAL);
-        selectBar.setBackground(Ui.round(pal.surface, Ui.dp(c, 24)));
+        selectBar.setBackground(Ui.layer(c, pal.surface, 24));
         selectBar.setElevation(Ui.dp(c, 8));
         selectBar.setPadding(Ui.dp(c, 16), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
         selectCount = Ui.text(c, "", 15, pal.text);

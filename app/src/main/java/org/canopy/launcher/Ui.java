@@ -48,7 +48,9 @@ public final class Ui {
 
     public static final class Palette {
         public int bg, surface, surfaceAlt, text, subtext, divider, accent, onAccent;
-        public boolean night;
+        /** Groveguard (Windows 11) look: hairline outlines, subtle fills, press tint. */
+        public int stroke, subtle, ctrlStroke, press;
+        public boolean night, guard;
     }
 
     private static Palette cached;
@@ -152,6 +154,22 @@ public final class Ui {
         if (p.night) { p.text = 0xFFFFFFFF; p.subtext = 0xFFD2D6D3; }
         else { p.text = 0xFF0B0C0C; p.subtext = 0xFF3B403D; }
         p.accent = Prefs.accent(c);
+        p.guard = Prefs.guardStyle(c);
+        if (p.guard) { // Groveguard: Mica background, layered cards, Fluent greys
+            if (p.night) {
+                p.bg = 0xFF202020; p.surface = 0xFF2B2B2B; p.surfaceAlt = 0xFF323232;
+                p.text = 0xFFFFFFFF; p.subtext = 0xFFC5C5C5; p.divider = 0x14FFFFFF;
+                p.stroke = 0x14FFFFFF; p.subtle = 0x0FFFFFFF; p.ctrlStroke = 0x18FFFFFF; p.press = 0x14FFFFFF;
+                p.accent = mix(p.accent, 0xFFFFFFFF, 0.28f);
+            } else {
+                p.bg = 0xFFF3F3F3; p.surface = 0xFFFBFBFB; p.surfaceAlt = 0xFFFFFFFF;
+                p.text = 0xFF1B1B1B; p.subtext = 0xFF5F5F5F; p.divider = 0x14000000;
+                p.stroke = 0x14000000; p.subtle = 0xB3FFFFFF; p.ctrlStroke = 0x1F000000; p.press = 0x0F000000;
+                p.accent = mix(p.accent, 0xFF000000, 0.18f);
+            }
+        } else {
+            p.stroke = 0; p.subtle = p.surfaceAlt; p.ctrlStroke = 0; p.press = 0x22888888;
+        }
         p.onAccent = isLight(p.accent) ? 0xFF101010 : 0xFFFFFFFF;
         return p;
     }
@@ -233,6 +251,88 @@ public final class Ui {
     /** Matching soft shadow for that text. */
     public static int onWallpaperShadow(Context c) { return wallpaperIsLight(c) ? 0x55FFFFFF : 0x99000000; }
 
+    public static int mix(int a, int b, float t) {
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF, br = (b >> 16) & 0xFF, bgc = (b >> 8) & 0xFF, bb = b & 0xFF;
+        return 0xFF000000 | (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bgc - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
+    }
+
+    // ------------------------------------------------------------------ Groveguard (Windows 11 / Fluent) pieces
+
+    public static boolean guard(Context c) { return palette(c).guard; }
+
+    /** Corner radius: Fluent's (8dp cards, 4dp controls) in the Groveguard look, else the given Material one. */
+    public static float radius(Context c, boolean control, float materialDp) {
+        return dp(c, guard(c) ? (control ? 4 : 8) : materialDp);
+    }
+
+    /** A card: Groveguard = fill + 8dp corners + hairline border; Material You = the given rounding, no border. */
+    public static GradientDrawable layer(Context c, int color, float materialDp) {
+        Palette p = palette(c);
+        GradientDrawable g = round(color, radius(c, false, materialDp));
+        if (p.guard) g.setStroke(Math.max(1, dp(c, 1) / 2), p.stroke);
+        return g;
+    }
+
+    /** Same, pressable. */
+    public static Drawable layerPress(Context c, int color, float materialDp) {
+        Palette p = palette(c);
+        float r = radius(c, false, materialDp);
+        return new RippleDrawable(ColorStateList.valueOf(p.guard ? p.press : 0x33888888), layer(c, color, materialDp), round(0xFFFFFFFF, r));
+    }
+
+    /** Fluent text box / control: subtle fill, 4dp corners, hairline; Material: soft rounded fill. */
+    public static GradientDrawable control(Context c, int materialColor, float materialDp) {
+        Palette p = palette(c);
+        if (!p.guard) return round(materialColor, dp(c, materialDp));
+        GradientDrawable g = round(p.subtle, dp(c, 4));
+        g.setStroke(Math.max(1, dp(c, 1) / 2), p.ctrlStroke);
+        return g;
+    }
+
+    // colour families for icon tiles (as Groveguard): {light fg, light bg, dark fg, dark bg}
+    private static final int[][] TONES = {
+            {0xFF0F7B3F, 0xFFD7EFE1, 0xFF5BD38F, 0xFF1F3D2B}, {0xFF0063B1, 0xFFDBEAF7, 0xFF6CB8FF, 0xFF14304A},
+            {0xFF6B4BB8, 0xFFE8E1F7, 0xFFB9A0FF, 0xFF2F2648}, {0xFFB85C00, 0xFFFDEBD6, 0xFFFFB35C, 0xFF3E2B14},
+            {0xFFC42B1C, 0xFFFBE0DD, 0xFFFF8A7A, 0xFF43201C}};
+
+    /** {fg, bg} for an icon, picked from what the icon shows (as Groveguard does). */
+    public static int[] tone(Context c, int res) {
+        String n;
+        try { n = c.getResources().getResourceEntryName(res); } catch (Exception e) { n = ""; }
+        int f;
+        if (n.matches(".*(block|close|delete|bug|danger|hide|fire|deny|ban|reset).*")) f = 4;
+        else if (n.matches(".*(lock|key|privacy|eye|finger|palette|layers|wallpaper).*")) f = 2;
+        else if (n.matches(".*(globe|wifi|dns|net|cloud|link|web|feed|search|shortcut).*")) f = 1;
+        else if (n.matches(".*(batt|bolt|warn|bell|clock|history|time|motion|gesture|refresh|backup).*")) f = 3;
+        else if (n.matches(".*(shield|check|scan|safe|home|apps|dock|widgets|folder|resize).*")) f = 0;
+        else f = Math.abs(n.hashCode()) % 5;
+        int[] t = TONES[f];
+        return palette(c).night ? new int[]{t[2], t[3]} : new int[]{t[0], t[1]};
+    }
+
+    /** Rounded icon tile in its meaning colour (Groveguard's settings icons). */
+    public static android.widget.FrameLayout badge(Context c, int res, int sizeDp) {
+        int[] t = tone(c, res);
+        boolean night = palette(c).night;
+        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
+        f.setBackground(round(t[1], dp(c, sizeDp >= 40 ? 8 : 6)));
+        int s = Math.round(sizeDp * 0.5f);
+        ImageView iv = new ImageView(c);
+        iv.setImageDrawable(tinted(c, res, night ? mix(t[0], 0xFFFFFFFF, 0.3f) : t[0]));
+        f.addView(iv, new android.widget.FrameLayout.LayoutParams(dp(c, s), dp(c, s), Gravity.CENTER));
+        return f;
+    }
+
+    /** Fluent toggle colours: accent track with a contrasting knob when on, grey when off. */
+    public static void tintSwitch(Context c, android.widget.Switch s) {
+        Palette p = palette(c);
+        if (!p.guard) return;
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(st, new int[]{isLight(p.accent) ? 0xFF000000 : 0xFFFFFFFF, p.night ? 0xFFCFCFCF : 0xFF5F5F5F}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{p.accent, p.night ? 0xFF3A3A3A : 0xFFE0E0E0}));
+        s.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
+    }
+
     public static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
 
     public static GradientDrawable round(int color, float radiusPx) {
@@ -273,6 +373,7 @@ public final class Ui {
         int p = dp(c, 12);
         t.setPadding(p + p / 2, p - 2, p + p / 2, p - 2);
         t.setBackground(pressable(c, bg, dp(c, 22)));
+        if (guard(c)) t.setBackground(new RippleDrawable(ColorStateList.valueOf(palette(c).press), round(bg, dp(c, 4)), round(0xFFFFFFFF, dp(c, 4))));
         t.setClickable(true);
         return t;
     }
@@ -309,7 +410,7 @@ public final class Ui {
     public static void styleField(Context c, EditText e, Palette p) {
         e.setTextColor(p.text);
         e.setHintTextColor(p.subtext);
-        e.setBackground(round(p.surfaceAlt, dp(c, 24)));
+        e.setBackground(control(c, p.surfaceAlt, 24));
         int h = dp(c, 16);
         e.setPadding(h, dp(c, 10), h, dp(c, 10));
         e.setSingleLine(true);
@@ -324,10 +425,99 @@ public final class Ui {
         v.setClipToOutline(true);
     }
 
-    public static AlertDialog.Builder dialog(Context c) {
-        return new AlertDialog.Builder(c, night(c)
-                ? android.R.style.Theme_DeviceDefault_Dialog_Alert
-                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
+    public static AlertDialog.Builder dialog(final Context c) {
+        int theme = night(c) ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+        if (!guard(c)) return new AlertDialog.Builder(c, theme);
+        return new AlertDialog.Builder(c, theme) {
+            @Override public AlertDialog create() {
+                final AlertDialog d = super.create();
+                Window w = d.getWindow();
+                if (w != null) {
+                    w.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(layer(c, palette(c).surface, 8), dp(c, 20), 0, dp(c, 20), 0));
+                    w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                    w.setDimAmount(0.55f);
+                }
+                d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+                    @Override public void onShow(android.content.DialogInterface di) { fluent(c, d); }
+                });
+                return d;
+            }
+        };
+    }
+
+    /** Groveguard's dialog: semibold title, scale-in, and Fluent buttons side by side on a darker footer. */
+    private static void fluent(Context c, AlertDialog d) {
+        try {
+            Palette p = palette(c);
+            Window w = d.getWindow();
+            if (w == null) return;
+            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            View content = w.getDecorView();
+            content.setScaleX(1.05f); content.setScaleY(1.05f); content.setAlpha(0f);
+            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(250)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0f, 0f, 0f, 1f)).start();
+            int tid = c.getResources().getIdentifier("alertTitle", "id", "android");
+            TextView title = tid != 0 ? (TextView) d.findViewById(tid) : null;
+            if (title != null) {
+                title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                title.setTextColor(p.text);
+                title.setSingleLine(false);
+            }
+            TextView msg = (TextView) d.findViewById(android.R.id.message);
+            if (msg != null) { msg.setTextColor(p.text); msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); msg.setLineSpacing(0, 1.15f); }
+            android.widget.ListView lv = d.getListView();
+            if (lv != null) { lv.setDivider(null); lv.setSelector(round(p.press, dp(c, 4))); }
+            android.widget.LinearLayout bar = new android.widget.LinearLayout(c);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding(dp(c, 20), dp(c, 20), dp(c, 20), dp(c, 20));
+            GradientDrawable foot = new GradientDrawable();
+            foot.setColor(p.bg);
+            float r = dp(c, 8);
+            foot.setCornerRadii(new float[]{0, 0, 0, 0, r, r, r, r});
+            bar.setBackground(foot);
+            View nativeBar = null;
+            for (int which : new int[]{android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEUTRAL, android.content.DialogInterface.BUTTON_NEGATIVE}) {
+                final android.widget.Button nb = d.getButton(which);
+                if (nb == null) continue;
+                if (nativeBar == null && nb.getParent() instanceof View) nativeBar = (View) nb.getParent();
+                if (nb.getVisibility() != View.VISIBLE || android.text.TextUtils.isEmpty(nb.getText())) continue;
+                TextView ours = fluentButton(c, String.valueOf(nb.getText()), which == android.content.DialogInterface.BUTTON_POSITIVE);
+                ours.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { nb.performClick(); } });
+                android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(0, dp(c, 40), 1);
+                blp.setMargins(bar.getChildCount() == 0 ? 0 : dp(c, 8), 0, 0, 0);
+                bar.addView(ours, blp);
+            }
+            if (bar.getChildCount() > 0 && nativeBar != null) {
+                View panel = (View) nativeBar.getParent();
+                int pid = c.getResources().getIdentifier("parentPanel", "id", "android");
+                android.view.ViewGroup parent = pid != 0 ? (android.view.ViewGroup) d.findViewById(pid) : null;
+                if (parent != null) {
+                    (panel != null && panel.getParent() == parent ? panel : nativeBar).setVisibility(View.GONE);
+                    android.widget.LinearLayout.LayoutParams bl = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                    bl.topMargin = dp(c, 16);
+                    parent.addView(bar, bl);
+                }
+            }
+        } catch (Exception ignored) { }
+    }
+
+    /** Fluent button: accent fill (primary) or a subtle outlined fill, 4dp corners. */
+    public static TextView fluentButton(Context c, String label, boolean primary) {
+        Palette p = palette(c);
+        TextView b = text(c, label, 14, p.text);
+        b.setGravity(Gravity.CENTER);
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setPadding(dp(c, 8), 0, dp(c, 8), 0);
+        b.setMinHeight(dp(c, 40));
+        GradientDrawable g = round(0, dp(c, 4));
+        if (primary) { g.setColor(p.accent); b.setTextColor(isLight(p.accent) ? 0xFF000000 : 0xFFFFFFFF);
+            b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)); }
+        else { g.setColor(p.subtle); g.setStroke(Math.max(1, dp(c, 1) / 2), p.ctrlStroke); }
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(p.press), g, round(0xFFFFFFFF, dp(c, 4))));
+        b.setClickable(true);
+        return b;
     }
 
     public static void toast(Context c, CharSequence s) {

@@ -139,7 +139,11 @@ public final class Prefs {
     public static String theme(Context c) { return sp(c).getString("theme", "auto"); }
     /** Material You (Android 12+): follow the wallpaper colours unless a fixed accent is chosen. */
     public static boolean dynamicColor(Context c) {
-        return android.os.Build.VERSION.SDK_INT >= 31 && sp(c).getBoolean("dynamic_color", true);
+        return android.os.Build.VERSION.SDK_INT >= 31 && !guardStyle(c) && sp(c).getBoolean("dynamic_color", true);
+    }
+
+    /** "guard" (default): Groveguard's Windows 11 look and colours. "you": Material You from the wallpaper. */
+    public static boolean guardStyle(Context c) { return !"you".equals(sp(c).getString("ui_style", "guard"));
     }
 
     public static int accent(Context c) {
@@ -148,7 +152,7 @@ public final class Prefs {
                 return c.getColor(Ui.night(c) ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
             } catch (Exception ignored) { }
         }
-        return sp(c).getInt("accent", ACCENTS[0]);
+        return sp(c).getInt("accent", guardStyle(c) ? 0xFF00CC6A : ACCENTS[0]); // Groveguard's green by default
     }
 
     /** Hide apps that belong to a drawer tab from the "All" list. */

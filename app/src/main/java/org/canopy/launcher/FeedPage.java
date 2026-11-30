@@ -107,7 +107,7 @@ public class FeedPage extends LinearLayout {
         android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
         ring.setColor(Ui.alpha(pal.accent, 0x26));
         ring.setStroke(Ui.dp(c, 2), pal.accent);
-        ring.setCornerRadius(Ui.dp(c, 18));
+        ring.setCornerRadius(Ui.radius(c, true, 18));
         ((PillStrip) tabBar).setPill(ring, true);
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6));
@@ -431,7 +431,7 @@ public class FeedPage extends LinearLayout {
         });
         plus.setContentDescription("New tab");
         plus.setTooltipText("New tab");
-        plus.setBackground(Ui.pressable(c, Ui.alpha(surf, 0x66), Ui.dp(c, 18)));
+        plus.setBackground(Ui.pressable(c, Ui.alpha(surf, 0x66), Ui.radius(c, true, 18)));
         plus.setImageTintList(ColorStateList.valueOf(pal.text));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36));
         plp.leftMargin = Ui.dp(c, 4);
@@ -460,7 +460,7 @@ public class FeedPage extends LinearLayout {
         pill.setPadding(Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(Ui.alpha(surf, has ? 0xC0 : 0x66));
-        bg.setCornerRadius(Ui.dp(c, 18));
+        bg.setCornerRadius(Ui.radius(c, true, 18));
         bg.setStroke(Ui.dp(c, 1.5f), Ui.alpha(pal.accent, 0x99));
         pill.setBackground(bg);
         for (final String id : members) {
@@ -500,7 +500,7 @@ public class FeedPage extends LinearLayout {
         iv.setImageDrawable(tabIcon(id, false));
         int p = Ui.dp(c, 6);
         iv.setPadding(p, p, p, p);
-        iv.setBackground(Ui.pressable(c, Ui.alpha(surf, 0x66), Ui.dp(c, 18)));
+        iv.setBackground(Ui.pressable(c, Ui.alpha(surf, 0x66), Ui.radius(c, true, 18)));
         AppInfo a = FeedWeb.appOf(c, id);
         iv.setContentDescription(a != null ? a.label : "App");
         iv.setTooltipText(a != null ? a.label : "App");
@@ -573,7 +573,7 @@ public class FeedPage extends LinearLayout {
         final boolean iconOnly = FeedWeb.prefs(c).getBoolean("web_icon_only", false) && !"feed".equals(id);
         boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
-        chip.setBackground(Ui.pressable(c, Ui.alpha(surf, on ? 0xC0 : 0x66), Ui.dp(c, 18)));
+        chip.setBackground(Ui.pressable(c, Ui.alpha(surf, on ? 0xC0 : 0x66), Ui.radius(c, true, 18)));
         if (on) selChip = chip;
         ImageView iv = new ImageView(c);
         if (favicon != null) iv.setImageBitmap(favicon);
@@ -720,7 +720,7 @@ public class FeedPage extends LinearLayout {
 
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.round(Ui.alpha(surf, 0xF2), Ui.dp(c, 22)));
+        bar.setBackground(Ui.layer(c, Ui.alpha(surf, 0xF2), 22));
         bar.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
         int b = Ui.dp(c, 38);
         bar.addView(FeedWeb.tool(c, R.drawable.ic_back, pal.text, "Back", new OnClickListener() {
@@ -771,7 +771,7 @@ public class FeedPage extends LinearLayout {
         webPane.addView(pb, plp);
 
         android.widget.FrameLayout frame = new android.widget.FrameLayout(c);
-        frame.setBackground(Ui.round(surf, Ui.dp(c, 18)));
+        frame.setBackground(Ui.layer(c, surf, 18));
         frame.setClipToOutline(true);
         frame.addView(wv, new android.widget.FrameLayout.LayoutParams(-1, -1));
         attachPullToRefresh(frame, wv);
@@ -1221,14 +1221,21 @@ public class FeedPage extends LinearLayout {
         Context c = getContext();
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(surf, Ui.dp(c, 22))); // solid, so the wallpaper behind never greys it
+        card.setBackground(Ui.layer(c, surf, 22)); // solid, so the wallpaper behind never greys it
         int p = Ui.dp(c, 14);
         card.setPadding(p, Ui.dp(c, 6), Ui.dp(c, 4), p);
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = Ui.text(c, labelOf(id).toUpperCase(), 12, pal.accent);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setLetterSpacing(0.08f);
+        TextView t;
+        if (pal.guard) { // Groveguard: sentence-case, semibold card title
+            t = Ui.text(c, labelOf(id), 14, pal.text);
+            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            t.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), 0, Ui.dp(c, 4));
+        } else {
+            t = Ui.text(c, labelOf(id).toUpperCase(), 12, pal.accent);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setLetterSpacing(0.08f);
+        }
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));

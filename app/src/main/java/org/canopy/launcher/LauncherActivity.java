@@ -1665,6 +1665,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int pad = Ui.dp(this, 4);
         box.setPadding(pad, pad, pad, pad);
         int gap = Ui.dp(this, 3), groupGap = Ui.dp(this, 9);
+        final boolean flyout = pal.guard; // Groveguard / Windows 11: one flyout card, options inside, groups split by a hairline
+        if (flyout) {
+            box.setBackground(Ui.layer(this, pal.surface, 8));
+            box.setElevation(Ui.dp(this, 8));
+            gap = 0;
+        }
         int lastGroup = -1;
         List<MenuEntry> iconOnly = new ArrayList<>();
         for (final MenuEntry e : entries) {
@@ -1674,12 +1680,15 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             }
             int group = e.custom != null ? 1 : e.secondary != null ? 0 : 2;
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
-            if (box.getChildCount() > 0) plp.topMargin = group != lastGroup ? groupGap : gap;
+            if (box.getChildCount() > 0) {
+                if (flyout && group != lastGroup) box.addView(menuDivider(pal));
+                else plp.topMargin = group != lastGroup ? groupGap : gap;
+            }
             lastGroup = group;
             if (e.custom != null) {
                 // the same entry list is built twice (measure, then show): detach from the first build
                 if (e.custom.getParent() != null) ((ViewGroup) e.custom.getParent()).removeView(e.custom);
-                if (e.custom.getBackground() == null) {
+                if (e.custom.getBackground() == null && !flyout) {
                     e.custom.setBackground(Ui.round(pal.surface, Ui.dp(this, PILL_DP / 2f)));
                     e.custom.setElevation(Ui.dp(this, 2));
                 }
@@ -1688,6 +1697,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 continue;
             }
             LinearLayout row = menuPillRow(pal);
+            if (flyout) { row.setElevation(0); row.setBackground(Ui.pressable(this, 0x00000000, Ui.dp(this, 4))); }
             ImageView iv = new ImageView(this);
             if (e.iconDrawable != null) iv.setImageDrawable(e.iconDrawable);
             else if (e.icon != 0) iv.setImageDrawable(Ui.tinted(this, e.icon, pal.text));
@@ -1717,8 +1727,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             for (int i = 0; i < iconOnly.size(); i += perRow) {
                 LinearLayout pill = new LinearLayout(this);
                 pill.setGravity(Gravity.CENTER);
-                pill.setBackground(Ui.round(pal.surface, Ui.dp(this, PILL_DP / 2f)));
-                pill.setElevation(Ui.dp(this, 2));
+                if (!flyout) {
+                    pill.setBackground(Ui.round(pal.surface, Ui.dp(this, PILL_DP / 2f)));
+                    pill.setElevation(Ui.dp(this, 2));
+                }
                 pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
                 for (int j = i; j < Math.min(iconOnly.size(), i + perRow); j++) {
                     final MenuEntry e = iconOnly.get(j);
@@ -1736,7 +1748,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
                 // same width and height as every other pill; icons centred inside
                 LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(this, PILL_DP));
-                if (box.getChildCount() > 0) plp.topMargin = i == 0 ? groupGap : gap;
+                if (box.getChildCount() > 0) {
+                    if (flyout && i == 0) box.addView(menuDivider(pal));
+                    else plp.topMargin = i == 0 ? groupGap : gap;
+                }
                 box.addView(pill, plp);
             }
         }
@@ -1976,6 +1991,15 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     static final int PILL_DP = 44;
     /** Compact menu width, the same for every app. */
     static final int MENU_DP = 232;
+
+    private View menuDivider(Ui.Palette pal) {
+        View d = new View(this);
+        d.setBackgroundColor(pal.night ? 0x1FFFFFFF : 0x1F000000);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
+        lp.setMargins(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
+        d.setLayoutParams(lp);
+        return d;
+    }
 
     private LinearLayout menuPillRow(Ui.Palette pal) {
         LinearLayout row = new LinearLayout(this);

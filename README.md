@@ -28,6 +28,13 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.66.0
+- New default look that follows Groveguard (Windows 11 / Fluent): Mica background, layered cards with a hairline border, coloured icon badges, Fluent switches, buttons and text boxes, Groveguard's green accent.
+- Settings: Groveguard-style page title, one card per category and per setting, chevrons on rows that open something.
+- App drawer: Fluent search box, tab pill and selection bar. Feed: layered cards with sentence-case titles.
+- Long-press menus are one Windows 11 flyout; all dialogs use Groveguard's dialog (Fluent buttons side by side).
+- Settings > Look & feel > Style switches back to Material You; Accent colour offers Groveguard's colours.
+
 ### What's new in 1.65.4
 - Stretchy tab pill (app drawer and feed): the pill stretches toward the new tab, then shrinks into it, also while you swipe.
 
