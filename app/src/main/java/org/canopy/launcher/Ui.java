@@ -155,14 +155,15 @@ public final class Ui {
         else { p.text = 0xFF0B0C0C; p.subtext = 0xFF3B403D; }
         p.accent = Prefs.accent(c);
         p.guard = Prefs.guardStyle(c);
-        if (p.guard) { // Groveguard: Mica background, layered cards, Fluent greys
+        if (p.guard) { // Groveguard: Mica background, layered cards, Fluent greys, all tinted with the accent
+            int a = p.accent;
             if (p.night) {
-                p.bg = 0xFF202020; p.surface = 0xFF2B2B2B; p.surfaceAlt = 0xFF323232;
+                p.bg = mix(0xFF1C1C1C, a, 0.10f); p.surface = mix(0xFF282828, a, 0.13f); p.surfaceAlt = mix(0xFF303030, a, 0.15f);
                 p.text = 0xFFFFFFFF; p.subtext = 0xFFC5C5C5; p.divider = 0x14FFFFFF;
-                p.stroke = 0x14FFFFFF; p.subtle = 0x0FFFFFFF; p.ctrlStroke = 0x18FFFFFF; p.press = 0x14FFFFFF;
+                p.stroke = alpha(mix(0xFFFFFFFF, a, 0.5f), 0x1A); p.subtle = alpha(mix(0xFFFFFFFF, a, 0.4f), 0x12); p.ctrlStroke = alpha(mix(0xFFFFFFFF, a, 0.5f), 0x20); p.press = 0x14FFFFFF;
                 p.accent = mix(p.accent, 0xFFFFFFFF, 0.28f);
             } else {
-                p.bg = 0xFFF3F3F3; p.surface = 0xFFFBFBFB; p.surfaceAlt = 0xFFFFFFFF;
+                p.bg = mix(0xFFF1F1F1, a, 0.09f); p.surface = mix(0xFFFBFBFB, a, 0.06f); p.surfaceAlt = mix(0xFFFFFFFF, a, 0.04f);
                 p.text = 0xFF1B1B1B; p.subtext = 0xFF5F5F5F; p.divider = 0x14000000;
                 p.stroke = 0x14000000; p.subtle = 0xB3FFFFFF; p.ctrlStroke = 0x1F000000; p.press = 0x0F000000;
                 p.accent = mix(p.accent, 0xFF000000, 0.18f);
@@ -278,6 +279,35 @@ public final class Ui {
         Palette p = palette(c);
         float r = radius(c, false, materialDp);
         return new RippleDrawable(ColorStateList.valueOf(p.guard ? p.press : 0x33888888), layer(c, color, materialDp), round(0xFFFFFFFF, r));
+    }
+
+    /** Groveguard's selector-bar mark: a short accent line under the current tab (it stretches as it moves). */
+    public static Drawable underline(Context c, final int color) {
+        final int h = dp(c, 3), min = dp(c, 16), bottom = dp(c, 3);
+        return new Drawable() {
+            final android.graphics.Paint pt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.RectF r = new android.graphics.RectF();
+            @Override public void draw(android.graphics.Canvas cv) {
+                android.graphics.Rect b = getBounds();
+                float w = Math.max(min, b.width() * 0.24f), cx = b.exactCenterX();
+                r.set(cx - w / 2, b.bottom - bottom - h, cx + w / 2, b.bottom - bottom);
+                pt.setColor(color);
+                cv.drawRoundRect(r, h / 2f, h / 2f, pt);
+            }
+            @Override public void setAlpha(int a) { pt.setAlpha(a); }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { pt.setColorFilter(f); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** Fluent search box: the control look with the accent line along its bottom edge. */
+    public static Drawable searchBox(Context c) {
+        Palette p = palette(c);
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new Drawable[]{control(c, 0, 4), round(p.accent, dp(c, 1))});
+        l.setLayerGravity(1, Gravity.BOTTOM);
+        l.setLayerHeight(1, dp(c, 2));
+        l.setLayerInset(1, dp(c, 2), 0, dp(c, 2), 0);
+        return l;
     }
 
     /** Fluent text box / control: subtle fill, 4dp corners, hairline; Material: soft rounded fill. */

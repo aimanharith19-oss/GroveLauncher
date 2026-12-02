@@ -118,7 +118,7 @@ public class DrawerView extends FrameLayout {
         searchBar = header;
         header.setGravity(Gravity.CENTER_VERTICAL);
         // Same design as the tab names: a flat soft pill, tab colours and type
-        header.setBackground(pal.guard ? Ui.control(c, 0, 20) : Ui.round(Ui.alpha(pal.accent, 0x1F), Ui.dp(c, 20)));
+        header.setBackground(pal.guard ? Ui.searchBox(c) : Ui.round(Ui.alpha(pal.accent, 0x1F), Ui.dp(c, 20)));
         header.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 4), 0);
         ImageView glass = new ImageView(c);
         glass.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.guard ? pal.subtext : pal.accent));
@@ -165,7 +165,7 @@ public class DrawerView extends FrameLayout {
         android.graphics.drawable.GradientDrawable tabPill = new android.graphics.drawable.GradientDrawable();
         tabPill.setColor(Ui.alpha(pal.accent, 0x2E));
         tabPill.setCornerRadius(Ui.radius(c, true, 20));
-        ((PillStrip) tabBar).setPill(tabPill, false);
+        ((PillStrip) tabBar).setPill(pal.guard ? Ui.underline(c, pal.accent) : tabPill, pal.guard);
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -732,7 +732,7 @@ public class DrawerView extends FrameLayout {
         // Natural, easy-to-hit tabs: the current one is a soft accent pill with bold text, the others plain text.
         // sized to the screen: text, padding and height grow on bigger screens and shrink a little on small ones
         float k = tabScale(c);
-        TextView t = Ui.text(c, name, 15 * k, on ? pal.accent : pal.subtext);
+        TextView t = Ui.text(c, name, 15 * k, on ? (pal.guard ? pal.text : pal.accent) : pal.subtext);
         // the same weight for every tab (the pill and colour mark the current one), so choosing a tab never changes the widths and the strip doesn't shift
         t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         t.setSingleLine(true);
@@ -1424,7 +1424,7 @@ public class DrawerView extends FrameLayout {
         final View toChip = chipFor(key);
         ((PillStrip) tabBar).select(toChip);
         ((PillStrip) tabBar).endDrag();
-        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(pal.accent);
+        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(pal.guard ? pal.text : pal.accent);
         if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.subtext);
         long ms = Anim.dur(getContext(), Math.max(280, Math.round(400 * (1f - Math.min(0.6f, done)))));
         final android.animation.TimeInterpolator ease = Anim.STANDARD;

@@ -108,7 +108,7 @@ public class FeedPage extends LinearLayout {
         ring.setColor(Ui.alpha(pal.accent, 0x26));
         ring.setStroke(Ui.dp(c, 2), pal.accent);
         ring.setCornerRadius(Ui.radius(c, true, 18));
-        ((PillStrip) tabBar).setPill(ring, true);
+        ((PillStrip) tabBar).setPill(pal.guard ? Ui.underline(c, pal.accent) : ring, true);
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6));
         tabScroll.addView(tabBar);
