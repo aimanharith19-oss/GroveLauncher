@@ -330,7 +330,7 @@ public class FeedPage extends LinearLayout {
 
     /** The feed reaches the bottom of the screen; its content just keeps clear of the navigation bar. */
     /** The open tab's solid pill colour. */
-    private int pillColor() { return pal.accentBox; }
+    private int pillColor() { return pal.accent; }
 
     /** One tab's own glass pill (pressable). */
     private android.graphics.drawable.Drawable tabGlass() {
@@ -340,7 +340,7 @@ public class FeedPage extends LinearLayout {
     }
 
     /** Text on the current tab's solid pill (as in the app drawer). */
-    private int selText() { return pal.onAccentBox; }
+    private int selText() { return pal.onAccent; }
 
     public void setBottomInset(int px) {
         bottomInset = px;

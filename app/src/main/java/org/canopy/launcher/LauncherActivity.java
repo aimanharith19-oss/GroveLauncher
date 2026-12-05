@@ -1572,13 +1572,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if ("color".equals(feedBgMode)) amt = overlayAmt;
         updateBlurLayer(amt, blurOn);
         // The feed and drawer show only the (blurred) wallpaper behind them: home icons and widgets fade away.
+        // (only switched at the ends, never per frame: per-frame alpha on whole pages made every swipe stutter)
         float hideHome = drawer != null && drawer.isOpen() ? overlayAmt : 0f;
-        for (int i = 0; i < workspace.getChildCount(); i++) {
-            View pg = workspace.getChildAt(i);
-            float a = pg == feed ? 1f - hideHome : 1f - Math.max(feedAmt, hideHome);
-            if (pg.getAlpha() != a) pg.setAlpha(a);
-            pg.setVisibility(a <= 0.01f ? View.INVISIBLE : View.VISIBLE);
-        }
+        int wsVis = hideHome >= 0.999f ? View.INVISIBLE : View.VISIBLE;
+        if (workspace.getVisibility() != wsVis) workspace.setVisibility(wsVis);
         // Fade the dock / search bar / dots away while the feed is open, so it reads as its own layer.
         float chrome = Math.min(1f - feedAmt, 1f - hideHome);
         float drop = feedAmt * Ui.dp(this, 36);
@@ -1590,8 +1587,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (android.os.Build.VERSION.SDK_INT < 31) return;
         int maxBlur = Ui.dp(this, 36);
         // Blur the wallpaper behind the window (needs a device with cross-window blur enabled).
-        int wb = blurOn ? Math.round(amt * maxBlur) : 0;
-        if (Math.abs(wb - lastWindowBlur) >= 6 || (wb == 0 && lastWindowBlur != 0) || (wb == maxBlur && lastWindowBlur != wb)) {
+        // three steps only: each change is a window update, so it must not happen every frame
+        int wb = !blurOn || amt <= 0.001f ? 0 : amt < 0.35f ? maxBlur / 3 : amt < 0.7f ? maxBlur * 2 / 3 : maxBlur;
+        if (wb != lastWindowBlur) {
             lastWindowBlur = wb;
             try {
                 if (getWindowManager().isCrossWindowBlurEnabled()) getWindow().setBackgroundBlurRadius(wb);

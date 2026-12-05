@@ -65,7 +65,7 @@ final class PillStrip extends LinearLayout {
         from.set(cur);
         endRect.set(to);
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(Anim.dur(getContext(), 560));
+        anim.setDuration(Anim.dur(getContext(), 700));
         anim.setInterpolator(new android.view.animation.LinearInterpolator()); // the easing lives in stretch()
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(ValueAnimator v) {
@@ -77,15 +77,22 @@ final class PillStrip extends LinearLayout {
     }
     private final RectF endRect = new RectF();
 
-    /** Liquid glass bubble: it springs to the new tab (a small overshoot, then settles) and swells a little
-     *  while it travels, like a drop of liquid, then shrinks back to the tab's size. */
+    // water: the edge facing the new tab rushes ahead on a quick spring, the other edge follows on a slow one,
+    // so the pill stretches like a drop and then pulls itself together (with a small wobble) at the new tab
+    private static final android.view.animation.Interpolator LEAD = new Anim.Spring(0.62, 520, 0.75);
+    private static final android.view.animation.Interpolator TRAIL = new Anim.Spring(0.78, 150, 0.75);
+
     private static void stretch(RectF out, RectF a, RectF b, float t) {
-        float p = Anim.SPRING.getInterpolation(t);
-        float swell = (float) Math.sin(Math.PI * Math.min(1f, t * 1.4f)) * 0.10f;
-        float l = a.left + (b.left - a.left) * p, r = a.right + (b.right - a.right) * p;
-        float tp = a.top + (b.top - a.top) * p, bt = a.bottom + (b.bottom - a.bottom) * p;
-        float dw = (r - l) * swell * 0.5f, dh = (bt - tp) * swell * 0.5f;
-        out.set(l - dw, tp - dh, r + dw, bt + dh);
+        float lead = LEAD.getInterpolation(t), trail = TRAIL.getInterpolation(t);
+        boolean right = b.centerX() >= a.centerX();
+        float l = a.left + (b.left - a.left) * (right ? trail : lead);
+        float r = a.right + (b.right - a.right) * (right ? lead : trail);
+        float mid = (lead + trail) / 2f;
+        float tp = a.top + (b.top - a.top) * mid, bt = a.bottom + (b.bottom - a.bottom) * mid;
+        // thinner while stretched, like water pulled long
+        float stretchAmt = Math.max(0f, (r - l) - Math.max(a.width(), b.width())) / Math.max(1f, Math.max(a.width(), b.width()));
+        float squeeze = (bt - tp) * Math.min(0.18f, stretchAmt * 0.25f) / 2f;
+        out.set(l, tp + squeeze, r, bt - squeeze);
     }
 
     private static void lerp(RectF out, RectF a, RectF b, float t) {

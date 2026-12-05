@@ -219,6 +219,10 @@ public class Workspace extends ViewGroup {
             View v = getChildAt(i);
             float off = (getScrollX() - i * w) / (float) w; // > 0: page is to the left of the screen
             v.setRotationY(0); v.setRotation(0); v.setScaleX(1); v.setScaleY(1); v.setAlpha(1); v.setTranslationX(0);
+            if (!(i == 1 && cb.isGlancePage(0) && getScrollX() < w)) { // (the home page behind the feed sets these itself)
+                if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
+                if (v.getLayerType() != View.LAYER_TYPE_NONE) v.setLayerType(View.LAYER_TYPE_NONE, null);
+            }
             // Microsoft-style feed: the feed slides over the first home page, which stays put and recedes.
             if (i == 1 && cb.isGlancePage(0) && getScrollX() < w) {
                 float f = 1f - getScrollX() / (float) w; // 0 = home, 1 = feed fully open
@@ -226,7 +230,12 @@ public class Workspace extends ViewGroup {
                 float sc = 1f - 0.07f * f;
                 v.setScaleX(sc);
                 v.setScaleY(sc);
-                v.setAlpha(1f - 0.8f * f);
+                v.setAlpha(1f - f); // home fades away completely behind the feed
+                boolean moving = f > 0f && f < 1f;
+                int lt = moving ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE; // fade a cached picture, not a re-drawn page
+                if (v.getLayerType() != lt) v.setLayerType(lt, null);
+                int vis = f >= 0.999f ? View.INVISIBLE : View.VISIBLE;
+                if (v.getVisibility() != vis) v.setVisibility(vis);
                 if (android.os.Build.VERSION.SDK_INT >= 31 && Prefs.sp(getContext()).getBoolean("depth_blur", true) && Prefs.sp(getContext()).getBoolean("home_blur", false)) {
                     int br = f >= 0.999f ? Math.round(dens * 20) : 0; // blur only once settled: re-blurring a whole page every frame was a stutter
                     if (Math.abs(br - lastHomeBlur) >= 2 || (br == 0 && lastHomeBlur != 0)) {
@@ -240,7 +249,8 @@ public class Workspace extends ViewGroup {
             if (i == 0 && cb.isGlancePage(0)) {
                 // a soft shadow edge on the feed while it slides
                 float f = 1f - Math.min(1f, getScrollX() / (float) w);
-                v.setElevation(f > 0f && f < 1f ? 12 * dens : 0);
+                float el = f > 0f && f < 1f ? 12 * dens : 0;
+                if (v.getElevation() != el) v.setElevation(el);
                 if (f > 0f && f < 1f && !Anim.minimal(getContext())) {
                     // swinging away to the home screen: the feed hinges on its right edge, shrinks and fades
                     float p = 1f - f;
@@ -251,7 +261,7 @@ public class Workspace extends ViewGroup {
                     float sc = 1f - 0.08f * p;
                     v.setScaleX(sc);
                     v.setScaleY(sc);
-                    v.setAlpha(1f - 0.55f * p);
+                    // no alpha here: fading the whole feed (with its web pages) every frame was a big stutter
                 }
                 continue;
             }

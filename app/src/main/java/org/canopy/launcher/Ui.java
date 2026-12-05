@@ -284,7 +284,7 @@ public final class Ui {
     }
 
     /** The selected tab: a tonal accent pill that springs (and stretches) between tabs. */
-    public static Drawable tabBubble(Context c) { return round(palette(c).accentBox, dp(c, 100)); }
+    public static Drawable tabBubble(Context c) { return round(palette(c).accent, dp(c, 100)); }
 
     /** Search field / control: a full pill in the high surface container. */
     public static Drawable searchBox(Context c) { return control(c, 0, 0); }

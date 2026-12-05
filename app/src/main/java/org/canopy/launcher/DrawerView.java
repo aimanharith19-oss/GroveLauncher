@@ -216,7 +216,10 @@ public class DrawerView extends FrameLayout {
         tabRow.addView(more, molp); // bottom bar: search icon, tabs, ⋮
         // Pixel style: the tabs float in a glass bar at the bottom, in thumb reach
         tabRow.setGravity(Gravity.CENTER);
-        tabRow.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
+        // a soft fade into the drawer's colour behind the bar, so app names never show through the tabs
+        tabRow.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Ui.alpha(Ui.drawerBg(c), 0), Ui.alpha(Ui.drawerBg(c), 0xF0), Ui.alpha(Ui.drawerBg(c), 0xFF)}));
+        tabRow.setPadding(Ui.dp(c, 16), Ui.dp(c, 28), Ui.dp(c, 16), Ui.dp(c, 18));
         tabScroll.setElevation(Ui.dp(c, 6));
 
         empty = Ui.text(c, "", 14, pal.subtext);
@@ -350,7 +353,7 @@ public class DrawerView extends FrameLayout {
     private int lastTop;
     private View freqLine;
     /** Text on the current tab's solid pill. */
-    private int selText() { return pal.onAccentBox; }
+    private int selText() { return pal.onAccent; }
 
     /** A tab's own pill: surface container when not chosen; clear when chosen (the accent pill sits behind it). */
     private android.graphics.drawable.Drawable chipBg(boolean on) {
@@ -369,8 +372,7 @@ public class DrawerView extends FrameLayout {
         acrylic.setPadding(hs, top + Ui.dp(getContext(), 8), hs, Ui.dp(getContext(), 4));
         scrollContent.setPadding(hg, 0, hg, 0);
         grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), bottom + Ui.dp(getContext(), 92));
-        ((LayoutParams) tabRow.getLayoutParams()).bottomMargin = bottom + Ui.dp(getContext(), 18);
-        tabRow.requestLayout();
+        tabRow.setPadding(tabRow.getPaddingLeft(), Ui.dp(getContext(), 28), tabRow.getPaddingRight(), bottom + Ui.dp(getContext(), 18)); // the fade reaches the screen edge
         applyListPadding();
         ((LayoutParams) selectBar.getLayoutParams()).bottomMargin = bottom + Ui.dp(getContext(), 16);
         inline.setBottomInset(bottom);
