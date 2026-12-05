@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.73.0 — Pixel Launcher app drawer
+- The drawer is a sheet in your wallpaper's surface colour with rounded top corners.
+- Search bar always at the top ("Search your phone and more", voice, ⋮ drawer menu inside it).
+- Your tabs are equal-width pills right under the search bar (like Pixel's Personal / Work); hidden when there's only one tab.
+- Suggested apps row with a line under it, then all apps A–Z. No bottom bar any more.
+
 ### What's new in 1.72.0 — tidy settings
 - Every option is now on its own page: label colour / shadow on Home screen; drawer text colour, opacity and status bar on App drawer; feed darkness, cards and status bar on Feed; page transition on Animations; no more duplicates.
 - Each page shows only the few options you use; the rest sit behind one "More options" row (search still finds everything).

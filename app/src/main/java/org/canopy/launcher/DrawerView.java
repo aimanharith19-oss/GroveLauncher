@@ -102,7 +102,12 @@ public class DrawerView extends FrameLayout {
         launcher = c;
         pal = Ui.drawerPalette(c);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
-        setBackgroundColor(Ui.alpha(Ui.drawerBg(c), Math.round(Prefs.drawerOpacity(c) * 2.55f)));
+        // Pixel Launcher: the drawer is a sheet in the wallpaper's surface colour with rounded top corners
+        android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
+        sheet.setColor(Ui.alpha(Ui.drawerBg(c), Math.round(Prefs.drawerOpacity(c) * 2.55f)));
+        float sr = Ui.dp(c, 28);
+        sheet.setCornerRadii(new float[]{sr, sr, sr, sr, 0, 0, 0, 0});
+        setBackground(sheet);
 
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -217,14 +222,12 @@ public class DrawerView extends FrameLayout {
         LinearLayout.LayoutParams molp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
         molp.gravity = Gravity.CENTER_VERTICAL;
         molp.setMargins(Ui.dp(c, 8), 0, 0, 0);
-        tabRow.addView(more, molp); // bottom bar: search icon, tabs, ⋮
-        // Pixel style: the tabs float in a glass bar at the bottom, in thumb reach
+        // Pixel Launcher: ⋮ sits inside the search bar; the tabs (like Personal / Work) are pills right under it
+        more.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
+        header.addView(more, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         tabRow.setGravity(Gravity.CENTER);
-        // a soft fade into the drawer's colour behind the bar, so app names never show through the tabs
-        tabRow.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Ui.alpha(Ui.drawerBg(c), 0), Ui.alpha(Ui.drawerBg(c), 0xF0), Ui.alpha(Ui.drawerBg(c), 0xFF)}));
-        tabRow.setPadding(Ui.dp(c, 16), Ui.dp(c, 28), Ui.dp(c, 16), Ui.dp(c, 18));
-        tabScroll.setElevation(Ui.dp(c, 6));
+        tabRow.setPadding(Ui.dp(c, 12), Ui.dp(c, 2), Ui.dp(c, 12), Ui.dp(c, 8));
+        acrylic.addView(tabRow, acrylic.indexOfChild(header) + 1, new LinearLayout.LayoutParams(-1, -2));
 
         empty = Ui.text(c, "", 14, pal.subtext);
         empty.setGravity(Gravity.CENTER);
@@ -303,7 +306,6 @@ public class DrawerView extends FrameLayout {
             }
         });
 
-        addView(tabRow, new LayoutParams(-1, -2, Gravity.BOTTOM));
 
         // Multi-select action bar (Nova-style batch actions)
         selectBar = new LinearLayout(c);
@@ -375,8 +377,7 @@ public class DrawerView extends FrameLayout {
         int hs = h + Ui.sideFor(getContext(), 720), hg = Ui.wide(getContext()) ? h + Ui.sideFor(getContext(), 1200) + Ui.dp(getContext(), 12) : h;
         acrylic.setPadding(hs, top + Ui.dp(getContext(), 8), hs, Ui.dp(getContext(), 4));
         scrollContent.setPadding(hg, 0, hg, 0);
-        grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), bottom + Ui.dp(getContext(), 92));
-        tabRow.setPadding(tabRow.getPaddingLeft(), Ui.dp(getContext(), 28), tabRow.getPaddingRight(), bottom + Ui.dp(getContext(), 18)); // the fade reaches the screen edge
+        grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), bottom + Ui.dp(getContext(), 8));
         applyListPadding();
         ((LayoutParams) selectBar.getLayoutParams()).bottomMargin = bottom + Ui.dp(getContext(), 16);
         inline.setBottomInset(bottom);
@@ -384,12 +385,12 @@ public class DrawerView extends FrameLayout {
 
     public void setImeInset(int imeBottom) {
         inline.setBottomInset(Math.max(imeBottom, insetBottom));
-        grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), Math.max(imeBottom, insetBottom) + Ui.dp(getContext(), 92));
+        grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), Math.max(imeBottom, insetBottom) + Ui.dp(getContext(), 8));
     }
 
     // ------------------------------------------------------------------ search bar folds into an icon on scroll
 
-    private void collapseSearch() { animateCollapse(1f); }
+    private void collapseSearch() { } // Pixel Launcher: the search bar always stays at the top
 
     /** focus: also put the cursor in the search field and show the keyboard. */
     public void expandSearch(boolean focus) {
@@ -480,23 +481,19 @@ public class DrawerView extends FrameLayout {
     }
 
     private void updateTabRow() {
-        tabRow.setVisibility(searchMode || selecting ? GONE : VISIBLE);
+        tabRow.setVisibility(searchMode || selecting || tabKeys().size() < 2 ? GONE : VISIBLE); // like Pixel: no tab row with one tab
     }
 
-    /** Resting state: search is an icon in the bottom bar, next to the tabs; tap it to open the search pill. */
+    /** Resting state (Pixel Launcher): the search bar at the top, the tab pills under it. */
     private void foldNow() {
-        if (barFullH <= 0) barFullH = Ui.dp(getContext(), 54);
-        collapse = 1f;
-        searchBar.setVisibility(GONE);
+        collapse = 0f;
+        searchBar.setVisibility(VISIBLE);
         searchBar.setAlpha(1f);
         searchBar.setScaleX(1f);
         searchBar.setScaleY(1f);
         tabRow.setTranslationY(0);
         acrylic.setCut(0);
-        miniSearch.setVisibility(VISIBLE);
-        miniSearch.setAlpha(1f);
-        miniSearch.setScaleX(1f);
-        miniSearch.setScaleY(1f);
+        miniSearch.setVisibility(GONE);
         updateTabRow();
         post(new Runnable() { @Override public void run() { applyListPadding(); } });
     }
@@ -506,7 +503,7 @@ public class DrawerView extends FrameLayout {
         if (top == 0) top = lastTop + Ui.dp(getContext(), 8) + Ui.dp(getContext(), 64);
         scroll.setPadding(0, top, 0, 0);
         inline.setTopInset(top, Ui.dp(getContext(), 6));
-        wave.setPadding(0, top + Ui.dp(getContext(), 8), Ui.dp(getContext(), 12), insetBottom + Ui.dp(getContext(), 96));
+        wave.setPadding(0, top + Ui.dp(getContext(), 8), Ui.dp(getContext(), 12), insetBottom + Ui.dp(getContext(), 40));
     }
 
     /** Full width, unless the optional A–Z scrubber needs room on the right. */
@@ -603,7 +600,7 @@ public class DrawerView extends FrameLayout {
             box.setVisibility(VISIBLE);
         }
         searchMode = nowSearching;
-        tabRow.setVisibility(nowSearching || selecting ? GONE : VISIBLE); // tabs step aside while you search or select
+        tabRow.setVisibility(nowSearching || selecting || tabKeys().size() < 2 ? GONE : VISIBLE); // tabs step aside while you search or select
         if (nowSearching && collapse > 0f) animateCollapse(0f);
         updateTabRow();
     }
