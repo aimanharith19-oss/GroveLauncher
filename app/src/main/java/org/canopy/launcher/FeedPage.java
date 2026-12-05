@@ -1492,7 +1492,20 @@ public class FeedPage extends LinearLayout {
                     post(refreshLater);
                 }
             });
-            body.addView(cb);
+            LinearLayout tr = new LinearLayout(c);
+            tr.setGravity(Gravity.CENTER_VERTICAL);
+            tr.addView(cb, new LinearLayout.LayoutParams(0, -2, 1));
+            android.widget.ImageView x = new android.widget.ImageView(c);
+            x.setImageDrawable(Ui.tinted(c, R.drawable.ic_close, pal.subtext));
+            int px = Ui.dp(c, 9);
+            x.setPadding(px, px, px, px);
+            x.setContentDescription("Delete task");
+            x.setBackground(Ui.pressable(c, 0, Ui.dp(c, 18)));
+            x.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) { list.remove(o); saveTasks(list); refresh(); }
+            });
+            tr.addView(x, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
+            body.addView(tr);
         }
         final EditText add = new EditText(c);
         Ui.tintField(c, add);
@@ -1526,6 +1539,19 @@ public class FeedPage extends LinearLayout {
                 }
             });
             body.addView(clear);
+        }
+        if (!list.isEmpty()) {
+            TextView all = Ui.text(c, "Clear all tasks", 13, pal.subtext);
+            all.setPadding(0, Ui.dp(c, 8), 0, 0);
+            all.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    Ui.dialog(c).setTitle("Clear all tasks?").setMessage("Deletes all " + list.size() + " tasks, done or not.")
+                            .setPositiveButton("Clear all", new android.content.DialogInterface.OnClickListener() {
+                                @Override public void onClick(android.content.DialogInterface d, int w) { saveTasks(new ArrayList<JSONObject>()); refresh(); }
+                            }).setNegativeButton("Cancel", null).show();
+                }
+            });
+            body.addView(all);
         }
         return body;
     }
@@ -1707,24 +1733,88 @@ public class FeedPage extends LinearLayout {
         return col;
     }
 
+    /** Notes: many small notes, each a little card inside this card; each can also sit in the notification shade. */
     private View notesBody() {
-        final EditText notes = new EditText(getContext());
-        notes.setHint("Jot something down…");
-        notes.setTextColor(pal.text);
-        notes.setHintTextColor(pal.subtext);
-        notes.setBackground(null);
-        notes.setMinLines(3);
-        notes.setGravity(Gravity.TOP | Gravity.START);
-        notes.setText(gp.getString("notes", ""));
-        final Runnable save = new Runnable() {
-            @Override public void run() { gp.edit().putString("notes", notes.getText().toString()).apply(); }
-        };
-        notes.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int d) { }
-            @Override public void afterTextChanged(Editable s) { removeCallbacks(save); postDelayed(save, 600); }
+        final Context c = getContext();
+        final LinearLayout body = new LinearLayout(c);
+        body.setOrientation(LinearLayout.VERTICAL);
+        final List<Notes.Note> list = Notes.all(c);
+        Notes.onExternalChange = refreshLater;
+        for (final Notes.Note n : list) {
+            LinearLayout card = new LinearLayout(c);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 2));
+            card.setBackground(Ui.layer(c, Ui.alpha(pal.text, 0x0D), 14));
+            final EditText e = new EditText(c);
+            Ui.tintField(c, e);
+            e.setText(n.text);
+            e.setHint("Note…");
+            e.setTextColor(pal.text);
+            e.setHintTextColor(pal.subtext);
+            e.setTextSize(14);
+            e.setBackground(null);
+            e.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 2));
+            e.setGravity(Gravity.TOP | Gravity.START);
+            final Runnable save = new Runnable() {
+                @Override public void run() { n.text = e.getText().toString(); Notes.save(c, list, true); }
+            };
+            e.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence x, int a1, int b1, int d) { }
+                @Override public void onTextChanged(CharSequence x, int a1, int b1, int d) { }
+                @Override public void afterTextChanged(Editable x) { removeCallbacks(save); postDelayed(save, 600); }
+            });
+            card.addView(e, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout bar = new LinearLayout(c);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            final TextView bell = Ui.text(c, n.notify ? "In notifications" : "Show in notifications", 12, n.notify ? pal.accent : pal.subtext);
+            bell.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(c, R.drawable.ic_bell, n.notify ? pal.accent : pal.subtext), null, null, null);
+            bell.setCompoundDrawablePadding(Ui.dp(c, 6));
+            bell.setPadding(0, Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8));
+            bell.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    n.text = e.getText().toString();
+                    n.notify = !n.notify;
+                    if (n.notify) askNotifPermission();
+                    Notes.save(c, list, true);
+                    refresh();
+                }
+            });
+            bar.addView(bell, new LinearLayout.LayoutParams(0, -2, 1));
+            android.widget.ImageView del = new android.widget.ImageView(c);
+            del.setImageDrawable(Ui.tinted(c, R.drawable.ic_delete, pal.subtext));
+            int pd = Ui.dp(c, 8);
+            del.setPadding(pd, pd, pd, pd);
+            del.setContentDescription("Delete note");
+            del.setBackground(Ui.pressable(c, 0, Ui.dp(c, 18)));
+            del.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) { removeCallbacks(save); Notes.delete(c, n.id, true); refresh(); }
+            });
+            bar.addView(del, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
+            card.addView(bar);
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+            cl.bottomMargin = Ui.dp(c, 8);
+            body.addView(card, cl);
+        }
+        LinearLayout r = buttonRow();
+        addButton(r, "+ New note", true, new Runnable() {
+            @Override public void run() { askNotifPermission(); Notes.add(c, "", true); refresh(); }
         });
-        return notes;
+        if (!list.isEmpty()) addButton(r, "Clear all", false, new Runnable() {
+            @Override public void run() {
+                Ui.dialog(c).setTitle("Clear all notes?").setMessage("Deletes " + list.size() + (list.size() == 1 ? " note" : " notes") + ", from the feed and the notification shade.")
+                        .setPositiveButton("Clear all", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) { Notes.clear(c, true); refresh(); }
+                        }).setNegativeButton("Cancel", null).show();
+            }
+        });
+        body.addView(r);
+        return body;
+    }
+
+    private void askNotifPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            launcher.requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 0x4E0);
     }
 
     private View deviceBody() {
@@ -2402,9 +2492,55 @@ public class FeedPage extends LinearLayout {
         App.IO.execute(new Runnable() {
             @Override public void run() {
                 final android.content.ContentValues v = queryRow(MEDIA_STATS, period);
-                App.MAIN.post(new Runnable() { @Override public void run() { col.removeAllViews(); fillMediaWith(col, v, period); } });
+                final android.graphics.Bitmap song = v == null ? null : loadArt(v.getAsString("top_song_art"));
+                final android.graphics.Bitmap artist = v == null ? null : loadArt(v.getAsString("top_artist_art"));
+                App.MAIN.post(new Runnable() { @Override public void run() {
+                    col.removeAllViews(); mediaSongArt = song; mediaArtistArt = artist; fillMediaWith(col, v, period); } });
             }
         });
+    }
+
+    private android.graphics.Bitmap mediaSongArt, mediaArtistArt;
+
+    /** A picture GroveMedia serves (album cover / artist photo), decoded small. Off the main thread. */
+    private android.graphics.Bitmap loadArt(String uri) {
+        if (uri == null || uri.isEmpty()) return null;
+        try {
+            Uri u = Uri.parse(uri);
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (java.io.InputStream in = getContext().getContentResolver().openInputStream(u)) { android.graphics.BitmapFactory.decodeStream(in, null, o); }
+            int want = Ui.dp(getContext(), 160), s = 1;
+            while (o.outWidth / (s * 2) >= want && o.outHeight / (s * 2) >= want) s *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = s;
+            try (java.io.InputStream in = getContext().getContentResolver().openInputStream(u)) { return android.graphics.BitmapFactory.decodeStream(in, null, o); }
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Picture tile: album cover (square) or artist photo (round), with two lines under it. */
+    private View artTile(android.graphics.Bitmap bm, boolean round, String title, String sub) {
+        Context c = getContext();
+        LinearLayout t = new LinearLayout(c);
+        t.setOrientation(VERTICAL);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10));
+        t.setBackground(Ui.round(Ui.alpha(pal.text, 0x0D), Ui.dp(c, 14)));
+        android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setClipToOutline(true);
+        iv.setBackground(Ui.round(Ui.alpha(pal.accent, 0x33), round ? Ui.dp(c, 60) : Ui.dp(c, 10)));
+        if (bm != null) iv.setImageBitmap(bm);
+        else { iv.setImageDrawable(Ui.tinted(c, round ? R.drawable.ic_person : R.drawable.ic_music, pal.accent)); iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE); }
+        t.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 96)));
+        TextView a = Ui.text(c, title, 13, pal.text);
+        a.setSingleLine(true); a.setEllipsize(TextUtils.TruncateAt.END); a.setGravity(Gravity.CENTER);
+        a.setPadding(0, Ui.dp(c, 8), 0, 0);
+        t.addView(a, new LinearLayout.LayoutParams(-1, -2));
+        TextView b = Ui.text(c, sub, 11, pal.subtext);
+        b.setSingleLine(true); b.setEllipsize(TextUtils.TruncateAt.END); b.setGravity(Gravity.CENTER);
+        t.addView(b, new LinearLayout.LayoutParams(-1, -2));
+        return t;
     }
 
     private android.content.ContentValues queryRow(Uri uri, String selection) {
@@ -2501,8 +2637,27 @@ public class FeedPage extends LinearLayout {
             rl.topMargin = Ui.dp(c, 8);
             col.addView(row, rl);
         }
+        // top song (album cover) and top artist (photo), side by side
+        String topSong = v.getAsString("top_song"), topArtist = v.getAsString("top_artist");
+        if ((topSong != null && !topSong.isEmpty()) || (topArtist != null && !topArtist.isEmpty())) {
+            LinearLayout pics = new LinearLayout(c);
+            if (topSong != null && !topSong.isEmpty()) {
+                String sa = v.getAsString("top_song_artist");
+                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1);
+                pl.rightMargin = Ui.dp(c, 4);
+                pics.addView(artTile(mediaSongArt, false, topSong, (sa != null && !sa.isEmpty() && !"<unknown>".equals(sa) ? sa + " \u00B7 " : "") + val(v, "top_song_plays") + " plays"), pl);
+            }
+            if (topArtist != null && !topArtist.isEmpty()) {
+                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1);
+                pl.leftMargin = Ui.dp(c, 4);
+                pics.addView(artTile(mediaArtistArt, true, topArtist, "Top artist \u00B7 " + val(v, "top_artist_plays") + " plays"), pl);
+            }
+            LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+            pl.topMargin = Ui.dp(c, 8);
+            col.addView(pics, pl);
+        }
         // top of each
-        String[][] tops = {{"Song", v.getAsString("top_song"), val(v, "top_song_plays") + " plays"},
+        String[][] tops = {{"Song", null, null},
                 {"Video", v.getAsString("top_video"), hrs(val(v, "top_video_ms"))},
                 {"Comic", v.getAsString("top_comic"), null}, {"Book", v.getAsString("top_book"), null}};
         boolean any = false;

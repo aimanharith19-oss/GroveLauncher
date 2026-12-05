@@ -28,6 +28,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.67.0
+- GroveMedia card shows pictures: your top song with its album cover and your top artist with their photo (needs the latest GroveMedia).
+- Notes like NotiNotes: as many notes as you want, each a small card inside the Notes card. Each can sit in the notification shade (Edit, New note, Delete buttons); editing in either place updates both. New note from the Quick Settings tile too. Clear all notes.
+- To-do: delete single tasks (x) and Clear all tasks.
+
 ### What's new in 1.66.2
 - Uninstalled apps leave nothing behind: their icons and shortcuts are removed from home, the dock, home folders, drawer folders, drawer tabs and drawer shortcuts.
 - Moving an app to a drawer tab is a real move: it shows only in that tab (not in All, the frequent row or another tab).

@@ -31,7 +31,7 @@ final class Backup {
     private Backup() { }
 
     static final String FORMAT = "canopy-backup-2";
-    private static final String[] PREF_FILES = {"usage", "glance", "web_cards", "custom_icons"};
+    private static final String[] PREF_FILES = {"usage", "glance", "web_cards", "custom_icons", "notes"};
     private static final String[] FILES = {"music_history.tsv", "notification_history.tsv", "notification_archive.tsv", "web_history.json"};
     private static final String[] DIRS = {"custom_icons", "shortcut_icons"};
 

@@ -178,6 +178,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         buildUi();
         repo.addListener(this);
+        App.MAIN.postDelayed(new Runnable() { @Override public void run() { Notes.sync(LauncherActivity.this, Notes.all(LauncherActivity.this)); } }, 1500);
         Prefs.sp(this).registerOnSharedPreferenceChangeListener(this);
         Badges.addListener(this);
         store.overlapWidgets = Prefs.widgetOverlap(this);
