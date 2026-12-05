@@ -206,7 +206,7 @@ public class SettingsActivity extends Activity {
             LinearLayout r = guardCard(iconFor(CATEGORIES[i][2]), name.replace(" (swipe right from home)", ""), CATEGORIES[i][1]);
             r.setTag(name);
             r.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { page = name; build(); }
+                @Override public void onClick(View v) { page = name; showAll = false; build(); }
             });
             list.addView(r);
         }
@@ -384,7 +384,16 @@ public class SettingsActivity extends Activity {
             }
         });
 
-        String crash = CrashLog.read(this);
+        String crash = crashCache;
+        if (!crashRead) { // read once, off the main thread (a disk read here made Settings open slowly)
+            crashRead = true;
+            App.IO.execute(new Runnable() {
+                @Override public void run() {
+                    final String c = CrashLog.read(SettingsActivity.this);
+                    if (c != null) runOnUiThread(new Runnable() { @Override public void run() { crashCache = c; build(); } });
+                }
+            });
+        }
         if (crash != null) {
             header("Last crash report");
             final String report = crash;
@@ -404,109 +413,125 @@ public class SettingsActivity extends Activity {
     private void buildRows() {
 
         header("Home screen");
-        final int pages = HomeStore.get(this).pageCount();
-        String[] pageKeys = new String[pages], pageLabels = new String[pages];
-        for (int i = 0; i < pages; i++) { pageKeys[i] = String.valueOf(i); pageLabels[i] = "Page " + (i + 1); }
-        intChoice("Main home page (Home button returns here)", "main_page", pageLabels, 0);
-        toggle("Allow home screen rotation", "allow_rotation", Ui.large(this));
         slider("Grid columns", "grid_cols", 2, 12, 5, "");
         slider("Grid rows", "grid_rows", 2, 12, 6, "");
         slider("Icon size", "icon_scale", 60, 140, 100, "%");
         toggle("Show icon labels", "show_labels", true);
-        slider("Label size", "label_size", 9, 16, 12, " sp");
-        choice("Page transition", "transition", Prefs.TRANSITIONS, Prefs.TRANSITION_LABELS, "slide");
-        toggle("Infinite scroll", "infinite_scroll", false);
-        toggle("Page indicator", "page_indicator", true);
-        toggle("Scroll wallpaper with pages", "wallpaper_scroll", true);
         choice("Search bar", "search_bar", new String[]{"bottom", "top", "none"}, new String[]{"Above the dock", "Top of screen", "Hidden"}, "bottom");
-        toggle("Place icons freely (move and resize like widgets)", "icon_free", false);
-        toggle("Hide status bar on the home screen", "hide_bar_home", Prefs.hideStatusBar(this));
-        toggle("Hide status bar on the feed", "hide_bar_feed", Prefs.hideStatusBar(this));
-        toggle("Hide status bar in the app drawer", "hide_bar_drawer", Prefs.hideStatusBar(this));
-        toggle("Lock desktop (prevent changes)", "desktop_lock", false);
-        toggle("Free widget placement (anywhere, even the screen edge)", "widget_free", true);
-        toggle("Widgets can overlap", "widget_overlap", false);
-        choice("Shortcuts added from browsers & apps go to", "pinned_target", new String[]{"ask", "home", "drawer", "both"},
-                new String[]{"Ask every time", "Home screen", "App drawer", "Home screen and app drawer"}, "ask");
-        TextView shortcutTip = Ui.text(this, "Add app shortcuts: long-press an app and tap + next to a shortcut, or long-press empty space \u2192 App shortcut.", 13, pal.subtext);
-        shortcutTip.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), 0);
-        list.addView(shortcutTip);
+        toggle("Page indicator", "page_indicator", true);
+        if (more()) {
+            final int pages = HomeStore.get(this).pageCount();
+            String[] pageLabels = new String[pages];
+            for (int i = 0; i < pages; i++) pageLabels[i] = "Page " + (i + 1);
+            intChoice("Main home page (Home button returns here)", "main_page", pageLabels, 0);
+            slider("Label size", "label_size", 9, 16, 12, " sp");
+            choice("Label colour", "label_color", new String[]{"auto", "light", "dark"}, new String[]{"Automatic (black on light wallpapers, white on dark)", "Always white", "Always black"}, "auto");
+            toggle("Label shadow", "label_shadow", true);
+            toggle("Infinite scroll", "infinite_scroll", false);
+            toggle("Scroll wallpaper with pages", "wallpaper_scroll", true);
+            toggle("Place icons freely (move and resize like widgets)", "icon_free", false);
+            toggle("Free widget placement (anywhere, even the screen edge)", "widget_free", true);
+            toggle("Widgets can overlap", "widget_overlap", false);
+            toggle("Lock desktop (prevent changes)", "desktop_lock", false);
+            toggle("Allow home screen rotation", "allow_rotation", Ui.large(this));
+            toggle("Hide status bar", "hide_bar_home", Prefs.hideStatusBar(this));
+            choice("Shortcuts added from browsers & apps go to", "pinned_target", new String[]{"ask", "home", "drawer", "both"},
+                    new String[]{"Ask every time", "Home screen", "App drawer", "Home screen and app drawer"}, "ask");
+        }
 
         header("Dock");
-        toggle("Show labels in dock", "dock_labels", false);
         toggle("Show dock", "dock_enabled", true);
         slider("Dock icons", "dock_count", 3, 7, 5, "");
         toggle("Dock background", "dock_bg", true);
-        toggle("Swipe up dock for quick toggles & 2nd row", "dock_expand", true);
+        if (more()) {
+            toggle("Show labels in dock", "dock_labels", false);
+            toggle("Swipe up dock for quick toggles & 2nd row", "dock_expand", true);
+        }
 
         header("App drawer");
         slider("Columns", "drawer_cols", 3, 8, 5, "");
-        slider("Rows on screen (0 = automatic)", "drawer_rows", 0, 10, 0, "");
         slider("Icon size", "drawer_icon_scale", 60, 140, 100, "%");
-        TextView drawerTip = Ui.text(this, "Tip: pinch inside the app drawer to change the number of columns.", 13, pal.subtext);
-        drawerTip.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), 0);
-        list.addView(drawerTip);
-        choice("Background", "drawer_bg", new String[]{"you", "feed"},
-                new String[]{"Material You (wallpaper colours)", "Same as the feed"}, "you");
-        slider("Background opacity (lower = more see-through)", "drawer_opacity", 0, 100, 92, "%");
         choice("Sort apps", "drawer_sort", new String[]{"az", "usage", "installed"},
                 new String[]{"Alphabetical", "Most used first", "Newest installed first"}, "az");
-        toggle("Lock drawer layout (long-press shows only shortcuts & widgets)", "drawer_locked", false);
-        toggle("Show labels in drawer", "drawer_labels", true);
-        toggle("Frequent apps row", "drawer_frequent", true);
-        toggle("Wave A\u2013Z scroller", "drawer_alphabet", false);
-        toggle("Live blur on the search bar (can make scrolling stutter)", "acrylic_blur", false);
-        toggle("Open keyboard when drawer opens", "drawer_keyboard", false);
-        action("Drawer tabs", groupSummary(true), new Runnable() { @Override public void run() { manageGroups(true); } });
-        action("Drawer folders", groupSummary(false), new Runnable() { @Override public void run() { manageGroups(false); } });
+        choice("Background", "drawer_bg", new String[]{"you", "feed"},
+                new String[]{"Material You (wallpaper colours)", "Same as the feed"}, "you");
+        slider("Background opacity", "drawer_opacity", 0, 100, 92, "%");
+        action("Tabs", groupSummary(true), new Runnable() { @Override public void run() { manageGroups(true); } });
+        action("Folders", groupSummary(false), new Runnable() { @Override public void run() { manageGroups(false); } });
         action("Hidden apps", hiddenSummary(), new Runnable() { @Override public void run() { hiddenApps(); } });
+        if (more()) {
+            slider("Rows on screen (0 = automatic)", "drawer_rows", 0, 10, 0, "");
+            toggle("Show labels", "drawer_labels", true);
+            toggle("Suggested apps row", "drawer_frequent", true);
+            toggle("A\u2013Z scroller", "drawer_alphabet", false);
+            toggle("Open keyboard when the drawer opens", "drawer_keyboard", false);
+            toggle("Lock drawer layout (long-press shows only shortcuts & widgets)", "drawer_locked", false);
+            choice("Text colour", "glass_text", new String[]{"auto", "white", "black"},
+                    new String[]{"Automatic", "Always white", "Always black"}, "auto");
+            toggle("Hide status bar", "hide_bar_drawer", Prefs.hideStatusBar(this));
+        }
 
-        header("Animations");
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            action("\u26A0 Animations are turned off on this phone", "Android's \u201CRemove animations\u201D or \u201CAnimator duration scale: off\u201D is on, so no animation can play. Tap to open accessibility settings.", new Runnable() {
-                @Override public void run() { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+        header("Feed (swipe right from home)");
+        textPref("Your name", "user_name", "Used for the greeting on the feed");
+        choice("Background", "feed_bg", new String[]{"dark", "white", "color", "you"},
+                new String[]{"Dark blur", "White blur", "Plain colour", "Material You"}, Prefs.feedBg(this));
+        if ("dark".equals(Prefs.feedBg(this))) slider("Background darkness", "feed_dim", 0, 100, 47, "%");
+        if ("color".equals(Prefs.feedBg(this))) {
+            action("Background colour", String.format("#%06X", Prefs.feedColor(this) & 0xFFFFFF), new Runnable() {
+                @Override public void run() { FeedBackground.pickColor(SettingsActivity.this, new Runnable() { @Override public void run() { build(); } }); }
             });
         }
-        toggle("Reduce motion (short fades instead of springs)", "reduce_motion", false);
-        slider("Animation speed", "anim_speed", 50, 200, 100, "%");
-        choice("Page transition", "transition", Prefs.TRANSITIONS, Prefs.TRANSITION_LABELS, "slide");
-        if (sp.getInt("home_pages", 1) < 2) {
-            info("Page transitions play when you swipe between home screen pages. You have one page: long-press an empty spot on the home screen \u2192 Add page.");
+        if (more()) {
+            toggle("Agenda card", "card_calendar", true);
+            toggle("To-do card", "card_tasks", true);
+            toggle("Screen time card", "card_screentime", true);
+            toggle("Most used apps card", "card_apps", true);
+            toggle("Notes card", "card_notes", true);
+            toggle("Device card", "card_device", true);
+            toggle("Hide status bar", "hide_bar_feed", Prefs.hideStatusBar(this));
         }
-        toggle("Haptic feedback", "haptics", true);
 
         header("Look & feel");
-        toggle("Use your own accent colour (off: colours from your wallpaper, Material You)", "accent_fixed", false);
-        if (sp.getBoolean("accent_fixed", false)) action("Accent colour", null, new Runnable() { @Override public void run() { accentPicker(); } });
-        choice("Text on feed & app drawer", "glass_text", new String[]{"auto", "white", "black"},
-                new String[]{"Automatic (white on a dark background, black on a light one)", "Always white", "Always black"}, "auto");
-        slider("Feed background darkness", "feed_dim", 0, 100, 47, "%");
-        slider("App drawer background opacity (feed follows it with Background: Material You)", "drawer_opacity", 0, 100, 92, "%");
-        toggle("Blur & dim behind feed, drawer and folders", "depth_blur", true);
-        toggle("Also blur the home screen icons (heavy: can stutter on some phones)", "home_blur", false);
-        choice("Home label colour", "label_color", new String[]{"auto", "light", "dark"}, new String[]{"Automatic (black on light wallpapers, white on dark)", "Always white", "Always black"}, "auto");
-        toggle("Label shadow", "label_shadow", true);
-        choice("Folder shape", "folder_shape", new String[]{"circle", "rounded", "square", "none"},
-                new String[]{"Circle", "Rounded square", "Square", "No background"}, "circle");
-        choice("Folder icon preview", "folder_preview", new String[]{"grid", "fan", "stack", "line"},
-                new String[]{"Grid (2 \u00D7 2)", "Fan", "Stack", "Line"}, "grid");
-        slider("Folder window columns (0 = automatic)", "folder_cols", 0, 5, 0, "");
-        folderColours();
         choice("Dark mode", "theme", new String[]{"auto", "time", "light", "dark"},
                 new String[]{"Follow system", "Follow the time of day", "Always light", "Always dark"}, "auto");
         if ("time".equals(Prefs.theme(this))) {
             action("Dark from", clock(sp.getInt("theme_from", 20 * 60)), new Runnable() { @Override public void run() { pickTime("theme_from", 20 * 60); } });
             action("Light again at", clock(sp.getInt("theme_to", 6 * 60)), new Runnable() { @Override public void run() { pickTime("theme_to", 6 * 60); } });
         }
+        toggle("Use your own accent colour (off: from your wallpaper)", "accent_fixed", false);
+        if (sp.getBoolean("accent_fixed", false)) action("Accent colour", null, new Runnable() { @Override public void run() { accentPicker(); } });
         action("Icon pack", iconPackName(), new Runnable() { @Override public void run() { iconPacks(); } });
         choice("Icon shape", "icon_shape", IconShapes.KEYS, IconShapes.LABELS, "system");
-        toggle("Reshape legacy icons", "wrap_legacy", true);
+        if (more()) {
+            toggle("Reshape legacy icons", "wrap_legacy", true);
+            choice("Folder shape", "folder_shape", new String[]{"circle", "rounded", "square", "none"},
+                    new String[]{"Circle", "Rounded square", "Square", "No background"}, "circle");
+            choice("Folder icon preview", "folder_preview", new String[]{"grid", "fan", "stack", "line"},
+                    new String[]{"Grid (2 \u00D7 2)", "Fan", "Stack", "Line"}, "grid");
+            slider("Folder window columns (0 = automatic)", "folder_cols", 0, 5, 0, "");
+            folderColours();
+            toggle("Blur & dim behind feed, drawer and folders", "depth_blur", true);
+            toggle("Also blur the home screen icons (heavy)", "home_blur", false);
+        }
+
+        header("Animations");
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            action("\u26A0 Animations are turned off on this phone", "Android's \u201CRemove animations\u201D is on, so no animation can play. Tap to open accessibility settings.", new Runnable() {
+                @Override public void run() { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+            });
+        }
+        slider("Animation speed", "anim_speed", 50, 200, 100, "%");
+        toggle("Haptic feedback", "haptics", true);
+        toggle("Reduce motion", "reduce_motion", false);
+        if (more()) choice("Page transition", "transition", Prefs.TRANSITIONS, Prefs.TRANSITION_LABELS, "slide");
 
         header("Feed browser");
-        toggle("Use Groveguard for ad blocking & web protection", "use_groveguard", true);
-        info("When Groveguard is installed, it checks every page and request: ad, tracker, 18+ and dangerous-site blocking, your own "
-                + "allow/block rules and the log are all in Groveguard \u2192 web. Without Groveguard, Grove's own ad blocker is used.");
         toggle("Play videos automatically", "web_autoplay", true);
+        toggle("Keep videos & music playing in the background", "web_background", true);
+        choice("Websites in the background", "web_bg_mode", new String[]{"later", "always", "now"},
+                new String[]{"Run 2 minutes, then freeze", "Keep running", "Freeze right away"}, FeedWeb.bgMode(this));
+        if (more()) {
+        toggle("Use Groveguard for ad blocking & web protection", "use_groveguard", true);
         browserChoices();
         toggle("Link bookmarks & history with Grove Browser", "browser_link", true);
         action("Sync with Grove Browser now", WebHistory.browserInstalled(this) ? "Shares bookmarks and history both ways. Nothing is deleted."
@@ -529,10 +554,6 @@ public class SettingsActivity extends Activity {
                 catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
             }
         });
-        choice("Websites in the background", "web_bg_mode", new String[]{"later", "always", "now"},
-                new String[]{"Run 2 minutes, then freeze (saves battery)", "Keep running (uses more battery)", "Freeze right away (best battery)"},
-                FeedWeb.bgMode(this));
-        toggle("Keep videos & music playing in the background", "web_background", true);
         toggle("Block ads & trackers (needs Grove Guard)", "web_adblock", true);
         toggle("Block pop-ups, ad redirects and pages opening other apps", "web_block_popups", true);
         action("Filter lists, rules & history", "Ad blocking and website history live in Grove Guard \u2192 web. Tap to open it.", new Runnable() {
@@ -541,25 +562,28 @@ public class SettingsActivity extends Activity {
                 catch (Exception e) { Ui.toast(SettingsActivity.this, "Grove Guard isn't installed"); }
             }
         });
+        }
 
         header("Search");
         choice("Web search engine", "search_engine", new String[]{"google", "duckduckgo", "bing", "brave", "startpage"},
                 new String[]{"Google", "DuckDuckGo", "Bing", "Brave Search", "Startpage"}, "google");
         toggle("Search contacts", "search_contacts", true);
         toggle("Search phone settings", "search_settings", true);
+        if (more()) {
         toggle("Search actions inside your apps (app shortcuts)", "search_app_actions", true);
         toggle("Search calendar events", "search_calendar", true);
         toggle("Remember recent searches", "search_history", true);
         action("Clear search history", null, new Runnable() {
             @Override public void run() { sp.edit().remove("recent_searches").apply(); Ui.toast(SettingsActivity.this, "Search history cleared"); }
         });
-        TextView searchTip = Ui.text(this, "Web, YouTube, YouTube Music, Play Store and Maps searches open in those apps or your browser. "
-                + "Grove itself sends no data anywhere.", 13, pal.subtext);
-        searchTip.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), 0);
-        list.addView(searchTip);
+        }
 
         header("Notification badges");
         choice("Badges on icons", "badges", new String[]{"count", "dots", "off"}, new String[]{"Numbers", "Dots", "Off"}, Prefs.badges(this));
+        action("Notification access", badgeAccessSummary(), new Runnable() {
+            @Override public void run() { safeStart(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+        });
+        if (more()) {
         toggle("Show notifications in the app's long-press menu (kept in memory only)", "menu_notifications", true);
         toggle("Keep notification history (the last 3 days here, older ones in Documents/Grove/Notification history.xlsx)", "notif_history", true);
         action("Notification spreadsheet", "Documents/Grove/Notification history.xlsx \u2014 tap to save it now with everything so far", new Runnable() {
@@ -570,16 +594,15 @@ public class SettingsActivity extends Activity {
                 });
             }
         });
-        action("Notification access", badgeAccessSummary(), new Runnable() {
-            @Override public void run() { safeStart(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
-        });
+        }
 
         header("Gestures");
         choice("Swipe up", "g_up", Prefs.ACTIONS, Prefs.ACTION_LABELS, "drawer");
         choice("Swipe down", "g_down", Prefs.ACTIONS, Prefs.ACTION_LABELS, "notifications");
+        choice("Double tap", "g_double", Prefs.ACTIONS, Prefs.ACTION_LABELS, "lock");
+        if (more()) {
         choice("Two-finger swipe up", "g_two_up", Prefs.ACTIONS, Prefs.ACTION_LABELS, "search");
         choice("Two-finger swipe down", "g_two_down", Prefs.ACTIONS, Prefs.ACTION_LABELS, "quick_settings");
-        choice("Double tap", "g_double", Prefs.ACTIONS, Prefs.ACTION_LABELS, "lock");
         choice("Pinch in", "g_pinch", Prefs.ACTIONS, Prefs.ACTION_LABELS, "settings");
         choice("Zoom in (two fingers apart)", "g_spread", Prefs.ACTIONS, Prefs.ACTION_LABELS, "pages");
         action("Shizuku (lock screen without accessibility)", ShizukuShell.status(this), new Runnable() {
@@ -599,29 +622,7 @@ public class SettingsActivity extends Activity {
                 : "Off \u2014 needed only for lock screen, recents & power menu", new Runnable() {
             @Override public void run() { safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         });
-        TextView tip = Ui.text(this, "Tip: long-press any home-screen icon \u2192 \u201CSwipe-up action\u201D to open a second app by swiping up on it.", 13, pal.subtext);
-        tip.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), 0);
-        list.addView(tip);
-
-        header("Feed (swipe right from home)");
-        textPref("Your name", "user_name", "Used for the greeting on the feed");
-        choice("Background", "feed_bg", new String[]{"dark", "white", "color", "you"},
-                new String[]{"Dark blur", "White blur", "Plain colour", "Material You"}, Prefs.feedBg(this));
-        if ("color".equals(Prefs.feedBg(this))) {
-            action("Background colour", String.format("#%06X", Prefs.feedColor(this) & 0xFFFFFF), new Runnable() {
-                @Override public void run() { FeedBackground.pickColor(SettingsActivity.this, new Runnable() { @Override public void run() { build(); } }); }
-            });
         }
-        TextView feedTip = Ui.text(this, "Add widgets, reorder, hide or show cards with \u201CEdit feed\u201D at the bottom of the feed, "
-                + "or tap \u22EE on any card.", 13, pal.subtext);
-        feedTip.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), 0);
-        list.addView(feedTip);
-        toggle("Agenda card", "card_calendar", true);
-        toggle("To-do card", "card_tasks", true);
-        toggle("Screen time card", "card_screentime", true);
-        toggle("Most used apps card", "card_apps", true);
-        toggle("Notes card", "card_notes", true);
-        toggle("Device card", "card_device", true);
 
         header("System");
         action("Set Grove as default home app", null, new Runnable() {
@@ -665,7 +666,20 @@ public class SettingsActivity extends Activity {
 
     // ------------------------------------------------------------------ row builders
 
+    private boolean showAll, moreAdded;
+
+    /** Minimal settings: the rarely used options of a section stay behind one "More options" row (search always finds them). */
+    private boolean more() {
+        if (showAll || !query.isEmpty() || page == null) return true;
+        if (!moreAdded) {
+            moreAdded = true;
+            action("More options", null, new Runnable() { @Override public void run() { showAll = true; build(); } });
+        }
+        return false;
+    }
+
     private void header(String t) {
+        moreAdded = false;
         sections.add(new Object[]{list.getChildCount(), t});
         TextView h = Ui.text(this, t, 13, pal.accent);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -1064,11 +1078,18 @@ public class SettingsActivity extends Activity {
         dlg[0] = Ui.dialog(this).setTitle("Accent colour").setView(g).show();
     }
 
+    private String crashCache;
+    private boolean crashRead;
+    private static String packNameFor, packName;
+
     private String iconPackName() {
         String pkg = Prefs.iconPack(this);
         if (TextUtils.isEmpty(pkg)) return "System default";
-        try { return String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); }
-        catch (Exception e) { return pkg; }
+        if (pkg.equals(packNameFor)) return packName; // the label lookup is a binder call: once, not on every rebuild
+        try { packName = String.valueOf(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0))); }
+        catch (Exception e) { packName = pkg; }
+        packNameFor = pkg;
+        return packName;
     }
 
     private void iconPacks() {

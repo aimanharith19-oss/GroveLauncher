@@ -81,7 +81,16 @@ public final class MusicHistory {
             msm = (MediaSessionManager) svc.getSystemService(Context.MEDIA_SESSION_SERVICE);
             ComponentName cn = new ComponentName(svc, BadgeService.class);
             msm.addOnActiveSessionsChangedListener(SESSIONS, cn, H);
-            setControllers(msm.getActiveSessions(cn));
+            final MediaSessionManager m = msm;
+            final ComponentName c2 = cn;
+            App.IO.execute(new Runnable() { // the first list is a binder call (120 ms+ on some phones): not on the main thread
+                @Override public void run() {
+                    try {
+                        final List<MediaController> l = m.getActiveSessions(c2);
+                        H.post(new Runnable() { @Override public void run() { setControllers(l); } });
+                    } catch (Throwable ignored) { }
+                }
+            });
         } catch (Throwable t) { msm = null; }
     }
 
