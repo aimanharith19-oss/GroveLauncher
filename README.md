@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.5
+- Drawer search bar: the mic is gone; the search icon is now a Gemini button that opens the Gemini overlay (as when holding power), or the Gemini app.
+
 ### What's new in 1.74.4
 - Drawer search fold: the tab row slides up smoothly with the bar (it jumped and flickered for a frame at the start and end), and the tabs glide aside for the search icon instead of snapping to new widths.
 

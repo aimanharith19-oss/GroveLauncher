@@ -3162,6 +3162,21 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         return store.isFree(item.container, item.page, x, y, sx, sy, item, Prefs.gridCols(this), Prefs.gridRows(this));
     }
 
+    /** Gemini button in the drawer search bar: the Gemini overlay (as when holding power), else the Gemini app. */
+    public void openGemini() {
+        Intent[] tries = {
+                new Intent(Intent.ACTION_VOICE_COMMAND).setPackage("com.google.android.googlequicksearchbox"),
+                new Intent(Intent.ACTION_ASSIST).setPackage("com.google.android.googlequicksearchbox"),
+                new Intent(Intent.ACTION_ASSIST),
+                getPackageManager().getLaunchIntentForPackage("com.google.android.apps.bard"),
+        };
+        for (Intent i : tries) {
+            if (i == null) continue;
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) { }
+        }
+        Ui.toast(this, "Gemini isn't installed");
+    }
+
     /** Mic in the drawer search bar: uses the phone's own speech recognizer (Canopy never touches the audio). */
     public void startVoiceSearch() {
         Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);

@@ -131,10 +131,18 @@ public class DrawerView extends FrameLayout {
         header.setGravity(Gravity.CENTER_VERTICAL);
         // Same design as the tab names: a flat soft pill, tab colours and type
         header.setBackground(Ui.searchBox(c));
-        header.setPadding(Ui.dp(c, 20), 0, Ui.dp(c, 6), 0);
-        ImageView glass = new ImageView(c);
-        glass.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.subtext));
-        header.addView(glass, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
+        header.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 6), 0);
+        // Gemini: opens the Gemini overlay, like holding the power button
+        ImageView gemini = new ImageView(c);
+        gemini.setImageResource(R.drawable.ic_gemini);
+        gemini.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        gemini.setPadding(Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7));
+        gemini.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
+        gemini.setContentDescription("Gemini");
+        gemini.setOnClickListener(new OnClickListener() {
+            @Override public void onClick(View v) { hideIme(); launcher.openGemini(); }
+        });
+        header.addView(gemini, new LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)));
         search = new EditText(c);
         Ui.tintField(c, search);
         search.setHint("Search your phone and more");
@@ -144,7 +152,7 @@ public class DrawerView extends FrameLayout {
         search.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         search.setBackground(null);
         search.setSingleLine(true);
-        search.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 4), 0);
+        search.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 4), 0);
         search.setImeOptions(EditorInfo.IME_ACTION_GO);
         header.addView(search, new LinearLayout.LayoutParams(0, Ui.dp(c, 54), 1));
         int bs = Ui.dp(c, 38);
@@ -153,11 +161,6 @@ public class DrawerView extends FrameLayout {
         });
         clearBtn.setVisibility(GONE);
         header.addView(clearBtn, new LinearLayout.LayoutParams(bs, bs));
-        ImageView mic = Ui.iconButton(c, R.drawable.ic_mic, pal.subtext, new OnClickListener() {
-            @Override public void onClick(View v) { hideIme(); launcher.startVoiceSearch(); }
-        });
-        mic.setContentDescription("Voice search and commands");
-        header.addView(mic, new LinearLayout.LayoutParams(bs, bs));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 54));
         hlp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
         acrylic.addView(header, hlp);
