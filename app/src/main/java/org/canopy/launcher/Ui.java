@@ -239,11 +239,14 @@ public final class Ui {
 
     /** Text colour for the feed's own text (greeting, quote…), matching its background setting. */
     public static int feedFg(Context c) {
-        return drawerPalette(c).text; // the feed uses the drawer's background, so the drawer's text colour
+        String bg = Prefs.feedBg(c);
+        if ("white".equals(bg)) return 0xFF111111;
+        if ("color".equals(bg) || "you".equals(bg)) return isLight(Prefs.feedColor(c)) ? 0xFF111111 : 0xFFFFFFFF;
+        return onWallpaper(c);
     }
 
     public static int feedShadow(Context c) {
-        return 0x00000000; // on the drawer's solid-ish background no shadow is needed
+        return "dark".equals(Prefs.feedBg(c)) ? onWallpaperShadow(c) : 0x00000000;
     }
 
     /** Matching soft shadow for that text. */

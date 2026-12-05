@@ -92,7 +92,8 @@ public class FeedPage extends LinearLayout {
         super(c);
         launcher = c;
         pal = Ui.drawerPalette(c); // the app drawer's colours, so the feed looks the same
-        surf = pal.surface; // glass cards, like the drawer's glass bars
+        // glass cards like the drawer's; on a dark feed background with dark text they're made brighter so they read as before
+        surf = !pal.night && !"white".equals(Prefs.feedBg(c)) && !"you".equals(Prefs.feedBg(c)) ? pal.surfaceAlt : pal.surface;
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);
         setOrientation(VERTICAL);
