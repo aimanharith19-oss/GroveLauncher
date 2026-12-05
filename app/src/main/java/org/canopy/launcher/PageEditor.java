@@ -117,7 +117,7 @@ final class PageEditor extends FrameLayout {
             ImageView iv = new ImageView(a);
             iv.setImageBitmap(thumb(page, cw, ch));
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
-            card.setBackground(Ui.round(Ui.alpha(pal.surface, 0xCC), Ui.dp(a, 18)));
+            card.setBackground(Ui.round(pal.thick, Ui.dp(a, 18)));
             Ui.roundCorners(iv, Ui.dp(a, 16));
             iv.setClipToOutline(true);
             card.addView(iv, new LayoutParams(cw, ch));
@@ -158,7 +158,7 @@ final class PageEditor extends FrameLayout {
             cards.addView(card, lp);
         }
         FrameLayout plus = new FrameLayout(a);
-        plus.setBackground(Ui.round(Ui.alpha(pal.surface, 0x99), Ui.dp(a, 18)));
+        plus.setBackground(Ui.round(pal.thick, Ui.dp(a, 18)));
         ImageView pi = new ImageView(a);
         pi.setImageDrawable(Ui.tinted(a, R.drawable.ic_add, pal.text));
         plus.addView(pi, new LayoutParams(Ui.dp(a, 36), Ui.dp(a, 36), Gravity.CENTER));
@@ -202,7 +202,7 @@ final class PageEditor extends FrameLayout {
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
             tile.setPadding(Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8));
-            tile.setBackground(Ui.pressable(a, Ui.alpha(pal.surface, 0xCC), Ui.dp(a, 14)));
+            tile.setBackground(Ui.pressable(a, pal.thick, Ui.dp(a, 14)));
             final ImageView pv = new ImageView(a);
             pv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             tile.addView(pv, new LinearLayout.LayoutParams(Ui.dp(a, 96), Ui.dp(a, 72)));
