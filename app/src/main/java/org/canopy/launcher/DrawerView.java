@@ -65,6 +65,7 @@ public class DrawerView extends FrameLayout {
     private android.animation.ValueAnimator collapseAnim;
     private float animTarget = -1f;
     private int barFullH;
+    private int rowTopOpen = -1; // the tab row's top while the full search bar is in the layout
     private final AcrylicBar acrylic;
     private final LinearLayout scrollContent;
     private final ImageView clearBtn;
@@ -312,6 +313,24 @@ public class DrawerView extends FrameLayout {
         peek.setVisibility(GONE);
         stack.addView(peek, new LayoutParams(-1, -1));
         stack.addView(acrylic, new LayoutParams(-1, -2, Gravity.TOP));
+        // The fold follows the real layout every frame: whatever the layout has already taken away
+        // (bar gone) is subtracted from the offset, so the tab row never jumps for a frame at the start or end.
+        getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (tabRow.getVisibility() != VISIBLE) return true;
+                if (collapse == 0f && searchBar.getVisibility() == VISIBLE && collapseAnim == null) {
+                    rowTopOpen = tabRow.getTop();
+                    if (tabRow.getTranslationY() != 0) tabRow.setTranslationY(0);
+                    return true;
+                }
+                if (rowTopOpen < 0) return true;
+                float vis = foldDistance() * collapse, lost = rowTopOpen - tabRow.getTop();
+                float off = Math.max(0f, vis - lost);
+                if (tabRow.getTranslationY() != -off) tabRow.setTranslationY(-off);
+                acrylic.setCut(off);
+                return true;
+            }
+        });
         acrylic.setSource(box);
         // Lists start below the floating bar, then scroll underneath it.
         acrylic.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
@@ -438,9 +457,8 @@ public class DrawerView extends FrameLayout {
         if (target == 1f && search.hasFocus()) { search.clearFocus(); hideIme(); }
         if (target == 1f && collapse == 0f) {
             barFullH = searchBar.getHeight() > 0 ? searchBar.getHeight() : Ui.dp(getContext(), 44);
-            miniSearch.setVisibility(VISIBLE); // the single layout at the start
             miniSearch.setAlpha(0f);
-            updateTabRow();
+            flipTabs(new Runnable() { @Override public void run() { miniSearch.setVisibility(VISIBLE); updateTabRow(); } }); // the single layout at the start
         }
         if (target == 0f && searchBar.getVisibility() == GONE) {
             searchBar.setVisibility(VISIBLE); // bar takes its space back once; tabs are held up by translation
@@ -460,7 +478,35 @@ public class DrawerView extends FrameLayout {
         collapseAnim.start();
     }
 
-    private int foldDistance() { return barFullH + Ui.dp(getContext(), 4); }
+    private int foldDistance() { // the bar's height plus its margins: exactly what the layout loses when it goes, so nothing jumps at the end
+        ViewGroup.LayoutParams lp = searchBar.getLayoutParams();
+        int m = lp instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) lp).topMargin + ((ViewGroup.MarginLayoutParams) lp).bottomMargin : 0;
+        return barFullH + m;
+    }
+
+    /**
+     * Showing / hiding the search icon re-fits the tabs. Instead of a jump, the tab strip starts where it was
+     * and glides to its new place and width (one layout, then only transforms).
+     */
+    private void flipTabs(Runnable change) {
+        final int oldL = tabScroll.getLeft(), oldW = tabScroll.getWidth();
+        change.run();
+        if (oldW <= 0 || !tabScroll.isShown()) return;
+        tabScroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                tabScroll.getViewTreeObserver().removeOnPreDrawListener(this);
+                int nl = tabScroll.getLeft(), nw = tabScroll.getWidth();
+                if (nw <= 0 || (nl == oldL && nw == oldW)) return true;
+                tabScroll.animate().cancel();
+                tabScroll.setPivotX(0);
+                tabScroll.setTranslationX(oldL - nl);
+                tabScroll.setScaleX(oldW / (float) nw);
+                tabScroll.animate().translationX(0).scaleX(1f).setDuration(Anim.dur(getContext(), 260))
+                        .setInterpolator(Anim.SOFT).start();
+                return true;
+            }
+        });
+    }
 
     private void setCollapse(float f) {
         collapse = f;
@@ -472,7 +518,7 @@ public class DrawerView extends FrameLayout {
         searchBar.setPivotX(Ui.dp(getContext(), 28));
         searchBar.setPivotY(0);
         // While the bar is still in the layout, slide the tab row up over it and trim the acrylic to match.
-        tabRow.setTranslationY(0);
+        tabRow.setTranslationY(barInLayout ? -cut : 0);
         acrylic.setCut(barInLayout ? cut : 0);
         miniSearch.setAlpha(Math.min(1f, f * 1.5f));
         miniSearch.setScaleX(0.6f + 0.4f * f);
@@ -492,8 +538,7 @@ public class DrawerView extends FrameLayout {
             searchBar.setAlpha(1f);
             searchBar.setScaleX(1f);
             searchBar.setScaleY(1f);
-            miniSearch.setVisibility(GONE);
-            updateTabRow();
+            flipTabs(new Runnable() { @Override public void run() { miniSearch.setVisibility(GONE); updateTabRow(); } });
         }
         collapseAnim = null;
         post(new Runnable() { @Override public void run() { applyListPadding(); } });
