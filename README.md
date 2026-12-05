@@ -28,6 +28,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.66.2
+- Uninstalled apps leave nothing behind: their icons and shortcuts are removed from home, the dock, home folders, drawer folders, drawer tabs and drawer shortcuts.
+- Moving an app to a drawer tab is a real move: it shows only in that tab (not in All, the frequent row or another tab).
+- New signing key (the old one was lost): uninstall the old version once before installing. Back up first in Settings > Backup.
+
 ### What's new in 1.66.1
 - Groveguard look, more tinted: backgrounds, cards, outlines and text boxes take a tint of your accent colour.
 - App drawer and feed tabs use Groveguard's selector bar: a short accent line under the current tab (it stretches as it moves), current tab in bold white.

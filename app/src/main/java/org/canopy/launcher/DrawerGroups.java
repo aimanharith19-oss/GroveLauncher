@@ -86,7 +86,7 @@ public final class DrawerGroups {
         if (apps != null) g.apps.addAll(apps);
         if (!tab) { // an app lives in at most one folder per tab
             for (Group o : l) if (o.tab == g.tab) o.apps.removeAll(g.apps);
-        }
+        } else for (Group o : l) o.apps.removeAll(g.apps); // and in one tab only
         l.add(g);
         if (tab) saveTabs(c, l); else saveFolders(c, l);
         return g;

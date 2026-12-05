@@ -627,7 +627,7 @@ public class DrawerView extends FrameLayout {
         } else if (inTab == null) {
             Set<String> hiddenHere = new HashSet<>();
             for (DrawerGroups.Group f : folders) hiddenHere.addAll(f.apps);
-            if (Prefs.tabsHideFromAll(c)) for (DrawerGroups.Group t : tabs) hiddenHere.addAll(t.apps);
+            hiddenHere.addAll(inAnyTab(c, tabs)); // an app moved to a tab lives only there, never twice
             final java.text.Collator col = java.text.Collator.getInstance();
             col.setStrength(java.text.Collator.PRIMARY);
             Comparator<Object> byName = new Comparator<Object>() {
@@ -830,11 +830,24 @@ public class DrawerView extends FrameLayout {
 
     private void buildFrequent() { fillFrequent(frequent, tab); }
 
+    /** Every app that has been moved to one of your tabs (or to a folder inside one). */
+    private static Set<String> inAnyTab(Context c, List<DrawerGroups.Group> tabs) {
+        Set<String> s = new HashSet<>();
+        for (DrawerGroups.Group t : tabs) s.addAll(t.apps);
+        for (DrawerGroups.Group f : DrawerGroups.folders(c)) if (f.tab != 0) s.addAll(f.apps);
+        return s;
+    }
+
     private void fillFrequent(LinearLayout frequent, String tab) {
         frequent.removeAllViews();
         boolean show = Prefs.drawerFrequent(getContext()) && search.length() == 0 && "az".equals(Prefs.drawerSort(getContext()))
                 && "all".equals(tab) && !selecting;
-        List<AppInfo> top = show ? AppRepository.get(getContext()).topUsed(cols()) : new ArrayList<AppInfo>();
+        List<AppInfo> top = new ArrayList<>();
+        if (show) {
+            Set<String> elsewhere = inAnyTab(getContext(), DrawerGroups.tabs(getContext()));
+            for (AppInfo a : AppRepository.get(getContext()).topUsed(cols() + elsewhere.size()))
+                if (!elsewhere.contains(a.key) && top.size() < cols()) top.add(a);
+        }
         frequent.setVisibility(top.size() >= 2 ? VISIBLE : GONE);
         if (top.size() < 2) return;
         for (AppInfo a : top) {
@@ -927,14 +940,14 @@ public class DrawerView extends FrameLayout {
             String[] names = new String[all.size() + 1];
             for (int i = 0; i < all.size(); i++) names[i] = all.get(i).name;
             names[all.size()] = isTab ? "+ New tab…" : "+ New folder…";
-            Ui.dialog(c).setTitle(isTab ? "Add " + apps.size() + " apps to tab" : "Move " + apps.size() + " apps to folder")
+            Ui.dialog(c).setTitle(isTab ? "Move " + apps.size() + " apps to tab" : "Move " + apps.size() + " apps to folder")
                     .setItems(names, new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) {
                             List<String> keys = new ArrayList<>();
                             for (AppInfo a : apps) keys.add(a.key);
                             if (w == all.size()) { askName(isTab, keys); return; }
                             DrawerGroups.Group g = all.get(w);
-                            if (!isTab) for (DrawerGroups.Group o : all) o.apps.removeAll(keys);
+                            for (DrawerGroups.Group o : all) o.apps.removeAll(keys);
                             for (String k : keys) if (!g.apps.contains(k)) g.apps.add(k);
                             if (isTab) DrawerGroups.saveTabs(c, store); else DrawerGroups.saveFolders(c, store);
                             Ui.toast(c, keys.size() + " apps added to “" + g.name + "”");
@@ -1254,11 +1267,11 @@ public class DrawerView extends FrameLayout {
         String[] names = new String[all.size() + 1];
         for (int i = 0; i < all.size(); i++) names[i] = all.get(i).name;
         names[all.size()] = isTab ? "+ New tab…" : "+ New folder…";
-        Ui.dialog(c).setTitle(isTab ? "Add to tab" : "Move to drawer folder").setItems(names, new DialogInterface.OnClickListener() {
+        Ui.dialog(c).setTitle(isTab ? "Move to tab" : "Move to drawer folder").setItems(names, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
                 if (w == all.size()) { newGroup(isTab, a); return; }
                 DrawerGroups.Group g = all.get(w);
-                if (!isTab) for (DrawerGroups.Group o : all) o.apps.remove(a.key);
+                for (DrawerGroups.Group o : all) o.apps.remove(a.key); // a move: one tab / folder only
                 if (!g.apps.contains(a.key)) g.apps.add(a.key);
                 if (isTab) DrawerGroups.saveTabs(c, store); else DrawerGroups.saveFolders(c, store);
                 Ui.toast(c, "Added to “" + g.name + "”");

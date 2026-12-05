@@ -711,7 +711,67 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (!store.initialized()) {
             store.createDefaults(repo, Prefs.gridCols(this), Prefs.gridRows(this), Prefs.dockCount(this));
         }
+        pruneUninstalled();
         bindAll();
+    }
+
+    /** Uninstalled apps leave nothing behind: their icons and shortcuts go from home, the dock,
+     *  home folders, drawer folders, drawer tabs and drawer shortcuts. */
+    private void pruneUninstalled() {
+        boolean changed = false;
+        for (java.util.Iterator<HomeItem> i = store.items().iterator(); i.hasNext(); ) {
+            HomeItem it = i.next();
+            if (it.type == HomeItem.FOLDER) {
+                for (java.util.Iterator<HomeItem> j = it.children.iterator(); j.hasNext(); )
+                    if (gone(j.next())) { j.remove(); changed = true; }
+                if (it.children.isEmpty()) { i.remove(); changed = true; }
+            } else if (gone(it)) { i.remove(); changed = true; }
+        }
+        if (changed) store.commit();
+        for (int pass = 0; pass < 2; pass++) {
+            List<DrawerGroups.Group> gs = pass == 0 ? DrawerGroups.tabs(this) : DrawerGroups.folders(this);
+            boolean ch = false;
+            for (DrawerGroups.Group g : gs)
+                for (java.util.Iterator<String> j = g.apps.iterator(); j.hasNext(); ) if (keyGone(j.next())) { j.remove(); ch = true; }
+            if (ch) { if (pass == 0) DrawerGroups.saveTabs(this, gs); else DrawerGroups.saveFolders(this, gs); }
+        }
+        for (DrawerShortcuts.Entry e : DrawerShortcuts.all(this)) if (pkgGone(e.pkg, android.os.Process.myUserHandle())) DrawerShortcuts.remove(this, e);
+    }
+
+    private boolean gone(HomeItem it) {
+        String pkg = null;
+        if (it.type == HomeItem.APP && it.component != null) {
+            android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(it.component);
+            if (cn != null) pkg = cn.getPackageName();
+        } else if (it.type == HomeItem.SHORTCUT) pkg = it.pkg;
+        if (pkg == null) return false;
+        android.os.UserHandle u = ((android.os.UserManager) getSystemService(USER_SERVICE)).getUserForSerialNumber(it.serial);
+        return pkgGone(pkg, u != null ? u : android.os.Process.myUserHandle());
+    }
+
+    /** Drawer keys are "component#serial". */
+    private boolean keyGone(String key) {
+        int h = key.lastIndexOf('#');
+        android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(h > 0 ? key.substring(0, h) : key);
+        if (cn == null) return false;
+        android.os.UserHandle u = null;
+        try { if (h > 0) u = ((android.os.UserManager) getSystemService(USER_SERVICE)).getUserForSerialNumber(Long.parseLong(key.substring(h + 1))); } catch (Exception ignored) { }
+        return pkgGone(cn.getPackageName(), u != null ? u : android.os.Process.myUserHandle());
+    }
+
+    /** True only when the package is really uninstalled for that user (not just on a paused work profile or an SD card). */
+    private boolean pkgGone(String pkg, android.os.UserHandle u) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        try {
+            android.os.UserManager um = (android.os.UserManager) getSystemService(USER_SERVICE);
+            if (!um.isUserUnlocked(u) || um.isQuietModeEnabled(u)) return false;
+            repo.launcherApps().getApplicationInfo(pkg, 0, u);
+            return false;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ layout
