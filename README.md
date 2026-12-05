@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.68.3
+- Note pop-up is a solid frosted panel (the feed no longer shows through the text), with the background blurred and dimmed more.
+
 ### What's new in 1.68.2
 - Fixed: the Glass options (and the rest of Look & feel) didn't show in Settings > Look & feel.
 
