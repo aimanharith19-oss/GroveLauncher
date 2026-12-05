@@ -102,6 +102,7 @@ public class FeedPage extends LinearLayout {
         // one bright glass bubble that springs from tab to tab, behind the tab names
         // exactly the app drawer's tab bar: a glass strip, the current tab a solid pill that springs between tabs
         ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
+        ((PillStrip) tabBar).setSlot(Ui.round(pal.surfaceAlt, Ui.dp(c, 100))); // resting pills drawn under the moving one
         // each tab is its own glass pill (not one shared bar); the open tab is the solid pill
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
@@ -440,7 +441,7 @@ public class FeedPage extends LinearLayout {
         });
         plus.setContentDescription("New tab");
         plus.setTooltipText("New tab");
-        plus.setBackground(tabGlass());
+        plus.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         plus.setImageTintList(ColorStateList.valueOf(pal.text));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36));
         plp.leftMargin = Ui.dp(c, 4);
@@ -468,14 +469,14 @@ public class FeedPage extends LinearLayout {
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        pill.setBackground(tabGlass()); // a group is its own glass pill
+        pill.setBackground(null); // the strip draws the group's pill
         for (final String id : members) {
             boolean on = id.equals(current);
             ImageView iv = new ImageView(c);
             iv.setImageDrawable(tabIcon(id, on));
             int p = Ui.dp(c, on ? 4 : 5);
             iv.setPadding(p, p, p, p);
-            if (on) { selChip = iv; iv.setBackground(Ui.round(pillColor(), Ui.dp(c, 100))); } // the open tab inside a group: solid pill on top of the group's glass
+            if (on) selChip = iv;
             iv.setContentDescription(FeedWeb.title(c, id));
             iv.setTooltipText(FeedWeb.title(c, id));
             iv.setOnClickListener(new OnClickListener() {
@@ -507,7 +508,7 @@ public class FeedPage extends LinearLayout {
         int p = Ui.dp(c, 6);
         iv.setPadding(p, p, p, p);
         boolean on0 = id.equals(current);
-        iv.setBackground(on0 ? Ui.round(pillColor(), Ui.dp(c, 100)) : tabGlass());
+        iv.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         AppInfo a = FeedWeb.appOf(c, id);
         iv.setContentDescription(a != null ? a.label : "App");
         iv.setTooltipText(a != null ? a.label : "App");
@@ -580,7 +581,7 @@ public class FeedPage extends LinearLayout {
         final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
         boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
-        chip.setBackground(on ? Ui.pressable(c, 0x00000000, Ui.dp(c, 100)) : tabGlass()); // own glass pill; the open one is the solid pill
+        chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         if (on) selChip = chip;
         ImageView iv = new ImageView(c);
         if (favicon != null) iv.setImageBitmap(favicon);

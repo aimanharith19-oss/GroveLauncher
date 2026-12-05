@@ -169,6 +169,7 @@ public class DrawerView extends FrameLayout {
         tabBar = new PillStrip(c);
         // Material You: every tab is its own pill; the current one is the tonal accent pill that springs (and stretches) between tabs
         ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
+        ((PillStrip) tabBar).setSlot(Ui.round(pal.surfaceAlt, Ui.dp(c, 100)));
         tabScroll.setHorizontalFadingEdgeEnabled(false); // a fade at the ends used to eat the first / last tab's pill
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
@@ -365,7 +366,7 @@ public class DrawerView extends FrameLayout {
     private android.graphics.drawable.Drawable chipBg(boolean on) {
         Context c = getContext();
         return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(pal.press),
-                on ? null : Ui.round(pal.surfaceAlt, Ui.dp(c, 100)), Ui.round(0xFFFFFFFF, Ui.dp(c, 100)));
+                null, Ui.round(0xFFFFFFFF, Ui.dp(c, 100))); // the strip draws the resting pills under the moving one
     }
 
     public void setInsets(int top, int bottom) {

@@ -122,7 +122,21 @@ final class PillStrip extends LinearLayout {
         pill.draw(c);
     }
 
+    private android.graphics.drawable.Drawable slot;
+    private final android.graphics.Rect slotR = new android.graphics.Rect();
+
+    /** Each tab's own resting pill, drawn by the strip UNDER the moving pill (tabs themselves stay clear),
+     *  so the moving pill is never hidden behind a neighbouring tab's pill. */
+    public void setSlot(android.graphics.drawable.Drawable d) { slot = d; invalidate(); }
+
     @Override protected void dispatchDraw(Canvas c) {
+        if (slot != null) for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v.getVisibility() != VISIBLE) continue;
+            slotR.set(v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
+            slot.setBounds(slotR);
+            slot.draw(c);
+        }
         if (!onTop) drawPill(c);
         super.dispatchDraw(c);
         if (onTop) drawPill(c);

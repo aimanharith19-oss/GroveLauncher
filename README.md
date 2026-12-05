@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.73.1
+- Tab animation (app drawer and feed): the moving pill is no longer hidden behind the neighbouring tabs' pills while it travels; the resting pills are drawn underneath it, so it slides cleanly over them.
+
 ### What's new in 1.73.0 — Pixel Launcher app drawer
 - The drawer is a sheet in your wallpaper's surface colour with rounded top corners.
 - Search bar always at the top ("Search your phone and more", voice, ⋮ drawer menu inside it).
