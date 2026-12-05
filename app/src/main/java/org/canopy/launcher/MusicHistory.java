@@ -250,6 +250,50 @@ public final class MusicHistory {
 
     private static File file(Context c) { return new File(c.getFilesDir(), "music_history.tsv"); }
 
+    /** Small album cover saved for a song when it is counted. */
+    public static File artFile(Context c, String key) {
+        return new File(new File(c.getFilesDir(), "music_art"), Integer.toHexString(key.hashCode()) + "_" + key.length() + ".jpg");
+    }
+
+    private static void saveArt(MediaMetadata m, String key) {
+        if (app == null) return;
+        android.graphics.Bitmap bm = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+        if (bm == null) bm = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+        if (bm == null) bm = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        if (bm == null || bm.isRecycled()) return;
+        final File f = artFile(app, key);
+        int w = bm.getWidth(), h = bm.getHeight(), side = Math.min(w, h);
+        if (side <= 0) return;
+        android.graphics.Bitmap sq;
+        try {
+            float sc = Math.min(1f, 192f / side);
+            android.graphics.Matrix mx = new android.graphics.Matrix();
+            mx.setScale(sc, sc);
+            sq = android.graphics.Bitmap.createBitmap(bm, (w - side) / 2, (h - side) / 2, side, side, mx, true);
+        } catch (Throwable t) { return; }
+        final android.graphics.Bitmap out = sq;
+        App.IO.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.getParentFile().mkdirs();
+                    File tmp = new File(f.getPath() + ".tmp");
+                    FileOutputStream o = new FileOutputStream(tmp);
+                    out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o);
+                    o.close();
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.renameTo(f);
+                } catch (Exception ignored) { }
+            }
+        });
+    }
+
+    private static void deleteArt(Context c) {
+        File[] fs = new File(c.getFilesDir(), "music_art").listFiles();
+        if (fs != null) for (File f : fs) //noinspection ResultOfMethodCallIgnored
+            f.delete();
+    }
+
     private static synchronized void load() {
         if (loaded || app == null) return;
         loaded = true;
@@ -297,10 +341,13 @@ public final class MusicHistory {
         t.plays++;
         t.last = System.currentTimeMillis();
         tracks.put(k, t); // most recent at the end
+        saveArt(m, k);
         while (tracks.size() > MAX) { // forget the least-played old songs
             Track worst = null;
             for (Track x : tracks.values()) if (worst == null || x.plays < worst.plays || (x.plays == worst.plays && x.last < worst.last)) worst = x;
             tracks.remove(worst.key);
+            //noinspection ResultOfMethodCallIgnored
+            artFile(app, worst.key).delete();
         }
         save();
         notifyListeners();
@@ -332,6 +379,7 @@ public final class MusicHistory {
         lastCounted = null;
         //noinspection ResultOfMethodCallIgnored
         file(c).delete();
+        deleteArt(c);
         notifyListeners();
     }
 
@@ -346,7 +394,7 @@ public final class MusicHistory {
         return l.size() > n ? new ArrayList<>(l.subList(0, n)) : l;
     }
 
-    /** Your most played artists in the last 30 days: {name, plays, app package of their latest song}. */
+    /** Your most played artists in the last 30 days: {name, plays, app package of their latest song, key of their most played song}. */
     public static List<String[]> topArtists(int n) {
         long since = System.currentTimeMillis() - WINDOW;
         final Map<String, int[]> count = new HashMap<>();
@@ -358,7 +406,11 @@ public final class MusicHistory {
             if (c == null) { c = new int[1]; count.put(k, c); }
             c[0] += t.plays;
             String[] i = info.get(k);
-            if (i == null || Long.parseLong(i[2]) < t.last) info.put(k, new String[]{t.artist, t.pkg, String.valueOf(t.last)});
+            if (i == null) info.put(k, i = new String[]{t.artist, t.pkg, String.valueOf(t.last), t.key, String.valueOf(t.plays)});
+            else {
+                if (Long.parseLong(i[2]) < t.last) { i[0] = t.artist; i[1] = t.pkg; i[2] = String.valueOf(t.last); }
+                if (Integer.parseInt(i[4]) < t.plays) { i[3] = t.key; i[4] = String.valueOf(t.plays); }
+            }
         }
         List<String> keys = new ArrayList<>(count.keySet());
         Collections.sort(keys, new Comparator<String>() {
@@ -367,7 +419,7 @@ public final class MusicHistory {
         List<String[]> out = new ArrayList<>();
         for (int i = 0; i < keys.size() && i < n; i++) {
             String[] in = info.get(keys.get(i));
-            out.add(new String[]{in[0], String.valueOf(count.get(keys.get(i))[0]), in[1]});
+            out.add(new String[]{in[0], String.valueOf(count.get(keys.get(i))[0]), in[1], in[3]});
         }
         return out;
     }

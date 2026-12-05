@@ -116,7 +116,10 @@ final class PillStrip extends LinearLayout {
     }
 
     private void drawPill(Canvas c) {
-        if (pill == null || !has || cur.width() <= 0) return;
+        if (pill == null || !has) return;
+        // at rest the pill always sits exactly on the selected tab, even if the tabs were resized after it landed
+        if (!dragging && (anim == null || !anim.isRunning()) && sel != null && rectOf(sel, restR)) cur.set(restR);
+        if (cur.width() <= 0) return;
         // stay inside the strip: a spring's overshoot past the first / last tab used to be cut off square
         float l = Math.max(cur.left, 0), r = Math.min(cur.right, getWidth());
         if (r - l < cur.height()) { if (l == 0) r = l + cur.height(); else l = r - cur.height(); }
@@ -125,6 +128,7 @@ final class PillStrip extends LinearLayout {
         pill.draw(c);
     }
 
+    private final RectF restR = new RectF();
     private android.graphics.drawable.Drawable slot;
     private final android.graphics.Rect slotR = new android.graphics.Rect();
 

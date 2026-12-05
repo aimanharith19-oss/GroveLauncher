@@ -3002,7 +3002,10 @@ public class FeedPage extends LinearLayout {
             r.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 10)));
             TextView n = Ui.text(c, String.valueOf(i + 1), 15, pal.accent);
             n.setGravity(Gravity.CENTER);
-            r.addView(n, new LinearLayout.LayoutParams(Ui.dp(c, 26), -2));
+            r.addView(n, new LinearLayout.LayoutParams(Ui.dp(c, 22), -2));
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));
+            alp.rightMargin = Ui.dp(c, 12);
+            r.addView(musicPic(MusicHistory.artFile(c, tr.key), null, false, Ui.dp(c, 44)), alp);
             LinearLayout tx = new LinearLayout(c);
             tx.setOrientation(VERTICAL);
             TextView tt = Ui.text(c, tr.title, 14, pal.text);
@@ -3027,30 +3030,64 @@ public class FeedPage extends LinearLayout {
             hs.setHorizontalScrollBarEnabled(false);
             LinearLayout chips = new LinearLayout(c);
             for (final String[] ar : artists) {
-                TextView chip = Ui.button(c, ar[0] + "  " + ar[1], Ui.alpha(pal.accent, 0x26), pal.text);
-                chip.setTextSize(13);
+                LinearLayout chip = new LinearLayout(c);
+                chip.setOrientation(VERTICAL);
+                chip.setGravity(Gravity.CENTER_HORIZONTAL);
+                chip.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
+                chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 14)));
+                chip.addView(musicPic(ar.length > 3 && ar[3] != null ? MusicHistory.artFile(c, ar[3]) : null, ar[0], true, Ui.dp(c, 64)),
+                        new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)));
+                TextView an = Ui.text(c, ar[0], 12, pal.text);
+                an.setSingleLine(true); an.setEllipsize(TextUtils.TruncateAt.END); an.setGravity(Gravity.CENTER);
+                an.setPadding(0, Ui.dp(c, 6), 0, 0);
+                chip.addView(an, new LinearLayout.LayoutParams(Ui.dp(c, 72), -2));
+                TextView ap = Ui.text(c, ar[1] + ("1".equals(ar[1]) ? " play" : " plays"), 11, pal.subtext);
+                ap.setGravity(Gravity.CENTER);
+                chip.addView(ap, new LinearLayout.LayoutParams(Ui.dp(c, 72), -2));
                 chip.setOnClickListener(new OnClickListener() {
                     @Override public void onClick(View v) { playFromSearch(ar[2], null, ar[0], true); }
                 });
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-                clp.rightMargin = Ui.dp(c, 8);
+                clp.rightMargin = Ui.dp(c, 4);
                 chips.addView(chip, clp);
             }
             hs.addView(chips);
             col.addView(hs);
         }
-        TextView clear = Ui.text(c, "Clear history", 12, pal.subtext);
-        clear.setGravity(Gravity.END);
-        clear.setPadding(0, Ui.dp(c, 10), 0, 0);
-        clear.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) {
-                Ui.dialog(c).setTitle("Clear music history?").setMessage("Grove forgets the songs it counted. It will start learning again as you listen.")
-                        .setPositiveButton("Clear", new android.content.DialogInterface.OnClickListener() {
-                            @Override public void onClick(android.content.DialogInterface d, int w) { MusicHistory.clear(c); }
-                        }).setNegativeButton("Cancel", null).show();
+    }
+
+    private static final android.util.LruCache<String, android.graphics.Bitmap> PICS = new android.util.LruCache<>(48);
+
+    /** Album cover (square) or artist photo (round) for the music list. Artist: GroveMedia photo, else their top song's cover. Loaded off the main thread. */
+    private View musicPic(final java.io.File song, final String artist, final boolean round, int size) {
+        final Context c = getContext();
+        final android.widget.ImageView iv = new android.widget.ImageView(c);
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        iv.setClipToOutline(true);
+        iv.setBackground(Ui.round(Ui.alpha(pal.accent, 0x26), round ? size : Ui.dp(c, 8)));
+        final String key = (artist != null ? "a:" + artist : "") + "|" + (song != null ? song.getName() : "");
+        android.graphics.Bitmap hit = PICS.get(key);
+        if (hit != null) { iv.setImageBitmap(hit); return iv; }
+        iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+        iv.setImageDrawable(Ui.tinted(c, round ? R.drawable.ic_person : R.drawable.ic_music, pal.accent));
+        App.IO.execute(new Runnable() {
+            @Override public void run() {
+                android.graphics.Bitmap b = null;
+                if (artist != null) {
+                    try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
+                        if (cur != null && cur.moveToFirst()) b = loadArt(cur.getString(0));
+                    } catch (Throwable ignored) { }
+                }
+                if (b == null && song != null && song.exists()) b = android.graphics.BitmapFactory.decodeFile(song.getPath());
+                if (b == null) return;
+                PICS.put(key, b);
+                final android.graphics.Bitmap fb = b;
+                iv.post(new Runnable() {
+                    @Override public void run() { iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP); iv.setImageBitmap(fb); }
+                });
             }
         });
-        col.addView(clear, new LinearLayout.LayoutParams(-1, -2));
+        return iv;
     }
 
     private TextView heading(String s) {

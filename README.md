@@ -28,6 +28,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.73.3
+- Feed music card: album covers next to your "On repeat" songs and artist photos for "Top artists" (from GroveMedia, else the artist's top song cover).
+- Feed music card: the "Clear history" link is gone.
+- Drawer tabs: the selected pill always fills its tab (it was stuck at the tab's small width after the tabs stretched).
+
 ### What's new in 1.73.2
 - App drawer tabs no longer stutter: the next tab's list is built the moment your finger touches the tab (before anything moves), the pill and the lists then move with nothing else running, and the real list is swapped in only after the pill has settled. Before, building and swapping lists happened in the middle of the animation, freezing the pill.
 - The pill's overshoot no longer gets cut off square at the first / last tab.
