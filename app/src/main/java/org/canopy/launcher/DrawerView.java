@@ -278,7 +278,8 @@ public class DrawerView extends FrameLayout {
                 acrylic.setShadow(y / (float) Ui.dp(getContext(), 24));
                 // the search bar stays folded into its icon; if it was opened but left empty, scrolling folds it again
                 if (searchMode || search.length() > 0) return;
-                if (collapse == 0f && y > oy + 2) collapseSearch();
+                if (collapse == 0f && y > oy + 2 && y > Ui.dp(getContext(), 24)) collapseSearch();
+                else if (collapse == 1f && y == 0) animateCollapse(0f); // back at the top: the full bar returns
             }
         });
         wave = new AlphabetWave(c, pal.subtext, pal.accent);
@@ -404,7 +405,11 @@ public class DrawerView extends FrameLayout {
 
     // ------------------------------------------------------------------ search bar folds into an icon on scroll
 
-    private void collapseSearch() { } // Pixel Launcher: the search bar always stays at the top
+    /** Scrolling down folds the search bar into the search icon at the start of the tab row. */
+    private void collapseSearch() {
+        if (searchMode || selecting || search.length() > 0 || tabRow.getVisibility() != VISIBLE) return; // no tab row: keep the bar
+        animateCollapse(1f);
+    }
 
     /** focus: also put the cursor in the search field and show the keyboard. */
     public void expandSearch(boolean focus) {
@@ -513,6 +518,7 @@ public class DrawerView extends FrameLayout {
     }
 
     private void applyListPadding() {
+        if (collapse == 1f) return; // folded: keep the list where it is (a smaller padding made it jump up), the full bar comes back at the top
         int top = Math.max(0, acrylic.barHeight());
         if (top == 0) top = lastTop + Ui.dp(getContext(), 8) + Ui.dp(getContext(), 64);
         scroll.setPadding(0, top, 0, 0);

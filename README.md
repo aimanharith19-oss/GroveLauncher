@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.1
+- Drawer: scrolling down folds the search bar into a search icon beside the tabs; back at the top the full bar returns. The list doesn't jump when it folds.
+
 ### What's new in 1.74.0
 - Drawer tab bar rewritten: the pill is drawn from the selected tab's live size every frame, so it can no longer be cut off or left at an old size.
 - Tabs that fit share the bar's width through layout weights (no second layout pass after showing).
