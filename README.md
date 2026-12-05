@@ -28,6 +28,10 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.69.1
+- Fixed: tapping things in the feed (e.g. the GroveMedia period chips) rebuilt the whole launcher, jumping away from the feed and dropping the wallpaper blur.
+- The feed is kept as it is when apps are installed or updated (it no longer jumps back to its first tab / top), and the blur is re-applied after any rebuild.
+
 ### What's new in 1.69.0 — Pixel-style app drawer
 - Big "Search your phone and more" pill always open at the top, with voice and the drawer menu (⋮) inside it.
 - Suggested apps row at the top of All, with a thin line under it, then all apps A–Z.

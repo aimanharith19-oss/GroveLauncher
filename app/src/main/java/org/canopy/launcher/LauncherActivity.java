@@ -668,7 +668,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         // written by feed cards (DNS, history…): read live, never rebuild the screen for them
         if (key.startsWith("hide_bar_")) { barHidden = null; applyStatusBar(); return; }
         if (key.startsWith("pdns_") || key.startsWith("guard_") || key.startsWith("shizuwall_") || key.startsWith("smartspacer_")
-                || key.startsWith("notif_history") || "menu_notifications".equals(key)) {
+                || key.startsWith("notif_history") || "menu_notifications".equals(key) || key.startsWith("media_")) {
             if (key.startsWith("notif_history") && feed != null) feed.refresh();
             return;
         }
@@ -939,7 +939,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (Prefs.sp(this).getInt("home_pages", -1) != store.pageCount()) Prefs.sp(this).edit().putInt("home_pages", store.pageCount()).apply();
         int current = workspace.getCurrentPage();
         workspace.removeAllViews();
-        feed = new FeedPage(this);
+        // keep the same feed across rebuilds (an app installed / updated used to rebuild it: it jumped back
+        // to its first tab and top, and lost its blur)
+        if (feed == null) feed = new FeedPage(this);
+        else root.post(new Runnable() { @Override public void run() { if (feed != null) feed.refresh(); } });
         feed.setBottomInset(insetBottom);
         workspace.addView(feed);
         int cols = Prefs.gridCols(this), rows = Prefs.gridRows(this);
@@ -1002,6 +1005,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         indicator.setup(workspace.getChildCount(), feed != null, defaultPage());
         indicator.setPosition(workspace.getCurrentPage());
+        // re-apply the feed's blur and tint for the page we're on (a rebuild used to drop them)
+        lastWindowBlur = -1;
+        onPageScrolled(workspace.getCurrentPage());
         drawer.refresh();
     }
 
