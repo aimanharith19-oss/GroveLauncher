@@ -103,17 +103,12 @@ public class FeedPage extends LinearLayout {
         // one bright glass bubble that springs from tab to tab, behind the tab names
         // exactly the app drawer's tab bar: a glass strip, the current tab a solid pill that springs between tabs
         ((PillStrip) tabBar).setPill(Ui.round(pal.night ? 0xF2FFFFFF : 0xF21B1F1E, Ui.dp(c, 100)), false);
-        tabScroll.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)));
-        tabScroll.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
-        });
-        tabScroll.setClipToOutline(true);
+        // each tab is its own glass pill (not one shared bar); the open tab is the solid pill
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
-        tabBar.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
+        tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
         tabScroll.addView(tabBar);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.gravity = Gravity.START; // the tab bar stays on the left
-        tlp.setMargins(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
+        tabScroll.setClipToPadding(false);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
         addView(tabScroll, tlp);
         android.widget.FrameLayout content = new android.widget.FrameLayout(c);
         addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -335,6 +330,13 @@ public class FeedPage extends LinearLayout {
     private int bottomInset;
 
     /** The feed reaches the bottom of the screen; its content just keeps clear of the navigation bar. */
+    /** One tab's own glass pill (pressable). */
+    private android.graphics.drawable.Drawable tabGlass() {
+        Context c = getContext();
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(pal.press),
+                Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)), Ui.round(0xFFFFFFFF, Ui.dp(c, 100)));
+    }
+
     /** Text on the current tab's solid pill (as in the app drawer). */
     private int selText() { return pal.night ? 0xFF0E1A17 : 0xFFFFFFFF; }
 
@@ -436,7 +438,7 @@ public class FeedPage extends LinearLayout {
         });
         plus.setContentDescription("New tab");
         plus.setTooltipText("New tab");
-        plus.setBackground(Ui.pressable(c, pal.subtle, Ui.radius(c, true, 18)));
+        plus.setBackground(tabGlass());
         plus.setImageTintList(ColorStateList.valueOf(pal.text));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36));
         plp.leftMargin = Ui.dp(c, 4);
@@ -464,9 +466,7 @@ public class FeedPage extends LinearLayout {
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4));
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0x00000000); // like the drawer: no ring or chip, the pill marks the open tab
-        bg.setCornerRadius(Ui.dp(c, 100));
-        pill.setBackground(bg);
+        pill.setBackground(tabGlass()); // a group is its own glass pill
         for (final String id : members) {
             boolean on = id.equals(current);
             ImageView iv = new ImageView(c);
@@ -577,7 +577,7 @@ public class FeedPage extends LinearLayout {
         final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
         boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
-        chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100))); // the solid pill behind marks the current tab
+        chip.setBackground(on ? Ui.pressable(c, 0x00000000, Ui.dp(c, 100)) : tabGlass()); // own glass pill; the open one is the solid pill
         if (on) selChip = chip;
         ImageView iv = new ImageView(c);
         if (favicon != null) iv.setImageBitmap(favicon);
