@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.0
+- Drawer tab bar rewritten: the pill is drawn from the selected tab's live size every frame, so it can no longer be cut off or left at an old size.
+- Tabs that fit share the bar's width through layout weights (no second layout pass after showing).
+- Tab change no longer rebuilds anything when it lands: the next tab's list, already built and on screen, is swapped in as the real list. The tab bar is only rebuilt when tabs are added, renamed or removed.
+- Both lists slide on GPU layers.
+
 ### What's new in 1.73.3
 - Feed music card: album covers next to your "On repeat" songs and artist photos for "Top artists" (from GroveMedia, else the artist's top song cover).
 - Feed music card: the "Clear history" link is gone.

@@ -53,7 +53,7 @@ public class DrawerView extends FrameLayout {
     private final LinearLayout content;
     private final EditText search;
     private final ScrollView scroll;
-    private final DrawerGrid grid;
+    private DrawerGrid grid; // swaps with peekGrid when a tab slide lands
     private String[] sections = new String[0];
     private int[] sectionItems = new int[0];
     private final TextView empty, searchEverywhere;
@@ -73,14 +73,20 @@ public class DrawerView extends FrameLayout {
     private final SearchOverlay inline;
     private boolean searchMode;
     private final AlphabetWave wave;
-    private final LinearLayout tabBar, frequent, selectBar;
+    private final LinearLayout tabBar, selectBar;
+    private LinearLayout frequent;
     private final TextView selectCount;
     private final HorizontalScrollView tabScroll;
     // ---- YouTube-style tab paging: the list follows the finger, the next tab slides in beside it, the pill slides along
     private FrameLayout peek;                     // the neighbouring tab's real list, slid in beside the current one
     private LinearLayout peekContent, peekFreq;
     private DrawerGrid peekGrid;
+    private View peekLine;
     private String peekKey;
+    private List<Object> peekItems;      // what the neighbour shows, kept so landing on it is a swap, not a rebuild
+    private Set<String> peekNew;
+    private int peekStart;
+    private boolean peekInTab;
     private int swipeDir;                         // +1 = towards the next tab, -1 = previous
     private int keepScroll = -1; // where the strip was before it was rebuilt (a rebuild would jump it to the start)
     private View revealTab; // the selected tab: shown in full once the strip has been laid out
@@ -170,7 +176,8 @@ public class DrawerView extends FrameLayout {
         // Material You: every tab is its own pill; the current one is the tonal accent pill that springs (and stretches) between tabs
         ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
         ((PillStrip) tabBar).setSlot(Ui.round(pal.surfaceAlt, Ui.dp(c, 100)));
-        tabScroll.setHorizontalFadingEdgeEnabled(false); // a fade at the ends used to eat the first / last tab's pill
+        tabScroll.setHorizontalFadingEdgeEnabled(false);
+        tabScroll.setFillViewport(true); // tabs that fit share the full width (layout weights), measured in one pass // a fade at the ends used to eat the first / last tab's pill
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -292,6 +299,12 @@ public class DrawerView extends FrameLayout {
         peekFreq = new LinearLayout(c);
         peekFreq.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
         peekContent.addView(peekFreq, new LinearLayout.LayoutParams(-1, -2));
+        peekLine = new View(c); // same divider as the real list, so the swapped-in list lands in exactly the same place
+        peekLine.setBackgroundColor(pal.divider);
+        LinearLayout.LayoutParams pll = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+        pll.setMargins(Ui.dp(c, 24), Ui.dp(c, 4), Ui.dp(c, 24), Ui.dp(c, 6));
+        peekLine.setVisibility(GONE);
+        peekContent.addView(peekLine, pll);
         peekGrid = new DrawerGrid(c, gridHost);
         peekContent.addView(peekGrid, new LinearLayout.LayoutParams(-1, -2));
         peek.addView(peekContent, new LayoutParams(-1, -2));
@@ -731,7 +744,24 @@ public class DrawerView extends FrameLayout {
         for (int i = 0; i < idx.size(); i++) sectionItems[i] = idx.get(i);
     }
 
+    private String tabSig;
+
+    /** Recolours the tabs for the current one and moves the pill. */
+    private void markTabs() {
+        for (int i = 0; i < tabBar.getChildCount(); i++) {
+            View v = tabBar.getChildAt(i);
+            if (v instanceof TextView) ((TextView) v).setTextColor(tab.equals(v.getTag()) ? selText() : pal.text);
+        }
+        ((PillStrip) tabBar).select(chipFor(tab));
+    }
+
     private void buildTabs(List<DrawerGroups.Group> tabs, boolean work) {
+        StringBuilder sb = new StringBuilder(work ? "w" : "-").append(locked()).append(tabName("all", "All"));
+        if (work) sb.append('|').append(tabName("personal", "Personal")).append('|').append(tabName("work", "Work"));
+        for (DrawerGroups.Group g : tabs) sb.append('|').append(g.id).append(':').append(g.name);
+        String sig = sb.toString();
+        if (sig.equals(tabSig) && tabBar.getChildCount() > 0) { markTabs(); return; } // same tabs: nothing to rebuild (a rebuild made the pill jump)
+        tabSig = sig;
         if (tabScroll.getWidth() > 0 && tabBar.getChildCount() > 0) keepScroll = tabScroll.getScrollX();
         tabBar.removeAllViews();
         boolean show = !tabs.isEmpty() || work;
@@ -745,8 +775,8 @@ public class DrawerView extends FrameLayout {
     }
 
     private View chipFor(String key) {
-        int i = tabKeys().indexOf(key);
-        return i >= 0 && i < tabBar.getChildCount() ? tabBar.getChildAt(i) : null;
+        for (int i = 0; i < tabBar.getChildCount(); i++) if (key != null && key.equals(tabBar.getChildAt(i).getTag())) return tabBar.getChildAt(i);
+        return null;
     }
 
     private void addChip(String name, final String key, final DrawerGroups.Group g) {
@@ -786,7 +816,8 @@ public class DrawerView extends FrameLayout {
         if (!locked()) t.setOnLongClickListener(new OnLongClickListener() {
             @Override public boolean onLongClick(View v) { renameTab(key, g); return true; }
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        t.setTag(key);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2, 1f);
         lp.leftMargin = lp.rightMargin = Ui.dp(c, 3);
         tabBar.addView(t, lp);
         if (on) revealTab = t;
@@ -799,37 +830,21 @@ public class DrawerView extends FrameLayout {
     }
 
     /** When the tabs fit, they share the strip's width equally (so they span the screen like a segmented bar). */
+    /** If the tabs don't fit, make them all compact (once) so they fit without scrolling; widths come from layout weights. */
     private void fillTabs() {
         int vw = tabScroll.getWidth() - tabBar.getPaddingLeft() - tabBar.getPaddingRight();
-        if (vw > 0 && naturalTabs() > vw) { // too wide: make every tab compact first, so they all fit and the bar never scrolls
-            float k = tabScale(getContext());
-            for (int i = 0; i < tabBar.getChildCount(); i++) {
-                View v = tabBar.getChildAt(i);
-                if (!(v instanceof TextView)) continue;
-                ((TextView) v).setMinWidth(Ui.dp(getContext(), 36 * k));
-                v.setPadding(Ui.dp(getContext(), 9 * k), v.getPaddingTop(), Ui.dp(getContext(), 9 * k), v.getPaddingBottom());
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
-                lp.leftMargin = lp.rightMargin = Ui.dp(getContext(), 2);
-            }
-        }
-        int n = 0, natural = 0;
+        if (vw <= 0 || naturalTabs() <= vw) return;
+        float k = tabScale(getContext());
         for (int i = 0; i < tabBar.getChildCount(); i++) {
             View v = tabBar.getChildAt(i);
-            if (!(v instanceof TextView) || v.getVisibility() != VISIBLE) continue;
+            if (!(v instanceof TextView)) continue;
+            int pad = Ui.dp(getContext(), 9 * k);
+            if (v.getPaddingLeft() == pad) continue;
+            ((TextView) v).setMinWidth(Ui.dp(getContext(), 36 * k));
+            v.setPadding(pad, v.getPaddingTop(), pad, v.getPaddingBottom());
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
-            v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-            natural += v.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
-            n++;
-        }
-        if (vw <= 0 || n == 0) return;
-        int each = vw / n;
-        boolean fits = natural <= vw;
-        for (int i = 0; i < tabBar.getChildCount(); i++) {
-            View v = tabBar.getChildAt(i);
-            if (!(v instanceof TextView) || v.getVisibility() != VISIBLE) continue;
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
-            int w = fits ? Math.max(v.getMeasuredWidth(), each - lp.leftMargin - lp.rightMargin) : -2;
-            if (lp.width != w) { lp.width = w; v.setLayoutParams(lp); }
+            lp.leftMargin = lp.rightMargin = Ui.dp(getContext(), 2);
+            v.setLayoutParams(lp);
         }
     }
 
@@ -906,6 +921,7 @@ public class DrawerView extends FrameLayout {
         }
         frequent.setVisibility(top.size() >= 2 ? VISIBLE : GONE);
         if (frequent == this.frequent) freqLine.setVisibility(top.size() >= 2 ? VISIBLE : GONE);
+        else if (peekLine != null) peekLine.setVisibility(top.size() >= 2 ? VISIBLE : GONE);
         if (top.size() < 2) return;
         for (AppInfo a : top) {
             IconView v = new IconView(getContext(), launcher, IconView.STYLE_DRAWER);
@@ -1510,38 +1526,74 @@ public class DrawerView extends FrameLayout {
         box.animate().cancel();
         peek.animate().cancel();
         box.setAlpha(1f);
-        boolean hasPeek = showPeek(key); // heavy (builds the list): done before anything starts moving
+        final boolean hasPeek = showPeek(key); // heavy (builds the list): done before anything starts moving
         if (Anim.haptics(getContext())) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-        final View fromChip = chipFor(tab);
-        final View toChip = chipFor(key);
-        ((PillStrip) tabBar).select(toChip);
+        String was = tab;
+        tab = key;
+        markTabs();                            // text colours + pill spring, drawn on the strip's canvas only
+        tab = was;
         ((PillStrip) tabBar).endDrag();
-        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(selText());
-        if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.text);
-        long ms = Anim.dur(getContext(), Math.max(300, Math.round(460 * (1f - Math.min(0.6f, done)))));
-        final long pillMs = Anim.dur(getContext(), 700);
-        final android.animation.TimeInterpolator ease = Anim.SOFT;
+        long ms = Anim.dur(getContext(), Math.max(260, Math.round(420 * (1f - Math.min(0.6f, done)))));
+        android.animation.TimeInterpolator ease = Anim.SOFT;
         if (hasPeek) {
             peek.setTranslationX(box.getTranslationX() + dir * w);
-            peek.animate().translationX(0).setDuration(ms).setInterpolator(ease).start();
+            peek.animate().translationX(0).setDuration(ms).setInterpolator(ease).withLayer().start();
         }
         final Runnable land = new Runnable() {
             @Override public void run() {
                 pendingLanding = null;
-                tab = key;
-                refresh();            // the real list now shows exactly what the neighbour showed, in the same spot
-                scroll.scrollTo(0, 0);
-                box.setTranslationX(0);
-                clearPeek();
+                if (hasPeek && key.equals(peekKey)) swapInPeek(key);
+                else { tab = key; refresh(); scroll.scrollTo(0, 0); box.setTranslationX(0); clearPeek(); }
                 acrylic.invalidate();
             }
         };
         pendingLanding = land;
-        final long wait = Math.max(0, pillMs - ms) + 40;
-        box.animate().translationX(-dir * w).setDuration(ms).setInterpolator(ease)
+        box.animate().translationX(-dir * w).setDuration(ms).setInterpolator(ease).withLayer()
                 .withEndAction(new Runnable() {
-                    @Override public void run() { if (pendingLanding == land) postDelayed(land, wait); }
+                    @Override public void run() { if (pendingLanding == land) land.run(); }
                 }).start();
+    }
+
+    /**
+     * Land on the neighbour: its list is already built and on screen, so swap it in as the real list
+     * (the two grids trade places) instead of rebuilding — no work, no hitch when the slide ends.
+     */
+    private void swapInPeek(String key) {
+        tab = key;
+        int gi = scrollContent.indexOfChild(grid), fi = scrollContent.indexOfChild(frequent);
+        DrawerGrid g = grid; LinearLayout f = frequent;
+        ViewGroup.LayoutParams glp = g.getLayoutParams(), flp = f.getLayoutParams();
+        ViewGroup.LayoutParams pglp = peekGrid.getLayoutParams(), pflp = peekFreq.getLayoutParams();
+        scrollContent.removeView(g); scrollContent.removeView(f);
+        peekContent.removeView(peekGrid); peekContent.removeView(peekFreq);
+        scrollContent.addView(peekFreq, fi, flp);
+        scrollContent.addView(peekGrid, gi, glp);
+        peekContent.addView(f, 0, pflp);
+        peekContent.addView(g, 2, pglp);
+        grid = peekGrid; frequent = peekFreq;
+        peekGrid = g; peekFreq = f;
+        freqLine.setVisibility(frequent.getVisibility());
+        peekLine.setVisibility(GONE);
+        flat = peekItems; newApps = peekNew; lastListStart = peekStart; lastInTab = peekInTab;
+        String sort = Prefs.drawerSort(getContext());
+        buildSections(flat, "az".equals(sort), lastListStart);
+        wave.setLetters("az".equals(sort) ? sections : new String[0]);
+        empty.setText(lastInTab ? "This tab is empty — long-press the tab to add apps" : "No apps");
+        empty.setVisibility(flat.isEmpty() ? VISIBLE : GONE);
+        scroll.scrollTo(0, 0);
+        box.setTranslationX(0);
+        peek.setVisibility(GONE);
+        peek.setTranslationX(0);
+        peekKey = null;
+        peekItems = null;
+        post(new Runnable() { // free the old list once the frame is out
+            @Override public void run() {
+                if (peekKey == null) {
+                    peekGrid.setData(new ArrayList<Object>(), new ArrayList<DrawerGrid.W>(), cols(), Math.max(1, rowHeight()));
+                    peekFreq.removeAllViews();
+                }
+            }
+        });
     }
 
     private void settleBack() {
@@ -1591,6 +1643,7 @@ public class DrawerView extends FrameLayout {
             peekGrid.setPadding(grid.getPaddingLeft(), grid.getPaddingTop(), grid.getPaddingRight(), grid.getPaddingBottom());
             peekGrid.setData(items, ws, cols(), rowHeight());
             fillFrequent(peekFreq, key);
+            peekItems = items; peekNew = newApps; peekStart = lastListStart; peekInTab = lastInTab;
         } catch (Throwable t) {
             tab = was;
             clearPeek();
@@ -1614,6 +1667,8 @@ public class DrawerView extends FrameLayout {
         peekKey = null;
         peekGrid.setData(new ArrayList<Object>(), new ArrayList<DrawerGrid.W>(), cols(), Math.max(1, rowHeight()));
         peekFreq.removeAllViews();
+        peekLine.setVisibility(GONE);
+        peekItems = null;
     }
 
     // ------------------------------------------------------------------ swipe down to close, pinch to resize
