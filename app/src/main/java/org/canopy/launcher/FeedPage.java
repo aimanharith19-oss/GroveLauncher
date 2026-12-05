@@ -92,7 +92,9 @@ public class FeedPage extends LinearLayout {
         super(c);
         launcher = c;
         pal = Ui.feedPalette(c); // text readable on the feed's own background
-        surf = pal.surface; // glass cards
+        // cards in the app drawer's colour (in the shade that matches the feed's text, so it stays readable)
+        int dbg = "you".equals(Ui.drawerBgMode(c)) ? pal.bg : Ui.drawerBg(c);
+        surf = Ui.alpha(dbg, Math.max(0x66, Math.round(Prefs.drawerOpacity(c) * 2.55f)));
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);
         setOrientation(VERTICAL);
@@ -100,21 +102,13 @@ public class FeedPage extends LinearLayout {
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabBar = new PillStrip(c);
         // one bright glass bubble that springs from tab to tab, behind the tab names
-        // same as the app drawer: tabs in a glass bar at the bottom, the current one a solid pill that springs between tabs
-        ((PillStrip) tabBar).setPill(Ui.round(pal.night ? 0xF2FFFFFF : 0xF21B1F1E, Ui.dp(c, 100)), false);
-        tabBar.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100)));
+        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
-        tabBar.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
-        tabBar.setElevation(Ui.dp(c, 6));
+        tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6));
         tabScroll.addView(tabBar);
-        tabScroll.setClipToPadding(false);
-        tabScroll.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 10));
+        addView(tabScroll, new LinearLayout.LayoutParams(-1, -2));
         android.widget.FrameLayout content = new android.widget.FrameLayout(c);
         addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
-        tabLp = new LinearLayout.LayoutParams(-2, -2);
-        tabLp.gravity = Gravity.CENTER_HORIZONTAL;
-        tabLp.setMargins(Ui.dp(c, 12), 0, Ui.dp(c, 12), 0);
-        addView(tabScroll, tabLp);
         cardsScroll = new ScrollView(c);
         cardsScroll.setVerticalScrollBarEnabled(false);
         cardsScroll.setClipToPadding(false);
@@ -333,18 +327,11 @@ public class FeedPage extends LinearLayout {
     private int bottomInset;
 
     /** The feed reaches the bottom of the screen; its content just keeps clear of the navigation bar. */
-    private LinearLayout.LayoutParams tabLp;
-
     public void setBottomInset(int px) {
         bottomInset = px;
-        cardsScroll.setPadding(0, 0, 0, 0);
-        webPane.setPadding(0, 0, 0, 0);
-        tabLp.bottomMargin = px + Ui.dp(getContext(), 4); // the tab bar sits just above the navigation bar
-        tabScroll.setLayoutParams(tabLp);
+        cardsScroll.setPadding(0, 0, 0, px);
+        webPane.setPadding(0, 0, 0, px);
     }
-
-    /** Text on the current tab's solid pill (as in the app drawer). */
-    private int selText() { return pal.night ? 0xFF0E1A17 : 0xFFFFFFFF; }
 
     // ------------------------------------------------------------------ browser tabs
 
@@ -580,15 +567,15 @@ public class FeedPage extends LinearLayout {
         final boolean iconOnly = FeedWeb.prefs(c).getBoolean("web_icon_only", false) && !"feed".equals(id);
         boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
-        chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100))); // the solid pill behind marks the current tab
+        chip.setBackground(Ui.pressable(c, (on ? pal.surfaceAlt : pal.subtle), Ui.radius(c, true, 18)));
         if (on) selChip = chip;
         ImageView iv = new ImageView(c);
         if (favicon != null) iv.setImageBitmap(favicon);
-        else if (iconRes != 0) iv.setImageDrawable(Ui.tinted(c, iconRes, on ? selText() : pal.text));
+        else if (iconRes != 0) iv.setImageDrawable(Ui.tinted(c, iconRes, on ? pal.accent : pal.text));
         else iv.setImageDrawable(letterIcon(label, on));
         chip.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
-        TextView t = Ui.text(c, label, 14, on ? selText() : pal.text);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        TextView t = Ui.text(c, label, 14, pal.text);
+        t.setTypeface(Typeface.create("sans-serif-medium", on ? Typeface.BOLD : Typeface.NORMAL));
         t.setSingleLine(true);
         t.setMaxWidth(Ui.dp(c, 120));
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -598,7 +585,7 @@ public class FeedPage extends LinearLayout {
         if (closable) {
             // ✕ to close the tab, like a browser
             ImageView x = new ImageView(c);
-            x.setImageDrawable(Ui.tinted(c, R.drawable.ic_close, on ? selText() : pal.subtext));
+            x.setImageDrawable(Ui.tinted(c, R.drawable.ic_close, pal.subtext));
             int xp = Ui.dp(c, 3);
             x.setPadding(xp, xp, xp, xp);
             x.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 12)));
