@@ -113,7 +113,7 @@ public final class MusicHistory {
             MediaController.Callback cb = new MediaController.Callback() {
                 // the callbacks hand us the new state: kept, so nothing asks the player again on the main thread
                 @Override public void onPlaybackStateChanged(PlaybackState s) { if (s != null) STATES.put(c, s); else STATES.remove(c); update(); }
-                @Override public void onMetadataChanged(MediaMetadata m) { if (m != null) METAS.put(c, m); else METAS.remove(c); update(); }
+                @Override public void onMetadataChanged(MediaMetadata m) { if (m != null) { METAS.put(c, m); artFromPlayer(m); } else METAS.remove(c); update(); }
                 @Override public void onAudioInfoChanged(MediaController.PlaybackInfo pi) { TYPES.put(c, typeOf(pi)); update(); }
                 @Override public void onSessionDestroyed() { STATES.remove(c); METAS.remove(c); update(); }
             };
@@ -207,8 +207,16 @@ public final class MusicHistory {
         return s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
 
-    private static String keyOf(MediaController c) {
-        MediaMetadata m = METAS.get(c);
+    private static String keyOf(MediaController c) { return keyOf(METAS.get(c)); }
+
+    /** Any player showing a song from your history lends its cover, if we don't have one yet. */
+    private static void artFromPlayer(MediaMetadata m) {
+        if (app == null) return;
+        String k = keyOf(m);
+        if (k != null && tracks.containsKey(k) && !artFile(app, k).exists()) saveArt(m, k);
+    }
+
+    static String keyOf(MediaMetadata m) {
         if (m == null) return null;
         String t = title(m), a = artist(m);
         if (t == null || t.trim().isEmpty()) return null;

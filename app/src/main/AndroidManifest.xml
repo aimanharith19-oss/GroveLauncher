@@ -3,7 +3,7 @@
   Canopy Launcher - an open-source, Nova-style home screen with a Microsoft Launcher-style feed.
   Licensed under the GNU General Public License v3.0 or later (see LICENSE).
 
-  PRIVACY: no analytics, no ads, no trackers. The INTERNET permission is used only by the web tabs
+  PRIVACY: no analytics, no ads, no trackers. The INTERNET permission is used only by the web tabs and music cover lookups
   you open in the feed yourself, ad-list updates, and one-time downloads of website icons for the
   feed's Private DNS providers. Nothing about you is sent anywhere.
 -->
@@ -48,6 +48,9 @@
     <queries>
         <package android:name="app.grove.browser" />
         <provider android:authorities="app.grove.browser.sync" />
+        <!-- GroveMedia's stats and pictures for the feed's media card -->
+        <package android:name="com.grove.music" />
+        <provider android:authorities="com.grove.music.mediastats" />
         <!-- Grove Guard's status for the feed card -->
         <provider android:authorities="org.grove.guard.status" />
         <intent>

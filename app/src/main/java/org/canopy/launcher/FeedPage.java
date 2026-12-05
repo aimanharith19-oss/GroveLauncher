@@ -2437,7 +2437,8 @@ public class FeedPage extends LinearLayout {
             android.content.ContentValues v = new android.content.ContentValues();
             android.database.DatabaseUtils.cursorRowToContentValues(cur, v);
             return v;
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            lastQueryError = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : "");
             return null;
         } finally { if (cur != null) cur.close(); }
     }
@@ -2551,11 +2552,15 @@ public class FeedPage extends LinearLayout {
         return t;
     }
 
+    private volatile String lastQueryError;
+
     private android.content.ContentValues queryRow(Uri uri, String selection) {
         android.database.Cursor cur = null;
         try {
             cur = getContext().getContentResolver().query(uri, null, selection, null, null);
-            if (cur == null || !cur.moveToFirst()) return null;
+            if (cur == null) { lastQueryError = "GroveMedia didn't answer (no provider found)"; return null; }
+            if (!cur.moveToFirst()) { lastQueryError = "GroveMedia answered with no data"; return null; }
+            lastQueryError = null;
             android.content.ContentValues v = new android.content.ContentValues();
             android.database.DatabaseUtils.cursorRowToContentValues(cur, v);
             return v;
@@ -2573,7 +2578,9 @@ public class FeedPage extends LinearLayout {
     private void fillMediaWith(final LinearLayout col, android.content.ContentValues v, String period) {
         final Context c = getContext();
         if (v == null) {
-            col.addView(Ui.text(c, "Update GroveMedia to share its stats with Grove Launcher.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Couldn't read GroveMedia's stats. Open GroveMedia once, then come back.", 13, pal.subtext));
+            String err = lastQueryError;
+            if (err != null) col.addView(spaced(Ui.text(c, err, 11, pal.subtext), 4));
             LinearLayout r = buttonRow();
             addButton(r, "Open GroveMedia", true, new Runnable() { @Override public void run() { openApp(MEDIA); } });
             col.addView(r);
@@ -3005,7 +3012,7 @@ public class FeedPage extends LinearLayout {
             r.addView(n, new LinearLayout.LayoutParams(Ui.dp(c, 22), -2));
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44));
             alp.rightMargin = Ui.dp(c, 12);
-            r.addView(musicPic(MusicHistory.artFile(c, tr.key), null, false, Ui.dp(c, 44)), alp);
+            r.addView(musicPic(tr, null, false, Ui.dp(c, 44)), alp);
             LinearLayout tx = new LinearLayout(c);
             tx.setOrientation(VERTICAL);
             TextView tt = Ui.text(c, tr.title, 14, pal.text);
@@ -3035,7 +3042,7 @@ public class FeedPage extends LinearLayout {
                 chip.setGravity(Gravity.CENTER_HORIZONTAL);
                 chip.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
                 chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 14)));
-                chip.addView(musicPic(ar.length > 3 && ar[3] != null ? MusicHistory.artFile(c, ar[3]) : null, ar[0], true, Ui.dp(c, 64)),
+                chip.addView(musicPic(null, ar[0], true, Ui.dp(c, 64)),
                         new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)));
                 TextView an = Ui.text(c, ar[0], 12, pal.text);
                 an.setSingleLine(true); an.setEllipsize(TextUtils.TruncateAt.END); an.setGravity(Gravity.CENTER);
@@ -3058,27 +3065,34 @@ public class FeedPage extends LinearLayout {
 
     private static final android.util.LruCache<String, android.graphics.Bitmap> PICS = new android.util.LruCache<>(48);
 
-    /** Album cover (square) or artist photo (round) for the music list. Artist: GroveMedia photo, else their top song's cover. Loaded off the main thread. */
-    private View musicPic(final java.io.File song, final String artist, final boolean round, int size) {
+    private static final java.util.concurrent.ExecutorService NET = java.util.concurrent.Executors.newFixedThreadPool(2);
+
+    /** Album cover (square) or artist photo (round) for the music list: saved from players, GroveMedia, or looked up online. Off the main thread. */
+    private View musicPic(final MusicHistory.Track song, final String artist, final boolean round, int size) {
         final Context c = getContext();
         final android.widget.ImageView iv = new android.widget.ImageView(c);
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         iv.setClipToOutline(true);
         iv.setBackground(Ui.round(Ui.alpha(pal.accent, 0x26), round ? size : Ui.dp(c, 8)));
-        final String key = (artist != null ? "a:" + artist : "") + "|" + (song != null ? song.getName() : "");
+        final String key = artist != null ? "a:" + artist.toLowerCase(java.util.Locale.ROOT) : "s:" + song.key;
         android.graphics.Bitmap hit = PICS.get(key);
         if (hit != null) { iv.setImageBitmap(hit); return iv; }
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
         iv.setImageDrawable(Ui.tinted(c, round ? R.drawable.ic_person : R.drawable.ic_music, pal.accent));
-        App.IO.execute(new Runnable() {
+        NET.execute(new Runnable() {
             @Override public void run() {
                 android.graphics.Bitmap b = null;
-                if (artist != null) {
-                    try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
-                        if (cur != null && cur.moveToFirst()) b = loadArt(cur.getString(0));
-                    } catch (Throwable ignored) { }
-                }
-                if (b == null && song != null && song.exists()) b = android.graphics.BitmapFactory.decodeFile(song.getPath());
+                try {
+                    if (artist != null) {
+                        java.io.File f = MusicArt.artistFile(c, artist);
+                        if (!f.exists()) { // GroveMedia's own artist photo first
+                            try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
+                                if (cur != null && cur.moveToFirst()) MusicArt.keep(f, loadArt(cur.getString(0)));
+                            } catch (Throwable ignored) { }
+                        }
+                        b = MusicArt.artist(c, artist);
+                    } else b = MusicArt.song(c, song.key, song.title, song.artist);
+                } catch (Throwable ignored) { }
                 if (b == null) return;
                 PICS.put(key, b);
                 final android.graphics.Bitmap fb = b;
