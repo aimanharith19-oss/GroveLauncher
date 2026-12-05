@@ -1415,7 +1415,14 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Status bar icons follow what is under them: dark icons on a light screen, white on a dark one (home = your wallpaper, feed and drawer = the theme). */
     private void statusIcons(String surface) {
-        boolean lightBg = "home".equals(surface) ? Ui.wallpaperIsLight(this) : !Ui.palette(this).night;
+        // Android-native: dark icons on a light background, white icons on a dark one, for whatever is behind the bar
+        boolean lightBg;
+        if ("home".equals(surface)) lightBg = Ui.wallpaperIsLight(this);
+        else if ("drawer".equals(surface)) lightBg = Ui.isLight(Ui.drawerBg(this)) && Prefs.drawerOpacity(this) >= 45
+                || (Prefs.drawerOpacity(this) < 45 && Ui.wallpaperIsLight(this));
+        else if ("white".equals(feedBgMode)) lightBg = true;
+        else if ("color".equals(feedBgMode)) lightBg = Ui.isLight(feedBgColor);
+        else lightBg = Prefs.feedDim(this) < 25 && Ui.wallpaperIsLight(this); // dark tint: white icons
         if (iconsDark != null && iconsDark == lightBg) return;
         iconsDark = lightBg;
         android.view.Window w = getWindow();
@@ -1739,7 +1746,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int pad = Ui.dp(this, 4);
         box.setPadding(pad, pad, pad, pad);
         int gap = Ui.dp(this, 3), groupGap = Ui.dp(this, 9);
-        final boolean flyout = true; // glass: one frosted panel that springs out of the icon, groups split by a thin line
+        final boolean flyout = false; // Android 12 style: each shortcut is its own pill
         if (flyout) {
             box.setBackground(Ui.surface(this, pal.thick, Ui.dp(this, 24)));
             box.setElevation(Ui.dp(this, 12));
@@ -1763,7 +1770,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 // the same entry list is built twice (measure, then show): detach from the first build
                 if (e.custom.getParent() != null) ((ViewGroup) e.custom.getParent()).removeView(e.custom);
                 if (e.custom.getBackground() == null && !flyout) {
-                    e.custom.setBackground(Ui.round(pal.surface, Ui.dp(this, PILL_DP / 2f)));
+                    e.custom.setBackground(Ui.round(pal.thick, Ui.dp(this, PILL_DP / 2f)));
                     e.custom.setElevation(Ui.dp(this, 2));
                 }
                 plp.height = e.wrap ? -2 : Ui.dp(this, PILL_DP);
@@ -1796,40 +1803,69 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             box.addView(row, plp);
         }
         if (!iconOnly.isEmpty()) {
-            // Options: small icons side by side (long-press one to see its name). Each row of up to 6 is its own pill.
-            int perRow = 5, btn = Ui.dp(this, 36), ip = Ui.dp(this, 9);
-            for (int i = 0; i < iconOnly.size(); i += perRow) {
-                LinearLayout pill = new LinearLayout(this);
-                pill.setGravity(Gravity.CENTER);
-                if (!flyout) {
-                    pill.setBackground(Ui.round(pal.surface, Ui.dp(this, PILL_DP / 2f)));
-                    pill.setElevation(Ui.dp(this, 2));
+            // Options: kept to one small pill. The 4 you use most are shown; "More" opens the rest in place.
+            final List<MenuEntry> opts = new ArrayList<>(iconOnly);
+            final String[] top = {"App info", "Uninstall", "Remove", "Edit"};
+            java.util.Collections.sort(opts, new java.util.Comparator<MenuEntry>() {
+                int rank(MenuEntry e) {
+                    String l = e.label == null ? "" : e.label;
+                    for (int i = 0; i < top.length; i++) if (l.startsWith(top[i])) return i;
+                    return top.length;
                 }
-                pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-                for (int j = i; j < Math.min(iconOnly.size(), i + perRow); j++) {
-                    final MenuEntry e = iconOnly.get(j);
-                    ImageView b = Ui.iconButton(this, e.icon, pal.text, new View.OnClickListener() {
-                        @Override public void onClick(View v) { dismissPopup(); e.action.run(); }
-                    });
-                    b.setContentDescription(e.label);
-                    b.setTooltipText(e.label);
-                    b.setPadding(ip, ip, ip, ip);
-                    b.setBackground(new android.graphics.drawable.RippleDrawable(
-                            android.content.res.ColorStateList.valueOf(0x33888888), null, null));
-                    LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(btn, btn);
-                    blp.leftMargin = blp.rightMargin = Ui.dp(this, 1);
-                    pill.addView(b, blp);
-                }
-                // same width and height as every other pill; icons centred inside
-                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(this, PILL_DP));
-                if (box.getChildCount() > 0) {
-                    if (flyout && i == 0) box.addView(menuDivider(pal));
-                    else plp.topMargin = i == 0 ? groupGap : gap;
-                }
-                box.addView(pill, plp);
-            }
+                @Override public int compare(MenuEntry a, MenuEntry b) { return rank(a) - rank(b); }
+            });
+            addOptionPills(box, pal, opts, opts.size() > 5);
         }
         return box;
+    }
+
+    /** The small option icons: one pill of 4 + "More", or (expanded) all of them in rows of 5. */
+    private void addOptionPills(final LinearLayout box, final Ui.Palette pal, final List<MenuEntry> opts, boolean collapsed) {
+        int btn = Ui.dp(this, 36), ip = Ui.dp(this, 9);
+        int perRow = 5;
+        int shown = collapsed ? 4 : opts.size();
+        final List<View> added = new ArrayList<>();
+        for (int i = 0; i < shown; i += perRow) {
+            LinearLayout pill = new LinearLayout(this);
+            pill.setGravity(Gravity.CENTER);
+            pill.setBackground(Ui.round(pal.thick, Ui.dp(this, PILL_DP / 2f)));
+            pill.setElevation(Ui.dp(this, 2));
+            pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+            for (int j = i; j < Math.min(shown, i + perRow); j++) {
+                final MenuEntry e = opts.get(j);
+                ImageView b = Ui.iconButton(this, e.icon, pal.text, new View.OnClickListener() {
+                    @Override public void onClick(View v) { dismissPopup(); e.action.run(); }
+                });
+                b.setContentDescription(e.label);
+                b.setTooltipText(e.label);
+                b.setPadding(ip, ip, ip, ip);
+                b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, null));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(btn, btn);
+                blp.leftMargin = blp.rightMargin = Ui.dp(this, 2);
+                pill.addView(b, blp);
+            }
+            if (collapsed) {
+                ImageView more = Ui.iconButton(this, R.drawable.ic_more, pal.text, null);
+                more.setContentDescription("More options");
+                more.setTooltipText("More options");
+                more.setPadding(ip, ip, ip, ip);
+                more.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, null));
+                more.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        for (View x : added) box.removeView(x);
+                        addOptionPills(box, pal, opts, false);
+                        Anim.popIn(box.getChildAt(box.getChildCount() - 1));
+                    }
+                });
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(btn, btn);
+                blp.leftMargin = blp.rightMargin = Ui.dp(this, 2);
+                pill.addView(more, blp);
+            }
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(this, PILL_DP));
+            if (box.getChildCount() > 0) plp.topMargin = i == 0 ? Ui.dp(this, 9) : Ui.dp(this, 3);
+            box.addView(pill, plp);
+            added.add(pill);
+        }
     }
 
     private void showMenuAt(int x, int y, List<MenuEntry> entries) { showMenu(entries, false, x, y, y); }

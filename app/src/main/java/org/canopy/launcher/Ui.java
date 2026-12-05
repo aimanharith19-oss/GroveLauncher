@@ -396,7 +396,8 @@ public final class Ui {
         Palette p = palette(c);
         e.setTextColor(p.text);
         e.setHintTextColor(p.subtext);
-        e.setBackgroundTintList(ColorStateList.valueOf(p.accent));
+        // only tint the old underline: a pill background must keep its own colour (tinting it made search boxes a dark accent blob)
+        e.setBackgroundTintList(e.getBackground() instanceof GradientDrawable || e.getBackground() == null ? null : ColorStateList.valueOf(p.accent));
         e.setHighlightColor(alpha(p.accent, 0x55));
         return e;
     }
@@ -404,6 +405,7 @@ public final class Ui {
     public static void styleField(Context c, EditText e, Palette p) {
         e.setTextColor(p.text);
         e.setHintTextColor(p.subtext);
+        e.setBackgroundTintList(null);
         e.setBackground(control(c, 0, 0));
         int h = dp(c, 16);
         e.setPadding(h, dp(c, 10), h, dp(c, 10));

@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.71.3
+- Fixed: search boxes everywhere (settings, icon picker, …) were a dark accent blob with unreadable text; they're light pills again.
+- Status bar icons follow Android: white on a dark background, dark on a light one, separately for home (wallpaper), app drawer and feed.
+- Long-press menu: Android 12 style again (each shortcut its own pill). The option icons are cut down to one small pill with the 4 most used (App info, Uninstall/Remove, Edit…) plus "More", which opens the rest in place.
+- Settings redone, minimal: a plain title, the categories as one simple list with line icons and no descriptions, setting rows without icons, neighbouring rows in one quiet rounded panel with thin lines, small accent section names.
+
 ### What's new in 1.71.2
 - App drawer bottom bar no longer slides sideways when you pick the first or last tab: the tabs shrink to fit so all of them are always fully visible (it only scrolls if there are really too many), and the edge fade that ate the end tabs is gone.
 

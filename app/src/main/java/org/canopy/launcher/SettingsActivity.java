@@ -93,8 +93,8 @@ public class SettingsActivity extends Activity {
         bar.addView(Ui.iconButton(this, R.drawable.ic_back, pal.text, new View.OnClickListener() {
             @Override public void onClick(View v) { onBackPressed(); }
         }), new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        titleView = Ui.text(this, "Settings", 32, pal.text);
-        titleView.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        titleView = Ui.text(this, "Settings", 28, pal.text);
+        titleView.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         bar.addView(titleView);
@@ -217,20 +217,16 @@ public class SettingsActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-        r.setMinimumHeight(Ui.dp(this, 64));
-        r.setBackground(Ui.layerPress(this, pal.surface, 8));
-        View b = Ui.badge(this, icon, 36);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
-        blp.rightMargin = Ui.dp(this, 14);
+        r.setMinimumHeight(Ui.dp(this, 56));
+        // minimal: a plain line icon and the name, nothing else
+        android.widget.ImageView b = new android.widget.ImageView(this);
+        b.setImageDrawable(Ui.tinted(this, icon, pal.subtext));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22));
+        blp.rightMargin = Ui.dp(this, 18);
         r.addView(b, blp);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, title, 15, pal.text));
-        if (!TextUtils.isEmpty(sub)) {
-            TextView s = Ui.text(this, sub, 12.5f, pal.subtext);
-            s.setMaxLines(2);
-            col.addView(s);
-        }
+        col.addView(Ui.text(this, title, 16, pal.text));
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         r.addView(chevron());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -275,33 +271,41 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Material You (Android 16) groups: neighbouring rows are separate tiles 2dp apart, big round corners at the ends of a group. */
+    /** Minimal groups: neighbouring rows share one plain rounded panel, split by thin lines. */
     private void groupRows() {
-        int n = list.getChildCount();
-        float big = Ui.dp(this, 24), small = Ui.dp(this, 6);
-        for (int i = 0; i < n; i++) {
-            View row = list.getChildAt(i);
-            if (!(row.getTag() instanceof String)) continue;
-            boolean first = i == 0 || !(list.getChildAt(i - 1).getTag() instanceof String);
-            boolean last = i == n - 1 || !(list.getChildAt(i + 1).getTag() instanceof String);
-            float t = first ? big : small, b = last ? big : small;
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(pal.surface);
-            g.setCornerRadii(new float[]{t, t, t, t, b, b, b, b});
-            android.graphics.drawable.GradientDrawable m = new android.graphics.drawable.GradientDrawable();
-            m.setColor(0xFFFFFFFF);
-            m.setCornerRadii(new float[]{t, t, t, t, b, b, b, b});
-            row.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(pal.press), g, m));
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) row.getLayoutParams();
-            lp.topMargin = first ? Ui.dp(this, 10) : Ui.dp(this, 2);
-            row.setLayoutParams(lp);
-            row.setMinimumHeight(Ui.dp(this, 64));
-            row.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
-            if (row instanceof LinearLayout && row.hasOnClickListeners()) {
-                LinearLayout r = (LinearLayout) row;
-                View lastV = r.getChildAt(r.getChildCount() - 1);
-                if (!(lastV instanceof Switch) && !"chevron".equals(lastV.getTag())) r.addView(chevron());
+        int i = 0;
+        while (i < list.getChildCount()) {
+            View v = list.getChildAt(i);
+            if (!(v.getTag() instanceof String)) { i++; continue; }
+            LinearLayout group = new LinearLayout(this);
+            group.setOrientation(LinearLayout.VERTICAL);
+            group.setBackground(Ui.surface(this, pal.surface, Ui.dp(this, 20)));
+            group.setClipToOutline(true);
+            LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2);
+            gl.topMargin = Ui.dp(this, 8);
+            list.addView(group, i, gl);
+            int k = i + 1;
+            while (k < list.getChildCount() && list.getChildAt(k).getTag() instanceof String) {
+                View row = list.getChildAt(k);
+                list.removeViewAt(k);
+                if (group.getChildCount() > 0) {
+                    View d = new View(this);
+                    d.setBackgroundColor(pal.divider);
+                    LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
+                    dl.leftMargin = Ui.dp(this, 18);
+                    group.addView(d, dl);
+                }
+                row.setBackground(Ui.pressable(this, 0x00000000, 0));
+                row.setMinimumHeight(Ui.dp(this, 56));
+                row.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
+                if (row instanceof LinearLayout && row.hasOnClickListeners()) {
+                    LinearLayout r = (LinearLayout) row;
+                    View last = r.getChildAt(r.getChildCount() - 1);
+                    if (!(last instanceof Switch) && !"chevron".equals(last.getTag())) r.addView(chevron());
+                }
+                group.addView(row, new LinearLayout.LayoutParams(-1, -2));
             }
+            i++;
         }
     }
 
@@ -663,8 +667,8 @@ public class SettingsActivity extends Activity {
 
     private void header(String t) {
         sections.add(new Object[]{list.getChildCount(), t});
-        TextView h = Ui.text(this, t.toUpperCase(java.util.Locale.getDefault()), 12.5f, pal.subtext);
-        h.setLetterSpacing(0.04f);
+        TextView h = Ui.text(this, t, 13, pal.accent);
+        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(Ui.dp(this, 18), Ui.dp(this, 22), 0, Ui.dp(this, 2));
         list.addView(h);
     }
@@ -719,21 +723,9 @@ public class SettingsActivity extends Activity {
         int p = Ui.dp(this, 12);
         r.setPadding(p, p, p, p);
         r.setBackground(Ui.pressable(this, pal.surface, Ui.dp(this, 14)));
-        int tint = pageColour();
-        View ic;
-        if (true) ic = Ui.badge(this, rowIcon(title), 32);
-        else {
-            android.widget.ImageView iv = new android.widget.ImageView(this);
-            iv.setImageDrawable(Ui.tinted(this, rowIcon(title), tint));
-            int ipad = Ui.dp(this, 8);
-            iv.setPadding(ipad, ipad, ipad, ipad);
-            iv.setBackground(Ui.round(Ui.alpha(tint, 0x2A), Ui.dp(this, 20)));
-            ic = iv;
-        }
-        int isz = Ui.dp(this, 32);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(isz, isz);
-        ilp.rightMargin = Ui.dp(this, 14);
-        r.addView(ic, ilp);
+        View ic = new View(this); // minimal: no icon on setting rows (kept as an empty slot so the row's layout stays the same)
+        ic.setVisibility(View.GONE);
+        r.addView(ic);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(Ui.text(this, title, 16, pal.text));
