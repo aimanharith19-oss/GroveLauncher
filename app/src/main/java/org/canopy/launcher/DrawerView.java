@@ -189,30 +189,30 @@ public class DrawerView extends FrameLayout {
             @Override public void onClick(View v) { expandSearch(true); }
         });
         // Same design as the tabs: a rounded pill of the same height, with the icon in the tab text colour.
-        miniSearch.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.subtext));
+        miniSearch.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.text));
+        miniSearch.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100)));
         miniSearch.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         miniSearch.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
-        miniSearch.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 20))); // just the icon (ripple on tap)
         miniSearch.setContentDescription("Search");
         miniSearch.setVisibility(GONE);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
         mlp.gravity = Gravity.CENTER_VERTICAL;
-        mlp.setMargins(Ui.dp(c, 6), 0, 0, 0);
+        mlp.setMargins(0, 0, Ui.dp(c, 8), 0);
         tabRow.addView(miniSearch, mlp);
-        tabRow.addView(tabScroll, new LinearLayout.LayoutParams(-2, -2));
+        tabRow.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
         // ⋮ drawer options, always at the right edge
-        ImageView more = Ui.iconButton(c, R.drawable.ic_more, pal.subtext, new OnClickListener() {
+        ImageView more = Ui.iconButton(c, R.drawable.ic_more, pal.text, new OnClickListener() {
             @Override public void onClick(View v) { createMenu(); }
         });
         more.setContentDescription("Drawer options");
         // matching pill, like the search icon and the tabs
         more.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         more.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
-        more.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 20))); // just the icon
-        LinearLayout.LayoutParams molp = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
+        more.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100))); // round glass button, like the tab bar
+        LinearLayout.LayoutParams molp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
         molp.gravity = Gravity.CENTER_VERTICAL;
-        molp.setMargins(0, 0, Ui.dp(c, 6), 0);
-        header.addView(more, new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40))); // Pixel: ⋮ lives in the search pill
+        molp.setMargins(Ui.dp(c, 8), 0, 0, 0);
+        tabRow.addView(more, molp); // bottom bar: search icon, tabs, ⋮
         // Pixel style: the tabs float in a glass bar at the bottom, in thumb reach
         tabRow.setGravity(Gravity.CENTER);
         tabRow.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
@@ -375,7 +375,7 @@ public class DrawerView extends FrameLayout {
 
     // ------------------------------------------------------------------ search bar folds into an icon on scroll
 
-    private void collapseSearch() { } // Pixel style: the search pill always stays open
+    private void collapseSearch() { animateCollapse(1f); }
 
     /** focus: also put the cursor in the search field and show the keyboard. */
     public void expandSearch(boolean focus) {
@@ -438,7 +438,7 @@ public class DrawerView extends FrameLayout {
         searchBar.setPivotX(Ui.dp(getContext(), 28));
         searchBar.setPivotY(0);
         // While the bar is still in the layout, slide the tab row up over it and trim the acrylic to match.
-        tabRow.setTranslationY(barInLayout ? -cut : 0);
+        tabRow.setTranslationY(0);
         acrylic.setCut(barInLayout ? cut : 0);
         miniSearch.setAlpha(Math.min(1f, f * 1.5f));
         miniSearch.setScaleX(0.6f + 0.4f * f);
@@ -469,16 +469,20 @@ public class DrawerView extends FrameLayout {
         tabRow.setVisibility(searchMode || selecting ? GONE : VISIBLE);
     }
 
-    /** Resting state (Pixel): the full search pill at the top; tabs at the bottom. */
+    /** Resting state: search is an icon in the bottom bar, next to the tabs; tap it to open the search pill. */
     private void foldNow() {
-        collapse = 0f;
-        searchBar.setVisibility(VISIBLE);
+        if (barFullH <= 0) barFullH = Ui.dp(getContext(), 54);
+        collapse = 1f;
+        searchBar.setVisibility(GONE);
         searchBar.setAlpha(1f);
         searchBar.setScaleX(1f);
         searchBar.setScaleY(1f);
         tabRow.setTranslationY(0);
         acrylic.setCut(0);
-        miniSearch.setVisibility(GONE);
+        miniSearch.setVisibility(VISIBLE);
+        miniSearch.setAlpha(1f);
+        miniSearch.setScaleX(1f);
+        miniSearch.setScaleY(1f);
         updateTabRow();
         post(new Runnable() { @Override public void run() { applyListPadding(); } });
     }
