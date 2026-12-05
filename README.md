@@ -28,6 +28,10 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.70.3
+- The feed now looks exactly like the app drawer: the same background colour and opacity over the blurred wallpaper, the same text colours, glass cards and the same glass tab bar. (Settings > Feed > Background is gone; Look & feel > background opacity sets both.)
+- App drawer and feed tab bars are clipped to a pill: tabs scroll inside it and never stick out square at the ends.
+
 ### What's new in 1.70.2
 - App drawer: search is a round glass icon in the bottom bar again (search icon, tabs, ⋮); tap it to open the search bar.
 - Feed tab bar (at the top) now has exactly the app drawer's design: a glass strip with the current tab as a solid pill, no rings or grey chips.

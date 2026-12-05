@@ -483,8 +483,7 @@ public class SettingsActivity extends Activity {
         action("Accent colour", "Used for switches, buttons and highlights on the glass", new Runnable() { @Override public void run() { accentPicker(); } });
         choice("Text on feed & app drawer", "glass_text", new String[]{"auto", "white", "black"},
                 new String[]{"Automatic (white on a dark background, black on a light one)", "Always white", "Always black"}, "auto");
-        slider("Feed background darkness", "feed_dim", 0, 100, 47, "%");
-        slider("App drawer background opacity", "drawer_opacity", 0, 100, 92, "%");
+        slider("App drawer & feed background opacity", "drawer_opacity", 0, 100, 92, "%");
         slider("Glass card strength (0 = automatic)", "glass_opacity", 0, 100, 0, "%");
         slider("Menu & pop-up glass strength (0 = automatic)", "popup_opacity", 0, 100, 0, "%");
         toggle("Blur & dim behind feed, drawer and folders", "depth_blur", true);
@@ -611,13 +610,7 @@ public class SettingsActivity extends Activity {
 
         header("Feed (swipe right from home)");
         textPref("Your name", "user_name", "Used for the greeting on the feed");
-        choice("Background", "feed_bg", new String[]{"dark", "white", "color", "you"},
-                new String[]{"Dark blur", "White blur", "Plain colour", "Material You"}, Prefs.feedBg(this));
-        if ("color".equals(Prefs.feedBg(this))) {
-            action("Background colour", String.format("#%06X", Prefs.feedColor(this) & 0xFFFFFF), new Runnable() {
-                @Override public void run() { FeedBackground.pickColor(SettingsActivity.this, new Runnable() { @Override public void run() { build(); } }); }
-            });
-        }
+        info("The feed has the same background and colours as the app drawer (Look & feel \u2192 background opacity).");
         TextView feedTip = Ui.text(this, "Add widgets, reorder, hide or show cards with \u201CEdit feed\u201D at the bottom of the feed, "
                 + "or tap \u22EE on any card.", 13, pal.subtext);
         feedTip.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), 0);

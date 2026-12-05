@@ -1499,9 +1499,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private int feedBgColor = 0xFF101418;
 
     private void loadFeedBg() {
-        feedBgMode = Prefs.feedBg(this);
-        feedBgColor = Prefs.feedColor(this);
-        if ("you".equals(feedBgMode)) feedBgMode = "color"; // Material You: the colour comes from Prefs.feedColor
+        // the feed looks exactly like the app drawer: the drawer's colour and opacity over the blurred wallpaper
+        feedBgMode = "drawer";
+        feedBgColor = Ui.drawerBg(this);
     }
     private boolean feedShown;
     private int lastWindowBlur = -1, lastViewBlur = -1, lastChromeBlur = -1;
@@ -1560,10 +1560,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         float amt = Math.max(feedAmt, overlayAmt);
         // feed background (Settings > Feed): dark blur, white blur or a plain colour
         int back;
-        if (feedAmt >= overlayAmt && feedAmt > 0f && "white".equals(feedBgMode)) {
-            back = android.graphics.Color.argb((int) (feedAmt * (blurOn ? 0xB8 : 0xE6)), 255, 255, 255);
-        } else if (feedAmt >= overlayAmt && feedAmt > 0f && "color".equals(feedBgMode)) {
-            back = Ui.alpha(feedBgColor, Math.round(feedAmt * (("you".equals(Prefs.feedBg(this)) ? Prefs.drawerOpacity(this) : 100) * 2.55f)));
+        if (feedAmt >= overlayAmt && feedAmt > 0f) {
+            back = Ui.alpha(feedBgColor, Math.round(feedAmt * Prefs.drawerOpacity(this) * 2.55f)); // same as the app drawer
         } else {
             back = android.graphics.Color.argb((int) (amt * Prefs.feedDim(this) * 2.55f), 0, 0, 0); // your darkness (Settings > Look & feel > Glass)
         }

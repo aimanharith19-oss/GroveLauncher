@@ -164,7 +164,14 @@ public class DrawerView extends FrameLayout {
         tabBar = new PillStrip(c);
         // Pixel style: the current tab is a solid pill (white on dark, dark on light) that springs between tabs
         ((PillStrip) tabBar).setPill(Ui.round(pal.night ? 0xF2FFFFFF : 0xF21B1F1E, Ui.dp(c, 100)), false);
-        tabBar.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100))); // the glass bar the tabs sit in
+        // the glass bar is the scroller itself, clipped to a pill: tabs scroll inside it and never stick out square
+        tabScroll.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)));
+        tabScroll.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
+        });
+        tabScroll.setClipToOutline(true);
+        tabScroll.setFadingEdgeLength(Ui.dp(c, 20));
+        tabScroll.setHorizontalFadingEdgeEnabled(true);
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -190,7 +197,7 @@ public class DrawerView extends FrameLayout {
         });
         // Same design as the tabs: a rounded pill of the same height, with the icon in the tab text colour.
         miniSearch.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.text));
-        miniSearch.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100)));
+        miniSearch.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)));
         miniSearch.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         miniSearch.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
         miniSearch.setContentDescription("Search");
@@ -208,7 +215,7 @@ public class DrawerView extends FrameLayout {
         // matching pill, like the search icon and the tabs
         more.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         more.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
-        more.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100))); // round glass button, like the tab bar
+        more.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100))); // round glass button, like the tab bar
         LinearLayout.LayoutParams molp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
         molp.gravity = Gravity.CENTER_VERTICAL;
         molp.setMargins(Ui.dp(c, 8), 0, 0, 0);
@@ -216,7 +223,7 @@ public class DrawerView extends FrameLayout {
         // Pixel style: the tabs float in a glass bar at the bottom, in thumb reach
         tabRow.setGravity(Gravity.CENTER);
         tabRow.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 16), 0);
-        tabBar.setElevation(Ui.dp(c, 6));
+        tabScroll.setElevation(Ui.dp(c, 6));
 
         empty = Ui.text(c, "", 14, pal.subtext);
         empty.setGravity(Gravity.CENTER);

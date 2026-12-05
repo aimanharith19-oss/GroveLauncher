@@ -91,10 +91,8 @@ public class FeedPage extends LinearLayout {
     public FeedPage(LauncherActivity c) {
         super(c);
         launcher = c;
-        pal = Ui.feedPalette(c); // text readable on the feed's own background
-        // cards in the app drawer's colour (in the shade that matches the feed's text, so it stays readable)
-        int dbg = "you".equals(Ui.drawerBgMode(c)) ? pal.bg : Ui.drawerBg(c);
-        surf = Ui.alpha(dbg, Math.max(0x66, Math.round(Prefs.drawerOpacity(c) * 2.55f)));
+        pal = Ui.drawerPalette(c); // the app drawer's colours, so the feed looks the same
+        surf = pal.surface; // glass cards, like the drawer's glass bars
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);
         setOrientation(VERTICAL);
@@ -104,14 +102,17 @@ public class FeedPage extends LinearLayout {
         // one bright glass bubble that springs from tab to tab, behind the tab names
         // exactly the app drawer's tab bar: a glass strip, the current tab a solid pill that springs between tabs
         ((PillStrip) tabBar).setPill(Ui.round(pal.night ? 0xF2FFFFFF : 0xF21B1F1E, Ui.dp(c, 100)), false);
-        tabBar.setBackground(Ui.glass(c, pal.night ? 0x59101816 : 0xB3FFFFFF, Ui.dp(c, 100)));
+        tabScroll.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)));
+        tabScroll.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
+        });
+        tabScroll.setClipToOutline(true);
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
         tabScroll.addView(tabBar);
-        tabScroll.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
-        tabScroll.setClipToPadding(false);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
         tlp.gravity = Gravity.CENTER_HORIZONTAL;
+        tlp.setMargins(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
         addView(tabScroll, tlp);
         android.widget.FrameLayout content = new android.widget.FrameLayout(c);
         addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
