@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.70.8
+- Feed tabs: the open tab is always marked with the solid pill again, also inside a group and for app tabs (the group's glass was covering it).
+
 ### What's new in 1.70.7
 - Feed top bar: no single shared bar any more; every tab, group and + is its own glass pill, the open tab a solid pill.
 

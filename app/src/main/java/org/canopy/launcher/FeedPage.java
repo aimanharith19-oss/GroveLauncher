@@ -102,7 +102,7 @@ public class FeedPage extends LinearLayout {
         tabBar = new PillStrip(c);
         // one bright glass bubble that springs from tab to tab, behind the tab names
         // exactly the app drawer's tab bar: a glass strip, the current tab a solid pill that springs between tabs
-        ((PillStrip) tabBar).setPill(Ui.round(pal.night ? 0xF2FFFFFF : 0xF21B1F1E, Ui.dp(c, 100)), false);
+        ((PillStrip) tabBar).setPill(Ui.round(pillColor(), Ui.dp(c, 100)), false);
         // each tab is its own glass pill (not one shared bar); the open tab is the solid pill
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
@@ -330,6 +330,9 @@ public class FeedPage extends LinearLayout {
     private int bottomInset;
 
     /** The feed reaches the bottom of the screen; its content just keeps clear of the navigation bar. */
+    /** The open tab's solid pill colour. */
+    private int pillColor() { return pal.night ? 0xF2FFFFFF : 0xF21B1F1E; }
+
     /** One tab's own glass pill (pressable). */
     private android.graphics.drawable.Drawable tabGlass() {
         Context c = getContext();
@@ -473,7 +476,7 @@ public class FeedPage extends LinearLayout {
             iv.setImageDrawable(tabIcon(id, on));
             int p = Ui.dp(c, on ? 4 : 5);
             iv.setPadding(p, p, p, p);
-            if (on) selChip = iv;
+            if (on) { selChip = iv; iv.setBackground(Ui.round(pillColor(), Ui.dp(c, 100))); } // the open tab inside a group: solid pill on top of the group's glass
             iv.setContentDescription(FeedWeb.title(c, id));
             iv.setTooltipText(FeedWeb.title(c, id));
             iv.setOnClickListener(new OnClickListener() {
@@ -504,7 +507,8 @@ public class FeedPage extends LinearLayout {
         iv.setImageDrawable(tabIcon(id, false));
         int p = Ui.dp(c, 6);
         iv.setPadding(p, p, p, p);
-        iv.setBackground(Ui.pressable(c, pal.subtle, Ui.radius(c, true, 18)));
+        boolean on0 = id.equals(current);
+        iv.setBackground(on0 ? Ui.round(pillColor(), Ui.dp(c, 100)) : tabGlass());
         AppInfo a = FeedWeb.appOf(c, id);
         iv.setContentDescription(a != null ? a.label : "App");
         iv.setTooltipText(a != null ? a.label : "App");
