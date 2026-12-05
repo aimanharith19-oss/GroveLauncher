@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.70.0
+- Feed follows the app drawer's design: its tabs (Feed, websites, groups) sit in a glass bar at the bottom, in thumb reach, and the current tab is a solid pill that springs between tabs.
+
 ### What's new in 1.69.2
 - Feed web tabs: the address bar is solid frosted glass, readable over any page (it was washed out white). Feed tab chips and the Add widget / Edit feed buttons use proper glass too.
 
