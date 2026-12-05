@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.3
+- Note notifications: a one-line note shows its text once (it was shown as both title and body).
+
 ### What's new in 1.74.2
 - Feed music card: song covers and artist photos now also come from any player showing the same song, and are looked up online (Deezer, then iTunes) when no player or GroveMedia has one. Found pictures are kept on the phone; a miss is retried after a week.
 - Feed media card: when GroveMedia's stats can't be read, the card says why. GroveMedia is now declared in the launcher's package queries.

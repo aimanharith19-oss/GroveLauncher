@@ -152,8 +152,7 @@ public final class Notes {
                     .setSmallIcon(R.drawable.ic_edit)
                     .setColor(accent)
                     .setContentTitle(title)
-                    .setContentText(rest)
-                    .setStyle(new Notification.BigTextStyle().bigText(rest.isEmpty() ? title : rest))
+                    .setContentText(rest.isEmpty() ? null : rest)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setShowWhen(false)
@@ -162,6 +161,7 @@ public final class Notes {
                     .addAction(new Notification.Action.Builder(null, "Edit", edit).build())
                     .addAction(new Notification.Action.Builder(null, "New note", add).build())
                     .addAction(new Notification.Action.Builder(null, "Delete", del).build());
+            if (!rest.isEmpty()) b.setStyle(new Notification.BigTextStyle().bigText(rest)); // a one-line note shows once, not twice
             try { nm.notify(nid(n.id), b.build()); } catch (Exception ignored) { }
         }
     }
