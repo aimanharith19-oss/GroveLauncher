@@ -28,6 +28,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.69.0 — Pixel-style app drawer
+- Big "Search your phone and more" pill always open at the top, with voice and the drawer menu (⋮) inside it.
+- Suggested apps row at the top of All, with a thin line under it, then all apps A–Z.
+- Tabs float in a glass bar at the bottom (thumb reach); the current tab is a solid pill that springs between tabs. They step aside while you search or select apps.
+
 ### What's new in 1.68.3
 - Note pop-up is a solid frosted panel (the feed no longer shows through the text), with the background blurred and dimmed more.
 
