@@ -65,6 +65,16 @@ public class DrawerView extends FrameLayout {
     private android.animation.ValueAnimator collapseAnim;
     private float animTarget = -1f;
     private int barFullH;
+    private ImageView searchBtn;
+
+    /** The search bar's button shows Gemini, or the icon of the app / shortcut you chose for it. */
+    private void updateSearchButton() {
+        if (searchBtn == null) return;
+        android.graphics.drawable.Drawable d = launcher.searchButtonIcon();
+        if (d != null) searchBtn.setImageDrawable(d); else searchBtn.setImageResource(R.drawable.ic_gemini);
+        int p = Ui.dp(getContext(), d != null ? 5 : 7);
+        searchBtn.setPadding(p, p, p, p);
+    }
     private int rowTopOpen = -1; // the tab row's top while the full search bar is in the layout
     private final AcrylicBar acrylic;
     private final LinearLayout scrollContent;
@@ -133,14 +143,20 @@ public class DrawerView extends FrameLayout {
         header.setBackground(Ui.searchBox(c));
         header.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 6), 0);
         // Gemini: opens the Gemini overlay, like holding the power button
-        ImageView gemini = new ImageView(c);
-        gemini.setImageResource(R.drawable.ic_gemini);
+        final ImageView gemini = new ImageView(c);
+        searchBtn = gemini;
+        updateSearchButton();
         gemini.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        gemini.setPadding(Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7), Ui.dp(c, 7));
         gemini.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
-        gemini.setContentDescription("Gemini");
+        gemini.setContentDescription("Gemini, or the app you chose. Hold to change");
         gemini.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { hideIme(); launcher.openGemini(); }
+            @Override public void onClick(View v) { hideIme(); launcher.searchButton(); }
+        });
+        gemini.setOnLongClickListener(new OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                launcher.pickSearchButton(new Runnable() { @Override public void run() { updateSearchButton(); } });
+                return true;
+            }
         });
         header.addView(gemini, new LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)));
         search = new EditText(c);
@@ -1419,6 +1435,7 @@ public class DrawerView extends FrameLayout {
     // ------------------------------------------------------------------ open / close
 
     public void open(boolean focusSearch) {
+        updateSearchButton(); // the chosen app may not have been loaded when the drawer was built
         if (open) return;
         open = true;
         Context c = getContext();

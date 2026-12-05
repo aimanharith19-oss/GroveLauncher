@@ -2299,6 +2299,15 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Home menu \u2192 "App shortcut": choose an app, then one of its shortcuts. */
     private void pickAppShortcut() {
+        pickShortcut(new ShortcutChosen() {
+            @Override public void chosen(ShortcutInfo si, AppInfo app) { pinShortcutToHome(si, app.user); }
+        });
+    }
+
+    interface ShortcutChosen { void chosen(ShortcutInfo si, AppInfo app); }
+
+    /** Choose an app, then one of its shortcuts. */
+    void pickShortcut(final ShortcutChosen cb) {
         final LauncherApps la = repo.launcherApps();
         if (!la.hasShortcutHostPermission()) {
             Ui.toast(this, "Make Grove your default home app to use app shortcuts");
@@ -2329,7 +2338,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     labels[i] = String.valueOf(cs);
                 }
                 Ui.dialog(LauncherActivity.this).setTitle(app.label + " shortcuts").setItems(labels, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d2, int w2) { pinShortcutToHome(l.get(w2), app.user); }
+                    @Override public void onClick(DialogInterface d2, int w2) { cb.chosen(l.get(w2), app); }
                 }).show();
             }
         }).show();
@@ -3160,6 +3169,71 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     public boolean canPlaceWidget(HomeItem item, int x, int y, int sx, int sy) {
         return store.isFree(item.container, item.page, x, y, sx, sy, item, Prefs.gridCols(this), Prefs.gridRows(this));
+    }
+
+    // ---- the drawer search bar's button: Gemini by default, or any app / app shortcut you choose (hold it to change)
+
+    public void searchButton() {
+        String v = Prefs.sp(this).getString("search_btn", "");
+        try {
+            if (v.startsWith("app:")) {
+                String[] p = v.substring(4).split("#");
+                AppInfo a = repo.find(p[0], Long.parseLong(p[1]));
+                if (a != null) { repo.launch(a, null); return; }
+            } else if (v.startsWith("sc:")) {
+                String[] p = v.substring(3).split("#", 3);
+                repo.launcherApps().startShortcut(p[0], p[2], null, null, repo.userFor(Long.parseLong(p[1])));
+                return;
+            }
+        } catch (Exception e) { Ui.toast(this, "Couldn't open it — hold the button to choose again"); return; }
+        openGemini();
+    }
+
+    /** The button's icon: the chosen app's or shortcut's, else null (Gemini). */
+    public android.graphics.drawable.Drawable searchButtonIcon() {
+        String v = Prefs.sp(this).getString("search_btn", "");
+        try {
+            if (v.startsWith("app:")) {
+                String[] p = v.substring(4).split("#");
+                AppInfo a = repo.find(p[0], Long.parseLong(p[1]));
+                return a != null ? a.icon : null;
+            }
+            if (v.startsWith("sc:")) {
+                String[] p = v.substring(3).split("#", 3);
+                LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
+                q.setPackage(p[0]);
+                q.setShortcutIds(java.util.Collections.singletonList(p[2]));
+                q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+                List<ShortcutInfo> l = repo.launcherApps().getShortcuts(q, repo.userFor(Long.parseLong(p[1])));
+                if (l != null && !l.isEmpty()) return repo.launcherApps().getShortcutIconDrawable(l.get(0), getResources().getDisplayMetrics().densityDpi);
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    public void pickSearchButton(final Runnable done) {
+        Ui.dialog(this).setTitle("Search bar button").setItems(new String[]{"Gemini", "An app…", "An app shortcut…"}, new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                if (w == 0) { Prefs.sp(LauncherActivity.this).edit().putString("search_btn", "").apply(); done.run(); }
+                else if (w == 1) {
+                    final List<AppInfo> apps = new ArrayList<>(repo.visible());
+                    String[] names = new String[apps.size()];
+                    for (int i = 0; i < names.length; i++) names[i] = String.valueOf(apps.get(i).label);
+                    Ui.dialog(LauncherActivity.this).setTitle("Choose an app").setItems(names, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d2, int i) {
+                            AppInfo a = apps.get(i);
+                            Prefs.sp(LauncherActivity.this).edit().putString("search_btn", "app:" + a.component.flattenToString() + "#" + a.serial).apply();
+                            done.run();
+                        }
+                    }).show();
+                } else pickShortcut(new ShortcutChosen() {
+                    @Override public void chosen(ShortcutInfo si, AppInfo app) {
+                        Prefs.sp(LauncherActivity.this).edit().putString("search_btn", "sc:" + si.getPackage() + "#" + app.serial + "#" + si.getId()).apply();
+                        done.run();
+                    }
+                });
+            }
+        }).show();
     }
 
     /** Gemini button in the drawer search bar: the Gemini overlay (as when holding power), else the Gemini app. */
