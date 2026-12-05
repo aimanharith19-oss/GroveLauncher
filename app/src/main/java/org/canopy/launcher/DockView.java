@@ -85,8 +85,9 @@ public class DockView extends LinearLayout {
     }
 
     private void updateBackground() {
-        if (isExpanded) setBackground(Ui.round(Ui.alpha(pal.surface, 0xF0), Ui.dp(getContext(), 28)));
-        else setBackground(background ? Ui.round(0x33FFFFFF, Ui.dp(getContext(), 28)) : null);
+        // glass dock: a see-through panel with a bright rim and shine
+        if (isExpanded) setBackground(Ui.glass(getContext(), pal.thick, Ui.dp(getContext(), 34)));
+        else setBackground(background ? new Ui.Glass(0x2EFFFFFF, Ui.dp(getContext(), 34), Math.max(1f, Ui.dp(getContext(), 1)), 0x80FFFFFF, 0x1AFFFFFF, 0x30) : null);
         int label = isExpanded ? pal.text : Ui.onWallpaper(getContext());
         if (toggles != null) for (int i = 0; i < toggles.getChildCount(); i++) {
             View t = toggles.getChildAt(i);
@@ -106,7 +107,7 @@ public class DockView extends LinearLayout {
         if (e) {
             expanded.setAlpha(0f);
             expanded.setTranslationY(Ui.dp(getContext(), 30));
-            expanded.animate().alpha(1f).translationY(0).setDuration(Anim.dur(getContext(), Anim.fluid(getContext()) ? 420 : Anim.calm(getContext()) ? 300 : 200))
+            expanded.animate().alpha(1f).translationY(0).setDuration(Anim.dur(getContext(), Anim.fluid(getContext()) ? 460 : 200))
                     .setInterpolator(Anim.open(getContext())).start();
         }
     }

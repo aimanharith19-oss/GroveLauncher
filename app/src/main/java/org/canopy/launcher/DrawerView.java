@@ -118,10 +118,10 @@ public class DrawerView extends FrameLayout {
         searchBar = header;
         header.setGravity(Gravity.CENTER_VERTICAL);
         // Same design as the tab names: a flat soft pill, tab colours and type
-        header.setBackground(pal.guard ? Ui.searchBox(c) : Ui.round(Ui.alpha(pal.accent, 0x1F), Ui.dp(c, 20)));
+        header.setBackground(Ui.searchBox(c));
         header.setPadding(Ui.dp(c, 16), 0, Ui.dp(c, 4), 0);
         ImageView glass = new ImageView(c);
-        glass.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.guard ? pal.subtext : pal.accent));
+        glass.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.subtext));
         header.addView(glass, new LinearLayout.LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
         search = new EditText(c);
         Ui.tintField(c, search);
@@ -162,10 +162,8 @@ public class DrawerView extends FrameLayout {
         tabScroll.setHorizontalScrollBarEnabled(false);
         // The strip is as wide as its tabs (so it always scrolls all the way to the last one) and is centred when they are few.
         tabBar = new PillStrip(c);
-        android.graphics.drawable.GradientDrawable tabPill = new android.graphics.drawable.GradientDrawable();
-        tabPill.setColor(Ui.alpha(pal.accent, 0x2E));
-        tabPill.setCornerRadius(Ui.radius(c, true, 20));
-        ((PillStrip) tabBar).setPill(pal.guard ? Ui.underline(c, pal.accent) : tabPill, pal.guard);
+        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
+        tabBar.setBackground(Ui.glass(c, pal.subtle, Ui.dp(c, 100))); // the glass strip the tabs sit in
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -732,7 +730,7 @@ public class DrawerView extends FrameLayout {
         // Natural, easy-to-hit tabs: the current one is a soft accent pill with bold text, the others plain text.
         // sized to the screen: text, padding and height grow on bigger screens and shrink a little on small ones
         float k = tabScale(c);
-        TextView t = Ui.text(c, name, 15 * k, on ? (pal.guard ? pal.text : pal.accent) : pal.subtext);
+        TextView t = Ui.text(c, name, 15 * k, on ? pal.text : pal.subtext);
         // the same weight for every tab (the pill and colour mark the current one), so choosing a tab never changes the widths and the strip doesn't shift
         t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         t.setSingleLine(true);
@@ -1306,12 +1304,12 @@ public class DrawerView extends FrameLayout {
         } else {
             setTranslationY(Anim.fluid(c) ? h * 0.35f : h);
             setAlpha(Anim.fluid(c) ? 0f : 0.6f);
-            animate().translationY(0).alpha(1f).setDuration(Anim.dur(c, Anim.fluid(c) ? 520 : Anim.calm(c) ? 380 : 260))
+            animate().translationY(0).alpha(1f).setDuration(Anim.dur(c, Anim.fluid(c) ? 560 : 260))
                     .setInterpolator(Anim.open(c)).withLayer().start();
         }
         scroll.scrollTo(0, 0);
         // rebuilding the grid waits for the slide to finish, so the swipe itself stays smooth
-        if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 540 : Anim.calm(c) ? 400 : 280));
+        if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 560 : 280));
         revealList();
         clearPeek();
         if (focusSearch || Prefs.sp(c).getBoolean("drawer_keyboard", false)) expandSearch(true);
@@ -1437,10 +1435,10 @@ public class DrawerView extends FrameLayout {
         final View toChip = chipFor(key);
         ((PillStrip) tabBar).select(toChip);
         ((PillStrip) tabBar).endDrag();
-        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(pal.guard ? pal.text : pal.accent);
+        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(pal.text);
         if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.subtext);
         long ms = Anim.dur(getContext(), Math.max(280, Math.round(400 * (1f - Math.min(0.6f, done)))));
-        final android.animation.TimeInterpolator ease = Anim.STANDARD;
+        final android.animation.TimeInterpolator ease = Anim.SOFT;
         box.animate().cancel();
         peek.animate().cancel();
         box.setAlpha(1f);
@@ -1464,9 +1462,9 @@ public class DrawerView extends FrameLayout {
     private void settleBack() {
         final float w = Math.max(1, box.getWidth());
         long ms = Anim.dur(getContext(), 300);
-        box.animate().translationX(0).alpha(1f).setDuration(ms).setInterpolator(Anim.STANDARD).start();
+        box.animate().translationX(0).alpha(1f).setDuration(ms).setInterpolator(Anim.SOFT).start();
         if (peek.getVisibility() == VISIBLE)
-            peek.animate().translationX(swipeDir * w).setDuration(ms).setInterpolator(Anim.STANDARD)
+            peek.animate().translationX(swipeDir * w).setDuration(ms).setInterpolator(Anim.SOFT)
                     .withEndAction(new Runnable() { @Override public void run() { clearPeek(); } }).start();
         ((PillStrip) tabBar).endDrag();
     }

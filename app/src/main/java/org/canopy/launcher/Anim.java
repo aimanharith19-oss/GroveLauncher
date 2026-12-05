@@ -11,41 +11,19 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 
 /**
- * Animation styles. "fluid" (default) is an original take on the springy, physical motion people like in
- * minimalist launchers such as Niagara; "classic" is the plain Nova-like slide; "minimal" barely moves.
+ * Liquid Glass motion: everything moves on one spring (quick start, a small natural overshoot, then settles),
+ * like iPhone. "Reduce motion" (Settings) turns it into short fades.
  */
 public final class Anim {
     private Anim() {}
 
-    public static String style(Context c) {
-        android.content.SharedPreferences p = Prefs.sp(c);
-        // 1.61: "Calm" (smooth Material motion, no bounce) is the new default; the old springy default moves to it once
-        if (!p.getBoolean("anim_calm_set", false)) {
-            p.edit().putBoolean("anim_calm_set", true).putString("anim_style", "fluid".equals(p.getString("anim_style", "fluid")) ? "calm" : p.getString("anim_style", "calm")).apply();
-        }
-        return p.getString("anim_style", "calm");
-    }
-    /** Springy, bouncy motion (the "Bouncy" choice). */
-    public static boolean fluid(Context c) { return "fluid".equals(style(c)); }
-    /** Smooth Material 3 motion: quick to start, long gentle settle, never overshoots. */
-    public static boolean calm(Context c) { return "calm".equals(style(c)); }
+    /** "glass" or "minimal" (Reduce motion). */
+    public static String style(Context c) { return Prefs.sp(c).getBoolean("reduce_motion", false) ? "minimal" : "glass"; }
+    public static boolean minimal(Context c) { return Prefs.sp(c).getBoolean("reduce_motion", false); }
+    /** Spring motion is on (not Reduce motion). */
+    public static boolean fluid(Context c) { return !minimal(c); }
 
-    // Material 3 easing curves
-    static final Interpolator EMPHASIZED_DECEL = new android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
-    static final Interpolator STANDARD = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
-    /** Ease in and out: starts gently, glides, settles gently (no sudden jump at the start). */
-    static final Interpolator EASE_IN_OUT = new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
-    static final Interpolator EMPHASIZED_ACCEL = new android.view.animation.PathInterpolator(0.3f, 0f, 0.8f, 0.15f);
-    public static boolean minimal(Context c) { return "minimal".equals(style(c)); }
-
-    /** Scales a base duration by the user's speed setting (100% = normal). */
-    public static long dur(Context c, long base) {
-        int speed = Math.max(25, Prefs.sp(c).getInt("anim_speed", 100));
-        if (minimal(c)) base = base / 2;
-        return Math.max(1, base * 100 / speed);
-    }
-
-    /** A damped spring: quick start, slight overshoot, settles. */
+    /** A damped spring: quick start, slight overshoot (about 5%), settles. */
     public static final class Spring implements Interpolator {
         private final float damping, freq;
         public Spring(float damping, float freq) { this.damping = damping; this.freq = freq; }
@@ -55,52 +33,40 @@ public final class Anim {
         }
     }
 
-    public static Interpolator open(Context c) {
-        if (fluid(c)) return new Spring(7.5f, 9f);
-        if (calm(c)) return EMPHASIZED_DECEL;
-        return new DecelerateInterpolator(minimal(c) ? 1f : 1.8f);
+    /** The one spring everything uses. */
+    public static final Interpolator SPRING = new Spring(6.8f, 7.6f);
+    /** A softer spring with no visible bounce, for big surfaces (drawer, pages). */
+    public static final Interpolator SOFT = new Spring(8.5f, 5.2f);
+
+    /** Scales a base duration by the user's speed setting (100% = normal). */
+    public static long dur(Context c, long base) {
+        int speed = Math.max(25, Prefs.sp(c).getInt("anim_speed", 100));
+        if (minimal(c)) base = base / 2;
+        return Math.max(1, base * 100 / speed);
     }
 
-    public static Interpolator gentle(Context c) {
-        if (fluid(c)) return new Spring(9f, 7f);
-        if (calm(c)) return STANDARD;
-        return new DecelerateInterpolator(1.5f);
-    }
+    public static Interpolator open(Context c) { return minimal(c) ? new DecelerateInterpolator(1f) : SOFT; }
+    public static Interpolator gentle(Context c) { return minimal(c) ? new DecelerateInterpolator(1f) : SPRING; }
+    public static TimeInterpolator close(Context c) { return minimal(c) ? new DecelerateInterpolator(1f) : SOFT; }
 
-    public static TimeInterpolator close(Context c) { return calm(c) ? STANDARD : new DecelerateInterpolator(1.4f); }
-
-    /** Springy "pop in" for folders, menus and cards. */
+    /** Pops out of where you touched: from 82% with a spring (menus, folders, cards). */
     public static void popIn(View v) {
         Context c = v.getContext();
         if (minimal(c)) { v.setAlpha(0f); v.animate().alpha(1f).setDuration(dur(c, 120)).start(); return; }
-        if (calm(c)) {
-            v.setScaleX(0.94f);
-            v.setScaleY(0.94f);
-            v.setAlpha(0f);
-            v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(dur(c, 260)).setInterpolator(EMPHASIZED_DECEL).start();
-            return;
-        }
-        v.setScaleX(fluid(c) ? 0.72f : 0.88f);
-        v.setScaleY(fluid(c) ? 0.72f : 0.88f);
+        v.setScaleX(0.82f);
+        v.setScaleY(0.82f);
         v.setAlpha(0f);
-        v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(dur(c, fluid(c) ? 420 : 200)).setInterpolator(open(c)).start();
+        v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(dur(c, 460)).setInterpolator(SPRING).start();
     }
 
-    /** Items rise into place one after another (drawer, feed). */
+    /** Items float up into place one after another (drawer, feed). */
     public static void stagger(View v, int index) {
         Context c = v.getContext();
-        if (calm(c)) { // a soft rise, all close together
-            v.setAlpha(0f);
-            v.setTranslationY(Ui.dp(c, 12));
-            v.animate().alpha(1f).translationY(0).setStartDelay(Math.min(index, 12) * dur(c, 12))
-                    .setDuration(dur(c, 300)).setInterpolator(EMPHASIZED_DECEL).start();
-            return;
-        }
-        if (!fluid(c)) return;
+        if (minimal(c)) return;
         v.setAlpha(0f);
-        v.setTranslationY(Ui.dp(c, 26));
-        v.animate().alpha(1f).translationY(0).setStartDelay(Math.min(index, 24) * dur(c, 14))
-                .setDuration(dur(c, 380)).setInterpolator(new Spring(8f, 8f)).start();
+        v.setTranslationY(Ui.dp(c, 18));
+        v.animate().alpha(1f).translationY(0).setStartDelay(Math.min(index, 14) * dur(c, 12))
+                .setDuration(dur(c, 520)).setInterpolator(SPRING).start();
     }
 
     public static boolean haptics(Context c) { return Prefs.sp(c).getBoolean("haptics", true); }

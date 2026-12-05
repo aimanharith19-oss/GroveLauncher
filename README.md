@@ -28,6 +28,13 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.68.0 — Liquid Glass
+- New look everywhere: see-through frosted glass panels with a bright rim and shine over your wallpaper (dock, search bar, app drawer, feed cards, menus, dialogs, settings).
+- New motion: one spring for everything (quick start, small natural overshoot, settles), like iPhone. Menus pop out of the icon you pressed, dialogs spring in over a blurred background, the drawer rises as a glass sheet.
+- Drawer and feed tabs: a bright glass bubble springs between tabs and swells a little as it travels.
+- Settings: big bold title, glass search, iPhone-style grouped glass lists with colour icon tiles and chevrons.
+- Removed: the Groveguard (Windows 11) style, Material You colours, the old animation styles (Calm / Bouncy / Classic) and the stretchy pill. Settings > Animations > Reduce motion gives short fades instead.
+
 ### What's new in 1.67.0
 - GroveMedia card shows pictures: your top song with its album cover and your top artist with their photo (needs the latest GroveMedia).
 - Notes like NotiNotes: as many notes as you want, each a small card inside the Notes card. Each can sit in the notification shade (Edit, New note, Delete buttons); editing in either place updates both. New note from the Quick Settings tile too. Clear all notes.

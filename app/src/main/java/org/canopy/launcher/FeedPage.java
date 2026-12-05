@@ -92,23 +92,15 @@ public class FeedPage extends LinearLayout {
         super(c);
         launcher = c;
         pal = Ui.palette(c);
-        int sc = pal.surface;
-        if (Prefs.dynamicColor(c)) { // Material You: solid cards in the wallpaper's secondary tone (peach, blue… whatever your wallpaper gives)
-            try { sc = 0xFF000000 | (c.getColor(pal.night ? android.R.color.system_accent2_800 : android.R.color.system_accent2_50) & 0xFFFFFF); } catch (Throwable ignored) { }
-        }
-        surf = sc;
+        surf = pal.surface; // glass cards
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);
         setOrientation(VERTICAL);
         tabScroll = new android.widget.HorizontalScrollView(c);
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabBar = new PillStrip(c);
-        // one selection ring that glides from tab to tab (drawn over the tabs, so it also works inside group pills)
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-        ring.setColor(Ui.alpha(pal.accent, 0x26));
-        ring.setStroke(Ui.dp(c, 2), pal.accent);
-        ring.setCornerRadius(Ui.radius(c, true, 18));
-        ((PillStrip) tabBar).setPill(pal.guard ? Ui.underline(c, pal.accent) : ring, true);
+        // one bright glass bubble that springs from tab to tab, behind the tab names
+        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 6));
         tabScroll.addView(tabBar);
@@ -1227,7 +1219,7 @@ public class FeedPage extends LinearLayout {
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView t;
-        if (pal.guard) { // Groveguard: sentence-case, semibold card title
+        if (true) { // glass: sentence-case, bold card title
             t = Ui.text(c, labelOf(id), 14, pal.text);
             t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             t.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), 0, Ui.dp(c, 4));

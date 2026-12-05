@@ -354,18 +354,14 @@ public class IconView extends View {
         if ("bounce".equals(pressStyle)) {
             animate().scaleX(s < 1 ? 1.12f : 1f).scaleY(s < 1 ? 1.12f : 1f)
                     .setDuration(Anim.dur(getContext(), s < 1 ? 120 : 420))
-                    .setInterpolator(s < 1 ? new android.view.animation.DecelerateInterpolator() : new Anim.Spring(6f, 12f)).start();
+                    .setInterpolator(s < 1 ? new android.view.animation.DecelerateInterpolator() : Anim.SPRING).start();
             return;
         }
-        if (Anim.calm(getContext())) {
-            // a light press, a smooth release
-            animate().scaleX(s < 1 ? 0.92f : 1f).scaleY(s < 1 ? 0.92f : 1f)
-                    .setDuration(Anim.dur(getContext(), s < 1 ? 100 : 220)).setInterpolator(Anim.STANDARD).start();
-        } else if (fluid) {
-            // squishy press, springy release
-            animate().scaleX(s < 1 ? 0.86f : 1f).scaleY(s < 1 ? 0.86f : 1f)
-                    .setDuration(Anim.dur(getContext(), s < 1 ? 140 : 380))
-                    .setInterpolator(s < 1 ? new android.view.animation.DecelerateInterpolator() : new Anim.Spring(7f, 11f)).start();
+        if (fluid) {
+            // glass press: sinks a little, springs back
+            animate().scaleX(s < 1 ? 0.9f : 1f).scaleY(s < 1 ? 0.9f : 1f)
+                    .setDuration(Anim.dur(getContext(), s < 1 ? 140 : 420))
+                    .setInterpolator(s < 1 ? new android.view.animation.DecelerateInterpolator() : Anim.SPRING).start();
         } else {
             animate().scaleX(s).scaleY(s).setDuration(110).start();
         }

@@ -164,7 +164,7 @@ public class WidgetPickerView extends FrameLayout {
 
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.round(pal.surface, Ui.dp(c, 18)));
+            card.setBackground(Ui.layer(c, pal.surface, 0));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
             clp.topMargin = Ui.dp(c, 8);
 

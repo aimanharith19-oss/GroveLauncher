@@ -152,7 +152,7 @@ public class SearchOverlay extends FrameLayout {
 
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.round(pal.surface, Ui.dp(c, 28)));
+        bar.setBackground(Ui.searchBox(c));
         bar.setElevation(Ui.dp(c, 3));
         bar.addView(Ui.iconButton(c, R.drawable.ic_back, pal.text, new OnClickListener() {
             @Override public void onClick(View v) { close(); }
@@ -340,7 +340,7 @@ public class SearchOverlay extends FrameLayout {
         Context c = getContext();
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(pal.surface, Ui.dp(c, 24)));
+        card.setBackground(Ui.layer(c, pal.surface, 0));
         card.setPadding(Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 8));
         TextView t = Ui.text(c, title, 13, pal.accent);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));

@@ -91,7 +91,7 @@ public final class Prefs {
         SharedPreferences p = sp(c);
         // 1.55.2: the feed follows Material You unless you pick something else (one-time switch of the old default)
         if (!p.getBoolean("feed_you_set2", false)) {
-            p.edit().putBoolean("feed_you_set2", true).putString("feed_bg", dynamicColor(c) ? "you" : p.getString("feed_bg", "dark")).commit();
+            p.edit().putBoolean("feed_you_set2", true).putString("feed_bg", p.getString("feed_bg", "you")).commit();
         }
         return p.getString("feed_bg", "you");
     }
@@ -137,22 +137,8 @@ public final class Prefs {
 
     // Look
     public static String theme(Context c) { return sp(c).getString("theme", "auto"); }
-    /** Material You (Android 12+): follow the wallpaper colours unless a fixed accent is chosen. */
-    public static boolean dynamicColor(Context c) {
-        return android.os.Build.VERSION.SDK_INT >= 31 && !guardStyle(c) && sp(c).getBoolean("dynamic_color", true);
-    }
-
-    /** "guard" (default): Groveguard's Windows 11 look and colours. "you": Material You from the wallpaper. */
-    public static boolean guardStyle(Context c) { return !"you".equals(sp(c).getString("ui_style", "guard"));
-    }
-
     public static int accent(Context c) {
-        if (dynamicColor(c)) {
-            try {
-                return c.getColor(Ui.night(c) ? android.R.color.system_accent1_200 : android.R.color.system_accent1_600);
-            } catch (Exception ignored) { }
-        }
-        return sp(c).getInt("accent", guardStyle(c) ? 0xFF00CC6A : ACCENTS[0]); // Groveguard's green by default
+        return sp(c).getInt("accent", 0xFF30D158); // glass green by default
     }
 
     /** Hide apps that belong to a drawer tab from the "All" list. */

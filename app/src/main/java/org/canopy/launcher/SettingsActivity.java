@@ -61,7 +61,7 @@ public class SettingsActivity extends Activity {
         }
         // Like the feed: the wallpaper shows through, blurred and tinted.
         boolean blur = false;
-        if (android.os.Build.VERSION.SDK_INT >= 31 && !pal.guard) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
             try {
                 if (getWindowManager().isCrossWindowBlurEnabled()) { getWindow().setBackgroundBlurRadius(Ui.dp(this, 40)); blur = true; }
             } catch (Throwable ignored) { }
@@ -84,8 +84,8 @@ public class SettingsActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         // in split screen there's no wallpaper behind the window: solid, so the page never looks like an empty dark half
-        root.setBackgroundColor(isInMultiWindowMode() || pal.guard ? (0xFF000000 | pal.bg) : Ui.alpha(pal.bg, blur ? 0xB0 : 0xE0));
-        if (isInMultiWindowMode() || pal.guard) getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000 | pal.bg));
+        root.setBackgroundColor(isInMultiWindowMode() ? (0xFF000000 | pal.bg) : Ui.alpha(pal.bg, blur ? 0x8C : 0xE6)); // glass: the blurred wallpaper shows through
+        if (isInMultiWindowMode()) getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000 | pal.bg));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -93,17 +93,11 @@ public class SettingsActivity extends Activity {
         bar.addView(Ui.iconButton(this, R.drawable.ic_back, pal.text, new View.OnClickListener() {
             @Override public void onClick(View v) { onBackPressed(); }
         }), new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        titleView = Ui.text(this, "Grove settings", 28, pal.text);
-        titleView.setTypeface(Typeface.create(pal.guard ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
-        if (pal.guard) { // Groveguard's page title: the app name as a caption above it
-            LinearLayout tc = new LinearLayout(this);
-            tc.setOrientation(LinearLayout.VERTICAL);
-            tc.addView(Ui.text(this, "Grove Launcher", 12, pal.subtext));
-            titleView.setIncludeFontPadding(false);
-            titleView.setSingleLine(true);
-            tc.addView(titleView);
-            bar.addView(tc);
-        } else bar.addView(titleView);
+        titleView = Ui.text(this, "Settings", 32, pal.text);
+        titleView.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        bar.addView(titleView);
         root.addView(bar);
 
         searchField = new EditText(this);
@@ -118,7 +112,7 @@ public class SettingsActivity extends Activity {
         searchField.setHighlightColor(Ui.alpha(pal.accent, 0x55));
         searchField.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(this, R.drawable.ic_search, pal.subtext), null, null, null);
         searchField.setCompoundDrawablePadding(Ui.dp(this, 10));
-        LinearLayout.LayoutParams sflp = new LinearLayout.LayoutParams(-1, Ui.dp(this, pal.guard ? 42 : 48));
+        LinearLayout.LayoutParams sflp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 44));
         sflp.setMargins(Ui.dp(this, 16), Ui.dp(this, 2), Ui.dp(this, 16), Ui.dp(this, 8));
         root.addView(searchField, sflp);
         searchField.addTextChangedListener(new android.text.TextWatcher() {
@@ -200,40 +194,25 @@ public class SettingsActivity extends Activity {
         super.onBackPressed();
     }
 
-    private static final int[] TILE_COLOURS = {0xFF2E7D6B, 0xFF5C6BC0, 0xFF00897B, 0xFFEF6C00, 0xFFAD1457, 0xFF6A1B9A,
-            0xFF1565C0, 0xFF0277BD, 0xFF558B2F, 0xFFC62828, 0xFF455A64, 0xFF8D6E63};
+    private static final int[] TILE_COLOURS = {0xFF30D158, 0xFF0A84FF, 0xFF64D2FF, 0xFFFF9F0A, 0xFFFF375F, 0xFFBF5AF2,
+            0xFF5E5CE6, 0xFF0A84FF, 0xFF34C759, 0xFFFF453A, 0xFF8E8E93, 0xFFAC8E68};
 
-    /** The main page: a two-column grid of big tiles, each with its own colour, so a category is found at a glance. */
+    /** The main page: the categories as glass lists (icon, name, description, chevron), in two groups. */
     private void buildMain() {
-        if (pal.guard) { // Groveguard: one settings card per category (badge, name, description, chevron)
-            for (final String[] cat : CATEGORIES) {
-                final String name = cat[0];
-                LinearLayout r = guardCard(iconFor(cat[2]), name.replace(" (swipe right from home)", ""), cat[1]);
-                r.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) { page = name; build(); }
-                });
-                list.addView(r);
-            }
-            return;
-        }
-        for (int i = 0; i < CATEGORIES.length; i += 2) {
-            LinearLayout row = new LinearLayout(this);
-            row.setBaselineAligned(false);
-            for (int k = 0; k < 2; k++) {
-                int idx = i + k;
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
-                lp.leftMargin = k == 1 ? Ui.dp(this, 5) : 0;
-                lp.rightMargin = k == 0 ? Ui.dp(this, 5) : 0;
-                if (idx < CATEGORIES.length) row.addView(tile(CATEGORIES[idx], TILE_COLOURS[idx % TILE_COLOURS.length]), lp);
-                else row.addView(new View(this), lp);
-            }
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.topMargin = Ui.dp(this, 10);
-            list.addView(row, rp);
+        int half = (CATEGORIES.length + 1) / 2;
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            final String name = CATEGORIES[i][0];
+            if (i == half) list.addView(new View(this), new LinearLayout.LayoutParams(-1, Ui.dp(this, 8)));
+            LinearLayout r = guardCard(iconFor(CATEGORIES[i][2]), name.replace(" (swipe right from home)", ""), CATEGORIES[i][1]);
+            r.setTag(name);
+            r.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { page = name; build(); }
+            });
+            list.addView(r);
         }
     }
 
-    /** Groveguard's settings card: icon badge, title, description, chevron; 4dp apart. */
+    /** A settings row: colour icon tile, title, description, chevron. */
     private LinearLayout guardCard(int icon, String title, String sub) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -267,32 +246,6 @@ public class SettingsActivity extends Activity {
         return ch;
     }
 
-    private View tile(String[] cat, int colour) {
-        final String name = cat[0];
-        LinearLayout t = new LinearLayout(this);
-        t.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 16);
-        t.setPadding(p, p, p, p);
-        t.setBackground(Ui.pressable(this, pal.surface, Ui.dp(this, 24)));
-        android.widget.ImageView iv = new android.widget.ImageView(this);
-        iv.setImageDrawable(Ui.tinted(this, iconFor(cat[2]), 0xFFFFFFFF));
-        int ip = Ui.dp(this, 11);
-        iv.setPadding(ip, ip, ip, ip);
-        iv.setBackground(Ui.round(colour, Ui.dp(this, 26)));
-        t.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
-        TextView title = Ui.text(this, name.replace(" (swipe right from home)", ""), 16, pal.text);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        title.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 2));
-        t.addView(title);
-        TextView sub = Ui.text(this, cat[1], 12, pal.subtext);
-        sub.setMaxLines(3);
-        t.addView(sub);
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { page = name; build(); }
-        });
-        return t;
-    }
-
     /** Keep only the chosen category, or only rows matching the search. */
     private void prune() {
         List<View> keep = new java.util.ArrayList<>();
@@ -322,42 +275,41 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Android 12+-style grouped cards: neighbouring rows share one rounded card. */
+    /** Glass groups: neighbouring rows go into one glass panel, split by thin lines (like iPhone settings). */
     private void groupRows() {
-        if (pal.guard) { // Groveguard: every row is its own layered card, 4dp apart
-            for (int i = 0; i < list.getChildCount(); i++) {
-                View v = list.getChildAt(i);
-                if (!(v.getTag() instanceof String)) continue;
-                boolean prev = i > 0 && list.getChildAt(i - 1).getTag() instanceof String;
-                v.setBackground(Ui.layerPress(this, pal.surface, 8));
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
-                lp.topMargin = prev ? Ui.dp(this, 4) : Ui.dp(this, 6);
-                v.setLayoutParams(lp);
-                v.setMinimumHeight(Ui.dp(this, 64));
-                v.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
-                if (v instanceof LinearLayout && v.hasOnClickListeners()) {
-                    LinearLayout r = (LinearLayout) v;
+        int i = 0;
+        while (i < list.getChildCount()) {
+            View v = list.getChildAt(i);
+            if (!(v.getTag() instanceof String)) { i++; continue; }
+            LinearLayout group = new LinearLayout(this);
+            group.setOrientation(LinearLayout.VERTICAL);
+            group.setBackground(Ui.layer(this, pal.surface, 0));
+            group.setClipToOutline(true);
+            LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2);
+            gl.topMargin = Ui.dp(this, 10);
+            list.addView(group, i, gl);
+            int k = i + 1;
+            while (k < list.getChildCount() && list.getChildAt(k).getTag() instanceof String) {
+                View row = list.getChildAt(k);
+                list.removeViewAt(k);
+                if (group.getChildCount() > 0) {
+                    View d = new View(this);
+                    d.setBackgroundColor(pal.divider);
+                    LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
+                    dl.leftMargin = Ui.dp(this, 66);
+                    group.addView(d, dl);
+                }
+                row.setBackground(Ui.pressable(this, 0x00000000, 0));
+                row.setMinimumHeight(Ui.dp(this, 58));
+                row.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
+                if (row instanceof LinearLayout && row.hasOnClickListeners()) {
+                    LinearLayout r = (LinearLayout) row;
                     View last = r.getChildAt(r.getChildCount() - 1);
                     if (!(last instanceof Switch) && !"chevron".equals(last.getTag())) r.addView(chevron());
                 }
+                group.addView(row, new LinearLayout.LayoutParams(-1, -2));
             }
-            return;
-        }
-        float big = Ui.dp(this, 24), small = Ui.dp(this, 5);
-        int n = list.getChildCount();
-        for (int i = 0; i < n; i++) {
-            View v = list.getChildAt(i);
-            if (!(v.getTag() instanceof String)) continue;
-            boolean prev = i > 0 && list.getChildAt(i - 1).getTag() instanceof String;
-            boolean next = i < n - 1 && list.getChildAt(i + 1).getTag() instanceof String;
-            float top = prev ? small : big, bottom = next ? small : big;
-            v.setBackground(Ui.pressable(this, pal.surface, top, top, bottom, bottom));
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
-            lp.topMargin = prev ? Ui.dp(this, 2) : Ui.dp(this, 10);
-            v.setLayoutParams(lp);
-            v.setMinimumHeight(Ui.dp(this, 64));
-            int p = Ui.dp(this, 18);
-            v.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
+            i++;
         }
     }
 
@@ -404,10 +356,11 @@ public class SettingsActivity extends Activity {
     private void build() {
         list.removeAllViews();
         sections.clear();
-        titleView.setText(page == null ? "Grove settings" : page.replace(" (swipe right from home)", ""));
+        titleView.setText(page == null ? "Settings" : page.replace(" (swipe right from home)", ""));
         searchField.setVisibility(page == null ? View.VISIBLE : View.GONE);
         if (page == null && query.isEmpty()) {
             buildMain();
+            groupRows();
             addCrashRows();
             return;
         }
@@ -518,9 +471,7 @@ public class SettingsActivity extends Activity {
                 @Override public void run() { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
             });
         }
-        Anim.style(this); // (applies the one-time switch to Calm before showing the choice)
-        choice("Animation style", "anim_style", new String[]{"calm", "fluid", "classic", "minimal"},
-                new String[]{"Calm (smooth, no bounce)", "Bouncy (springy)", "Classic (Nova-like)", "Minimal (reduced motion)"}, "calm");
+        toggle("Reduce motion (short fades instead of springs)", "reduce_motion", false);
         slider("Animation speed", "anim_speed", 50, 200, 100, "%");
         choice("Page transition", "transition", Prefs.TRANSITIONS, Prefs.TRANSITION_LABELS, "slide");
         if (sp.getInt("home_pages", 1) < 2) {
@@ -529,9 +480,7 @@ public class SettingsActivity extends Activity {
         toggle("Haptic feedback", "haptics", true);
 
         header("Look & feel");
-        choice("Style", "ui_style", new String[]{"guard", "you"}, new String[]{"Groveguard (Windows 11 look, Groveguard colours)", "Material You (colours from your wallpaper)"}, "guard");
-        if (pal.guard) action("Accent colour", "Groveguard's green by default", new Runnable() { @Override public void run() { accentPicker(); } });
-        else if (android.os.Build.VERSION.SDK_INT >= 31) toggle("Material You colours (from wallpaper)", "dynamic_color", true);
+        action("Accent colour", "Used for switches, buttons and highlights on the glass", new Runnable() { @Override public void run() { accentPicker(); } });
         toggle("Blur & dim behind feed, drawer and folders", "depth_blur", true);
         toggle("Also blur the home screen icons (heavy: can stutter on some phones)", "home_blur", false);
         choice("Home label colour", "label_color", new String[]{"auto", "light", "dark"}, new String[]{"Automatic (black on light wallpapers, white on dark)", "Always white", "Always black"}, "auto");
@@ -548,7 +497,6 @@ public class SettingsActivity extends Activity {
             action("Dark from", clock(sp.getInt("theme_from", 20 * 60)), new Runnable() { @Override public void run() { pickTime("theme_from", 20 * 60); } });
             action("Light again at", clock(sp.getInt("theme_to", 6 * 60)), new Runnable() { @Override public void run() { pickTime("theme_to", 6 * 60); } });
         }
-        action("Accent colour", Prefs.dynamicColor(this) ? "Following your wallpaper (Material You)" : null, new Runnable() { @Override public void run() { accentPicker(); } });
         action("Icon pack", iconPackName(), new Runnable() { @Override public void run() { iconPacks(); } });
         choice("Icon shape", "icon_shape", IconShapes.KEYS, IconShapes.LABELS, "system");
         toggle("Reshape legacy icons", "wrap_legacy", true);
@@ -719,9 +667,9 @@ public class SettingsActivity extends Activity {
 
     private void header(String t) {
         sections.add(new Object[]{list.getChildCount(), t});
-        TextView h = Ui.text(this, t, 14, pal.guard ? pal.text : pal.accent);
-        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        h.setPadding(Ui.dp(this, 8), Ui.dp(this, pal.guard ? 20 : 22), 0, Ui.dp(this, pal.guard ? 8 : 6));
+        TextView h = Ui.text(this, t.toUpperCase(java.util.Locale.getDefault()), 12.5f, pal.subtext);
+        h.setLetterSpacing(0.04f);
+        h.setPadding(Ui.dp(this, 18), Ui.dp(this, 22), 0, Ui.dp(this, 2));
         list.addView(h);
     }
 
@@ -777,7 +725,7 @@ public class SettingsActivity extends Activity {
         r.setBackground(Ui.pressable(this, pal.surface, Ui.dp(this, 14)));
         int tint = pageColour();
         View ic;
-        if (pal.guard) ic = Ui.badge(this, rowIcon(title), 36);
+        if (true) ic = Ui.badge(this, rowIcon(title), 32);
         else {
             android.widget.ImageView iv = new android.widget.ImageView(this);
             iv.setImageDrawable(Ui.tinted(this, rowIcon(title), tint));
@@ -786,15 +734,15 @@ public class SettingsActivity extends Activity {
             iv.setBackground(Ui.round(Ui.alpha(tint, 0x2A), Ui.dp(this, 20)));
             ic = iv;
         }
-        int isz = Ui.dp(this, pal.guard ? 36 : 38);
+        int isz = Ui.dp(this, 32);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(isz, isz);
-        ilp.rightMargin = Ui.dp(this, pal.guard ? 14 : 12);
+        ilp.rightMargin = Ui.dp(this, 14);
         r.addView(ic, ilp);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, title, pal.guard ? 15 : 16, pal.text));
+        col.addView(Ui.text(this, title, 16, pal.text));
         if (!TextUtils.isEmpty(summary)) {
-            TextView s = Ui.text(this, summary, pal.guard ? 12.5f : 13, pal.subtext);
+            TextView s = Ui.text(this, summary, 13, pal.subtext);
             s.setTag("summary");
             col.addView(s);
         }
@@ -910,7 +858,7 @@ public class SettingsActivity extends Activity {
                             @Override public void onClick(DialogInterface d, int which) {
                                 sp.edit().putString(key, values[which]).apply();
                                 d.dismiss();
-                                if ("theme".equals(key) || "ui_style".equals(key)) { Ui.clearPaletteCache(); recreate(); return; }
+                                if ("theme".equals(key)) { Ui.clearPaletteCache(); recreate(); return; }
                                 build();
                             }
                         }).show();
@@ -1101,9 +1049,9 @@ public class SettingsActivity extends Activity {
         g.setPadding(p, p, p, p);
         final android.app.AlertDialog[] dlg = new android.app.AlertDialog[1];
         int size = Ui.dp(this, 52);
-        int[] choices = pal.guard ? new int[]{0xFF00CC6A, 0xFF10893E, 0xFF00B294, 0xFF038387, 0xFF0099BC, 0xFF0078D4, 0xFF0063B1,
+        int[] choices = true ? new int[]{0xFF00CC6A, 0xFF10893E, 0xFF00B294, 0xFF038387, 0xFF0099BC, 0xFF0078D4, 0xFF0063B1,
                 0xFF6B69D6, 0xFF8764B8, 0xFF9A0089, 0xFFE3008C, 0xFFE74856, 0xFFD13438, 0xFFDA3B01, 0xFFFF8C00, 0xFFFFB900} : Prefs.ACCENTS;
-        int curAccent = sp.getInt("accent", pal.guard ? 0xFF00CC6A : Prefs.ACCENTS[0]);
+        int curAccent = Prefs.accent(this);
         for (final int color : choices) {
             View v = new View(this);
             GradientDrawable d = new GradientDrawable();

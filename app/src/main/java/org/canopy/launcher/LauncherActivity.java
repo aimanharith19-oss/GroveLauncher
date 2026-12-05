@@ -160,7 +160,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     if (Ui.wallpaperIsLight(LauncherActivity.this) != before) { if (resumed) recreate(); else needsRecreate = true; return; }
                     // New wallpaper colours (Material You): the system applies its new palette a moment later;
                     // then the drawer, feed and menus are rebuilt with it.
-                    if (!Prefs.dynamicColor(LauncherActivity.this)) return;
+                    if (true) return; // glass doesn't take colours from the wallpaper palette
                     final int was = Ui.systemTone(LauncherActivity.this);
                     root.postDelayed(new Runnable() {
                         int tries;
@@ -807,7 +807,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         searchPill.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (Ui.smallPhone(this)) searchPill.setTextSize(14);
         searchPill.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
-        searchPill.setBackground(Ui.pressable(this, wl ? 0x59FFFFFF : 0x40000000, Ui.dp(this, 24)));
+        searchPill.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+                new Ui.Glass(wl ? 0x59FFFFFF : 0x2EFFFFFF, Ui.dp(this, 100), Math.max(1f, Ui.dp(this, 1)), 0x80FFFFFF, 0x1AFFFFFF, 0x30), Ui.round(0xFFFFFFFF, Ui.dp(this, 100))));
         searchPill.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSearch(""); } });
         searchPill.setVisibility("none".equals(Prefs.searchBar(this)) ? View.GONE : View.VISIBLE);
         root.addView(searchPill, new FrameLayout.LayoutParams(-1, Ui.dp(this, Ui.smallPhone(this) ? 42 : 46),
@@ -1506,7 +1507,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (overlayAnim != null) overlayAnim.cancel();
         overlayAnim = android.animation.ValueAnimator.ofFloat(overlayAmt, on ? 1f : 0f);
         overlayAnim.setDuration(Anim.dur(this, on ? 320 : 240));
-        overlayAnim.setInterpolator(Anim.calm(this) ? Anim.STANDARD : new android.view.animation.DecelerateInterpolator());
+        overlayAnim.setInterpolator(Anim.SOFT);
         overlayAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 overlayAmt = (Float) a.getAnimatedValue();
@@ -1726,10 +1727,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int pad = Ui.dp(this, 4);
         box.setPadding(pad, pad, pad, pad);
         int gap = Ui.dp(this, 3), groupGap = Ui.dp(this, 9);
-        final boolean flyout = pal.guard; // Groveguard / Windows 11: one flyout card, options inside, groups split by a hairline
+        final boolean flyout = true; // glass: one frosted panel that springs out of the icon, groups split by a thin line
         if (flyout) {
-            box.setBackground(Ui.layer(this, pal.surface, 8));
-            box.setElevation(Ui.dp(this, 8));
+            box.setBackground(Ui.glass(this, pal.thick, Ui.dp(this, 24)));
+            box.setElevation(Ui.dp(this, 12));
             gap = 0;
         }
         int lastGroup = -1;
@@ -2109,7 +2110,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         Ui.Palette pal = Ui.palette(this);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.round(pal.surface, Ui.dp(this, 22)));
+        card.setBackground(Ui.glass(this, pal.thick, Ui.dp(this, 22)));
         card.setElevation(Ui.dp(this, 2));
         card.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
         TextView head = Ui.text(this, "Notifications \u00B7 " + notes.size(), 12, pal.accent);
@@ -2364,7 +2365,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(Ui.dp(this, 18), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
-        bar.setBackground(Ui.round(pal.surface, Ui.dp(this, 24)));
+        bar.setBackground(Ui.glass(this, pal.thick, Ui.dp(this, 100)));
         bar.setElevation(Ui.dp(this, 8));
         String what = item.type == HomeItem.WIDGET ? "Widget removed" : item.type == HomeItem.FOLDER ? "Folder removed" : "Removed from home";
         bar.addView(Ui.text(this, what, 14, pal.text), new LinearLayout.LayoutParams(0, -2, 1));
