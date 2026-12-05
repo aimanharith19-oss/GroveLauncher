@@ -112,7 +112,7 @@ public class FeedPage extends LinearLayout {
         tabBar.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
         tabScroll.addView(tabBar);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.gravity = Gravity.CENTER_HORIZONTAL;
+        tlp.gravity = Gravity.START; // the tab bar stays on the left
         tlp.setMargins(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
         addView(tabScroll, tlp);
         android.widget.FrameLayout content = new android.widget.FrameLayout(c);
