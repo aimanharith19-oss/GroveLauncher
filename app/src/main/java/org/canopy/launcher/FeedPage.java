@@ -574,7 +574,7 @@ public class FeedPage extends LinearLayout {
         boolean on = id.equals(current);
         LinearLayout chip = new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
-        final boolean iconOnly = FeedWeb.prefs(c).getBoolean("web_icon_only", false) && !"feed".equals(id);
+        final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
         boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
         chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100))); // the solid pill behind marks the current tab
