@@ -92,8 +92,7 @@ public class FeedPage extends LinearLayout {
         super(c);
         launcher = c;
         pal = Ui.drawerPalette(c); // the app drawer's colours, so the feed looks the same
-        // glass cards like the drawer's; on a dark feed background with dark text they're made brighter so they read as before
-        surf = !pal.night && !"white".equals(Prefs.feedBg(c)) && !"you".equals(Prefs.feedBg(c)) ? pal.surfaceAlt : pal.surface;
+        surf = pal.surface; // Material You surface container cards
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);
         setOrientation(VERTICAL);
@@ -102,7 +101,7 @@ public class FeedPage extends LinearLayout {
         tabBar = new PillStrip(c);
         // one bright glass bubble that springs from tab to tab, behind the tab names
         // exactly the app drawer's tab bar: a glass strip, the current tab a solid pill that springs between tabs
-        ((PillStrip) tabBar).setPill(Ui.round(pillColor(), Ui.dp(c, 100)), false);
+        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
         // each tab is its own glass pill (not one shared bar); the open tab is the solid pill
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
         tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
@@ -331,17 +330,17 @@ public class FeedPage extends LinearLayout {
 
     /** The feed reaches the bottom of the screen; its content just keeps clear of the navigation bar. */
     /** The open tab's solid pill colour. */
-    private int pillColor() { return pal.night ? 0xF2FFFFFF : 0xF21B1F1E; }
+    private int pillColor() { return pal.accentBox; }
 
     /** One tab's own glass pill (pressable). */
     private android.graphics.drawable.Drawable tabGlass() {
         Context c = getContext();
         return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(pal.press),
-                Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)), Ui.round(0xFFFFFFFF, Ui.dp(c, 100)));
+                Ui.round(pal.surfaceAlt, Ui.dp(c, 100)), Ui.round(0xFFFFFFFF, Ui.dp(c, 100)));
     }
 
     /** Text on the current tab's solid pill (as in the app drawer). */
-    private int selText() { return pal.night ? 0xFF0E1A17 : 0xFFFFFFFF; }
+    private int selText() { return pal.onAccentBox; }
 
     public void setBottomInset(int px) {
         bottomInset = px;
@@ -728,7 +727,7 @@ public class FeedPage extends LinearLayout {
 
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.glass(c, pal.thick, Ui.dp(c, 100))); // the address bar: solid frosted glass, readable over any page
+        bar.setBackground(Ui.surface(c, pal.thick, Ui.dp(c, 100))); // the address bar: solid frosted glass, readable over any page
         bar.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
         int b = Ui.dp(c, 38);
         bar.addView(FeedWeb.tool(c, R.drawable.ic_back, pal.text, "Back", new OnClickListener() {

@@ -162,14 +162,8 @@ public class DrawerView extends FrameLayout {
         tabScroll.setHorizontalScrollBarEnabled(false);
         // The strip is as wide as its tabs (so it always scrolls all the way to the last one) and is centred when they are few.
         tabBar = new PillStrip(c);
-        // Pixel style: the current tab is a solid pill (white on dark, dark on light) that springs between tabs
-        ((PillStrip) tabBar).setPill(Ui.round(pal.night ? 0xF2FFFFFF : 0xF21B1F1E, Ui.dp(c, 100)), false);
-        // the glass bar is the scroller itself, clipped to a pill: tabs scroll inside it and never stick out square
-        tabScroll.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)));
-        tabScroll.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getHeight() / 2f); }
-        });
-        tabScroll.setClipToOutline(true);
+        // Material You: every tab is its own pill; the current one is the tonal accent pill that springs (and stretches) between tabs
+        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
         tabScroll.setFadingEdgeLength(Ui.dp(c, 20));
         tabScroll.setHorizontalFadingEdgeEnabled(true);
         tabBar.setGravity(Gravity.CENTER);
@@ -197,7 +191,7 @@ public class DrawerView extends FrameLayout {
         });
         // Same design as the tabs: a rounded pill of the same height, with the icon in the tab text colour.
         miniSearch.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.text));
-        miniSearch.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100)));
+        miniSearch.setBackground(Ui.surface(c, pal.surfaceAlt, Ui.dp(c, 100)));
         miniSearch.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         miniSearch.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
         miniSearch.setContentDescription("Search");
@@ -215,7 +209,7 @@ public class DrawerView extends FrameLayout {
         // matching pill, like the search icon and the tabs
         more.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         more.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
-        more.setBackground(Ui.glass(c, pal.night ? 0x8C101816 : 0xE6FFFFFF, Ui.dp(c, 100))); // round glass button, like the tab bar
+        more.setBackground(Ui.surface(c, pal.surfaceAlt, Ui.dp(c, 100))); // round glass button, like the tab bar
         LinearLayout.LayoutParams molp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
         molp.gravity = Gravity.CENTER_VERTICAL;
         molp.setMargins(Ui.dp(c, 8), 0, 0, 0);
@@ -356,7 +350,14 @@ public class DrawerView extends FrameLayout {
     private int lastTop;
     private View freqLine;
     /** Text on the current tab's solid pill. */
-    private int selText() { return pal.night ? 0xFF0E1A17 : 0xFFFFFFFF; }
+    private int selText() { return pal.onAccentBox; }
+
+    /** A tab's own pill: surface container when not chosen; clear when chosen (the accent pill sits behind it). */
+    private android.graphics.drawable.Drawable chipBg(boolean on) {
+        Context c = getContext();
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(pal.press),
+                on ? null : Ui.round(pal.surfaceAlt, Ui.dp(c, 100)), Ui.round(0xFFFFFFFF, Ui.dp(c, 100)));
+    }
 
     public void setInsets(int top, int bottom) {
         insetBottom = bottom;
@@ -757,7 +758,7 @@ public class DrawerView extends FrameLayout {
         t.setGravity(Gravity.CENTER);
         t.setMinWidth(Ui.dp(c, 60 * k));
         t.setPadding(Ui.dp(c, 16 * k), Ui.dp(c, 9 * k), Ui.dp(c, 16 * k), Ui.dp(c, 9 * k));
-        t.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 20 * k)));
+        t.setBackground(chipBg(on));
         t.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
                 if (key.equals(tab)) return;
@@ -1456,8 +1457,8 @@ public class DrawerView extends FrameLayout {
         final View toChip = chipFor(key);
         ((PillStrip) tabBar).select(toChip);
         ((PillStrip) tabBar).endDrag();
-        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(selText());
-        if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.text);
+        if (toChip instanceof TextView) { ((TextView) toChip).setTextColor(selText()); toChip.setBackground(chipBg(true)); }
+        if (fromChip instanceof TextView && fromChip != toChip) { ((TextView) fromChip).setTextColor(pal.text); fromChip.setBackground(chipBg(false)); }
         long ms = Anim.dur(getContext(), Math.max(280, Math.round(400 * (1f - Math.min(0.6f, done)))));
         final android.animation.TimeInterpolator ease = Anim.SOFT;
         box.animate().cancel();

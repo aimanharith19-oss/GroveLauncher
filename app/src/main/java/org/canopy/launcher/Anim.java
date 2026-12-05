@@ -11,32 +11,44 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 
 /**
- * Liquid Glass motion: everything moves on one spring (quick start, a small natural overshoot, then settles),
- * like iPhone. "Reduce motion" (Settings) turns it into short fades.
+ * Material 3 Expressive motion: physical springs (spatial springs overshoot a little; effects don't). "Reduce motion" (Settings) turns it into short fades.
  */
 public final class Anim {
     private Anim() {}
 
-    /** "glass" or "minimal" (Reduce motion). */
-    public static String style(Context c) { return Prefs.sp(c).getBoolean("reduce_motion", false) ? "minimal" : "glass"; }
+    /** "expressive" or "minimal" (Reduce motion). */
+    public static String style(Context c) { return Prefs.sp(c).getBoolean("reduce_motion", false) ? "minimal" : "expressive"; }
     public static boolean minimal(Context c) { return Prefs.sp(c).getBoolean("reduce_motion", false); }
     /** Spring motion is on (not Reduce motion). */
     public static boolean fluid(Context c) { return !minimal(c); }
 
-    /** A damped spring: quick start, slight overshoot (about 5%), settles. */
+    /**
+     * A physical spring (Material 3 Expressive motion): damping ratio and stiffness as in M3's motion scheme,
+     * mapped onto the animation's duration (seconds). Under-damped springs overshoot a little and settle.
+     */
     public static final class Spring implements Interpolator {
-        private final float damping, freq;
-        public Spring(float damping, float freq) { this.damping = damping; this.freq = freq; }
+        private final double zeta, w0, wd, secs;
+        public Spring(double dampingRatio, double stiffness, double seconds) {
+            zeta = dampingRatio; w0 = Math.sqrt(stiffness); secs = seconds;
+            wd = zeta < 1 ? w0 * Math.sqrt(1 - zeta * zeta) : 0;
+        }
         @Override public float getInterpolation(float t) {
             if (t >= 1f) return 1f;
-            return (float) (1 - Math.exp(-damping * t) * Math.cos(freq * t));
+            double x = t * secs;
+            if (zeta < 1) {
+                double e = Math.exp(-zeta * w0 * x);
+                return (float) (1 - e * (Math.cos(wd * x) + zeta * w0 / wd * Math.sin(wd * x)));
+            }
+            return (float) (1 - Math.exp(-w0 * x) * (1 + w0 * x)); // critically damped
         }
     }
 
-    /** The one spring everything uses. */
-    public static final Interpolator SPRING = new Spring(6.8f, 7.6f);
-    /** A softer spring with no visible bounce, for big surfaces (drawer, pages). */
-    public static final Interpolator SOFT = new Spring(8.5f, 5.2f);
+    /** M3 Expressive "default spatial" spring (damping 0.8, stiffness 380): lively, a small overshoot. */
+    public static final Interpolator SPRING = new Spring(0.8, 380, 0.55);
+    /** M3 Expressive "slow spatial" spring (damping 0.8, stiffness 200): big surfaces (drawer, pages, sheets). */
+    public static final Interpolator SOFT = new Spring(0.8, 200, 0.7);
+    /** M3 "fast spatial" spring (damping 0.6, stiffness 800): small things that pop (press, chips). */
+    public static final Interpolator FAST = new Spring(0.6, 800, 0.45);
 
     /** Scales a base duration by the user's speed setting (100% = normal). */
     public static long dur(Context c, long base) {

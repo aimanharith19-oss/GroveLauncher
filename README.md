@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.71.0 — Material You (Material 3 Expressive)
+- Glass is gone: the whole launcher uses solid Material You tonal surfaces with colours from your wallpaper (cards, menus, dialogs, search, dock, settings). A new wallpaper brings new colours. Look & feel > "Use your own accent colour" if you prefer a fixed one.
+- New motion: Material 3 Expressive physical springs (damping / stiffness, small natural overshoot) for opening, menus, dialogs, tabs and presses.
+- App drawer bottom bar like the feed: every tab is its own pill; the current tab is the tonal accent pill that springs between tabs.
+- Settings: Android 16-style grouped tiles (2dp apart, big round ends), solid background, large dialog titles, tonal + filled pill buttons.
+
 ### What's new in 1.70.8
 - Feed tabs: the open tab is always marked with the solid pill again, also inside a group and for app tabs (the group's glass was covering it).
 

@@ -27,7 +27,7 @@ public class NoteActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 12));
-        box.setBackground(Ui.glass(this, p.thick | 0xFF000000, Ui.dp(this, 28))); // solid frosted panel: nothing shows through the text
+        box.setBackground(Ui.surface(this, p.thick | 0xFF000000, Ui.dp(this, 28))); // solid frosted panel: nothing shows through the text
         box.setElevation(Ui.dp(this, 16));
         if (android.os.Build.VERSION.SDK_INT >= 31) { // blur what's behind the pop-up
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);

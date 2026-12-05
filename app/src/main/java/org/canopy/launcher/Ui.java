@@ -48,8 +48,8 @@ public final class Ui {
 
     public static final class Palette {
         public int bg, surface, surfaceAlt, text, subtext, divider, accent, onAccent;
-        /** Glass: rim colour, light glass, control rim, press tint, and thick (nearly solid) glass for pop-ups. */
-        public int stroke, subtle, ctrlStroke, press, thick;
+        /** Material You extras: press tint, pop-up surface, and the tonal accent container (selected tabs, chips). */
+        public int stroke, subtle, ctrlStroke, press, thick, accentBox, onAccentBox;
         public boolean night;
     }
 
@@ -144,33 +144,35 @@ public final class Ui {
 
     private static Palette buildPalette(Context c, boolean forceNight) {
         Palette p = new Palette();
-        p.night = forceNight;
-        if (p.night) {
-            p.bg = 0xFF0F1412; p.surface = 0xFF19201C; p.surfaceAlt = 0xFF243029;
-            p.text = 0xFFE8EFEA; p.subtext = 0xFF9DAEA4; p.divider = 0x22FFFFFF;
+        final boolean night = forceNight;
+        // Material You (Material 3 Expressive): tonal surfaces and accents from the wallpaper's palette
+        p.night = night;
+        int n1_0 = sys(c, android.R.color.system_neutral1_900, 0xFF1B1B1F), n1_50 = sys(c, android.R.color.system_neutral1_50, 0xFFF3F0F4);
+        int n1_10 = sys(c, android.R.color.system_neutral1_10, 0xFFFBF8FD);
+        int n2_800 = sys(c, android.R.color.system_neutral2_800, 0xFF303034), n2_700 = sys(c, android.R.color.system_neutral2_700, 0xFF46464F);
+        int n2_50 = sys(c, android.R.color.system_neutral2_50, 0xFFF1EFF4), n2_100 = sys(c, android.R.color.system_neutral2_100, 0xFFE3E1EC);
+        int n2_200 = sys(c, android.R.color.system_neutral2_200, 0xFFC7C5D0), n2_600 = sys(c, android.R.color.system_neutral2_600, 0xFF5D5E67);
+        int a1_200 = sys(c, android.R.color.system_accent1_200, 0xFFB4C5FF), a1_600 = sys(c, android.R.color.system_accent1_600, 0xFF3F5AA9);
+        int a2_700 = sys(c, android.R.color.system_accent2_700, 0xFF404659), a2_100 = sys(c, android.R.color.system_accent2_100, 0xFFDCE1F9);
+        int a2_50 = sys(c, android.R.color.system_accent2_50, 0xFFEEF0FF), a2_900 = sys(c, android.R.color.system_accent2_900, 0xFF151B2C);
+        if (night) {
+            p.bg = n1_0; p.surface = mix(n1_0, n2_800, 0.55f); p.surfaceAlt = n2_800; p.thick = mix(n1_0, n2_800, 0.75f);
+            p.text = n1_50; p.subtext = n2_200; p.divider = 0x1FFFFFFF;
+            p.subtle = n2_800; p.press = 0x1FFFFFFF;
+            p.accent = a1_200; p.accentBox = a2_700; p.onAccentBox = a2_100;
         } else {
-            p.bg = 0xFFF4F7F5; p.surface = 0xFFFFFFFF; p.surfaceAlt = 0xFFE6EDE8;
-            p.text = 0xFF15201A; p.subtext = 0xFF56685D; p.divider = 0x1F000000;
+            p.bg = n1_10; p.surface = n2_50; p.surfaceAlt = n2_100; p.thick = n2_50;
+            p.text = n1_0; p.subtext = n2_600; p.divider = 0x1F000000;
+            p.subtle = n2_100; p.press = 0x14000000;
+            p.accent = a1_600; p.accentBox = a2_100; p.onAccentBox = a2_900;
         }
-        // Liquid Glass: see-through white panels over the blurred wallpaper
-        if (p.night) {
-            p.bg = 0xFF0B1311; p.surface = 0x24FFFFFF; p.surfaceAlt = 0x3DFFFFFF; p.thick = 0xE8252C2A;
-            p.text = 0xFFFFFFFF; p.subtext = 0xC8FFFFFF; p.divider = 0x1FFFFFFF;
-            p.stroke = 0x5CFFFFFF; p.subtle = 0x1FFFFFFF; p.ctrlStroke = 0x40FFFFFF; p.press = 0x26FFFFFF;
-        } else {
-            p.bg = 0xFFE9EFEC; p.surface = 0x8CFFFFFF; p.surfaceAlt = 0xD9FFFFFF; p.thick = 0xF2F6F8F7;
-            p.text = 0xFF0B0C0C; p.subtext = 0xFF3B403D; p.divider = 0x1A000000;
-            p.stroke = 0xCCFFFFFF; p.subtle = 0x80FFFFFF; p.ctrlStroke = 0x99FFFFFF; p.press = 0x14000000;
+        p.stroke = 0; p.ctrlStroke = 0;
+        if (Prefs.sp(c).getBoolean("accent_fixed", false)) { // your own accent instead of the wallpaper's
+            int ac = Prefs.accent(c);
+            p.accent = night ? mix(ac, 0xFFFFFFFF, 0.25f) : ac;
+            p.accentBox = night ? mix(n1_0, ac, 0.35f) : mix(0xFFFFFFFF, ac, 0.22f);
+            p.onAccentBox = night ? mix(0xFFFFFFFF, ac, 0.15f) : mix(0xFF000000, ac, 0.35f);
         }
-        // your own glass strength (Settings > Look & feel > Glass)
-        int go = Prefs.glassOpacity(c), po = Prefs.popupOpacity(c);
-        if (go > 0) {
-            int a = Math.round(go * 2.55f);
-            p.surface = alpha(p.surface, a);
-            p.surfaceAlt = alpha(p.surfaceAlt, Math.min(255, a + 0x28));
-        }
-        if (po > 0) p.thick = alpha(p.thick, Math.round(po * 2.55f));
-        p.accent = Prefs.accent(c);
         p.onAccent = isLight(p.accent) ? 0xFF101010 : 0xFFFFFFFF;
         return p;
     }
@@ -257,79 +259,37 @@ public final class Ui {
         return 0xFF000000 | (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bgc - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
     }
 
-    // ------------------------------------------------------------------ Liquid Glass
+    // ------------------------------------------------------------------ Material 3 Expressive surfaces
 
-    /** Corner radius: glass cards are softly rounded, controls (buttons, tabs, search) are full pills. */
-    public static float radius(Context c, boolean control, float ignored) { return dp(c, control ? 100 : 26); }
-
-    /** Liquid Glass: a see-through fill, a thin rim that is bright at the top, and a soft shine across the top. */
-    public static final class Glass extends Drawable {
-        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint rim = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint shine = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path path = new android.graphics.Path();
-        private final android.graphics.RectF r = new android.graphics.RectF();
-        private final float rad, rimW;
-        private final int rimTop, rimBottom, shineA;
-        private float cr;
-
-        public Glass(int color, float radiusPx, float rimPx, int rimTop, int rimBottom, int shineAlpha) {
-            fill.setColor(color);
-            rad = radiusPx; rimW = rimPx; this.rimTop = rimTop; this.rimBottom = rimBottom; shineA = shineAlpha;
-            rim.setStyle(android.graphics.Paint.Style.STROKE);
-            rim.setStrokeWidth(rimPx);
-        }
-
-        @Override protected void onBoundsChange(android.graphics.Rect b) {
-            r.set(b);
-            r.inset(rimW / 2f, rimW / 2f);
-            cr = Math.min(rad, Math.min(r.width(), r.height()) / 2f);
-            path.reset();
-            path.addRoundRect(r, cr, cr, android.graphics.Path.Direction.CW);
-            rim.setShader(new android.graphics.LinearGradient(0, b.top, 0, b.bottom, rimTop, rimBottom, android.graphics.Shader.TileMode.CLAMP));
-            float h = Math.min(b.height() * 0.55f, cr * 2.2f + 1);
-            shine.setShader(new android.graphics.LinearGradient(0, b.top, 0, b.top + h, (shineA << 24) | 0xFFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
-        }
-
-        @Override public void draw(android.graphics.Canvas cv) {
-            cv.drawPath(path, fill);
-            if (shineA > 0) cv.drawPath(path, shine);
-            if (rimW > 0) cv.drawPath(path, rim);
-        }
-
-        @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), cr); }
-        @Override public void setAlpha(int a) { fill.setAlpha(a); rim.setAlpha(a); shine.setAlpha(a); invalidateSelf(); }
-        @Override public void setColorFilter(android.graphics.ColorFilter f) { fill.setColorFilter(f); }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    private static int sys(Context c, int res, int fallback) {
+        try { return c.getColor(res); } catch (Throwable t) { return fallback; }
     }
 
-    /** A glass panel in the given fill (pal.surface for cards, pal.surfaceAlt for brighter glass, pal.thick for pop-ups). */
-    public static Drawable glass(Context c, int color, float radiusPx) {
-        Palette p = palette(c);
-        return new Glass(color, radiusPx, Math.max(1f, dp(c, 1)), p.stroke, alpha(p.stroke, Math.max(0x10, ((p.stroke >>> 24) / 4))), p.night ? 0x1C : 0x40);
+    /** Corner radius: cards are large and rounded (28dp), controls (buttons, tabs, search) are full pills. */
+    public static float radius(Context c, boolean control, float ignored) { return dp(c, control ? 100 : 28); }
+
+    /** A solid tonal surface with rounded corners (M3: no outlines, no shadows needed). */
+    public static final class Surface extends GradientDrawable {
+        public Surface(int color, float radiusPx) { setColor(color); setCornerRadius(radiusPx); }
     }
 
-    /** A card: glass with soft corners. */
-    public static Drawable layer(Context c, int color, float ignored) { return glass(c, color, dp(c, 26)); }
+    public static Drawable surface(Context c, int color, float radiusPx) { return new Surface(color, radiusPx); }
+
+    /** A card: surface container, 28dp corners. */
+    public static Drawable layer(Context c, int color, float ignored) { return surface(c, color, dp(c, 28)); }
 
     /** Same, pressable. */
     public static Drawable layerPress(Context c, int color, float ignored) {
-        return new RippleDrawable(ColorStateList.valueOf(palette(c).press), layer(c, color, 0), round(0xFFFFFFFF, dp(c, 26)));
+        return new RippleDrawable(ColorStateList.valueOf(palette(c).press), layer(c, color, 0), round(0xFFFFFFFF, dp(c, 28)));
     }
 
-    /** The bright glass bubble that sits behind the current tab and slides with a spring. */
-    public static Drawable tabBubble(Context c) {
-        Palette p = palette(c);
-        return new Glass(p.surfaceAlt, dp(c, 100), Math.max(1f, dp(c, 1)), p.night ? 0x99FFFFFF : 0xFFFFFFFF, p.night ? 0x22FFFFFF : 0x66FFFFFF, p.night ? 0x30 : 0x70);
-    }
+    /** The selected tab: a tonal accent pill that springs (and stretches) between tabs. */
+    public static Drawable tabBubble(Context c) { return round(palette(c).accentBox, dp(c, 100)); }
 
-    /** Glass search field / control: a pill of brighter glass. */
+    /** Search field / control: a full pill in the high surface container. */
     public static Drawable searchBox(Context c) { return control(c, 0, 0); }
 
-    public static Drawable control(Context c, int ignoredColor, float ignored) {
-        Palette p = palette(c);
-        return glass(c, p.subtle, dp(c, 100));
-    }
+    public static Drawable control(Context c, int ignoredColor, float ignored) { return surface(c, palette(c).surfaceAlt, dp(c, 100)); }
 
     // vivid icon colours for settings rows: green, blue, purple, orange, red
     private static final int[] TONES = {0xFF30D158, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF9F0A, 0xFFFF453A};
@@ -359,12 +319,12 @@ public final class Ui {
         return f;
     }
 
-    /** Switch colours: accent track with a white knob when on, a glass track when off. */
+    /** Switch colours (M3): accent track when on, surface track with an outline-coloured knob when off. */
     public static void tintSwitch(Context c, android.widget.Switch s) {
         Palette p = palette(c);
         int[][] st = {{android.R.attr.state_checked}, {}};
-        s.setThumbTintList(new ColorStateList(st, new int[]{0xFFFFFFFF, 0xFFFFFFFF}));
-        s.setTrackTintList(new ColorStateList(st, new int[]{p.accent, p.night ? 0x40FFFFFF : 0x33000000}));
+        s.setThumbTintList(new ColorStateList(st, new int[]{p.night ? p.onAccentBox : 0xFFFFFFFF, p.subtext}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{p.accent, p.surfaceAlt}));
         s.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
     }
 
@@ -467,38 +427,35 @@ public final class Ui {
                 Window w = d.getWindow();
                 if (w != null) {
                     Palette p = palette(c);
-                    w.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(glass(c, p.thick, dp(c, 30)), dp(c, 22), 0, dp(c, 22), 0));
+                    w.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(surface(c, p.thick, dp(c, 28)), dp(c, 22), 0, dp(c, 22), 0));
                     w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-                    w.setDimAmount(0.35f);
-                    if (android.os.Build.VERSION.SDK_INT >= 31) { // real frosted glass: blur what's behind the pop-up
-                        w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                        w.getAttributes().setBlurBehindRadius(dp(c, 24));
-                    }
+                    w.setDimAmount(0.4f);
                     w.setWindowAnimations(0);
                 }
                 d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
-                    @Override public void onShow(android.content.DialogInterface di) { glassDialog(c, d); }
+                    @Override public void onShow(android.content.DialogInterface di) { m3Dialog(c, d); }
                 });
                 return d;
             }
         };
     }
 
-    /** Glass dialog: springs in from slightly small, bold title, pill buttons side by side. */
-    private static void glassDialog(Context c, AlertDialog d) {
+    /** Material 3 Expressive dialog: springs in, large title, pill buttons side by side. */
+    private static void m3Dialog(Context c, AlertDialog d) {
         try {
             Palette p = palette(c);
             Window w = d.getWindow();
             if (w == null) return;
             w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
             View content = w.getDecorView();
-            content.setScaleX(0.86f); content.setScaleY(0.86f); content.setAlpha(0f);
-            content.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Anim.dur(c, 460)).setInterpolator(Anim.SPRING).start();
+            content.setScaleX(0.8f); content.setScaleY(0.8f); content.setAlpha(0f);
+            content.animate().scaleX(1f).scaleY(1f).setDuration(Anim.dur(c, 500)).setInterpolator(Anim.SPRING).start();
+            content.animate().alpha(1f).setDuration(Anim.dur(c, 160)).start();
             int tid = c.getResources().getIdentifier("alertTitle", "id", "android");
             TextView title = tid != 0 ? (TextView) d.findViewById(tid) : null;
             if (title != null) {
-                title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
-                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+                title.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
                 title.setTextColor(p.text);
                 title.setSingleLine(false);
             }
@@ -535,7 +492,7 @@ public final class Ui {
         } catch (Exception ignored) { }
     }
 
-    /** Pill button: accent fill (primary) or light glass. */
+    /** Pill button: filled accent (primary) or tonal (secondary). */
     public static TextView pillButton(Context c, String label, boolean primary) {
         Palette p = palette(c);
         TextView b = text(c, label, 15, p.text);
@@ -547,7 +504,7 @@ public final class Ui {
         b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         Drawable g;
         if (primary) { g = round(p.accent, dp(c, 100)); b.setTextColor(p.onAccent); }
-        else g = control(c, 0, 0);
+        else { g = round(p.accentBox, dp(c, 100)); b.setTextColor(p.onAccentBox); }
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(p.press), g, round(0xFFFFFFFF, dp(c, 100))));
         b.setClickable(true);
         return b;

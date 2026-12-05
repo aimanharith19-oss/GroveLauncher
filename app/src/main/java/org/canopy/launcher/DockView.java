@@ -86,8 +86,8 @@ public class DockView extends LinearLayout {
 
     private void updateBackground() {
         // glass dock: a see-through panel with a bright rim and shine
-        if (isExpanded) setBackground(Ui.glass(getContext(), pal.thick, Ui.dp(getContext(), 34)));
-        else setBackground(background ? new Ui.Glass(0x2EFFFFFF, Ui.dp(getContext(), 34), Math.max(1f, Ui.dp(getContext(), 1)), 0x80FFFFFF, 0x1AFFFFFF, 0x30) : null);
+        if (isExpanded) setBackground(Ui.surface(getContext(), pal.thick, Ui.dp(getContext(), 34)));
+        else setBackground(background ? Ui.surface(getContext(), Ui.alpha(pal.surface, 0xCC), Ui.dp(getContext(), 34)) : null);
         int label = isExpanded ? pal.text : Ui.onWallpaper(getContext());
         if (toggles != null) for (int i = 0; i < toggles.getChildCount(); i++) {
             View t = toggles.getChildAt(i);

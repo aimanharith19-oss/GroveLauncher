@@ -61,7 +61,7 @@ public class SettingsActivity extends Activity {
         }
         // Like the feed: the wallpaper shows through, blurred and tinted.
         boolean blur = false;
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
+        if (false) {
             try {
                 if (getWindowManager().isCrossWindowBlurEnabled()) { getWindow().setBackgroundBlurRadius(Ui.dp(this, 40)); blur = true; }
             } catch (Throwable ignored) { }
@@ -84,7 +84,7 @@ public class SettingsActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         // in split screen there's no wallpaper behind the window: solid, so the page never looks like an empty dark half
-        root.setBackgroundColor(isInMultiWindowMode() ? (0xFF000000 | pal.bg) : Ui.alpha(pal.bg, blur ? 0x8C : 0xE6)); // glass: the blurred wallpaper shows through
+        root.setBackgroundColor(0xFF000000 | pal.bg); // Material You: a solid tonal background
         if (isInMultiWindowMode()) getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000 | pal.bg));
 
         LinearLayout bar = new LinearLayout(this);
@@ -197,7 +197,7 @@ public class SettingsActivity extends Activity {
     private static final int[] TILE_COLOURS = {0xFF30D158, 0xFF0A84FF, 0xFF64D2FF, 0xFFFF9F0A, 0xFFFF375F, 0xFFBF5AF2,
             0xFF5E5CE6, 0xFF0A84FF, 0xFF34C759, 0xFFFF453A, 0xFF8E8E93, 0xFFAC8E68};
 
-    /** The main page: the categories as glass lists (icon, name, description, chevron), in two groups. */
+    /** The main page: the categories as Material You lists (icon, name, description, chevron), in two groups. */
     private void buildMain() {
         int half = (CATEGORIES.length + 1) / 2;
         for (int i = 0; i < CATEGORIES.length; i++) {
@@ -275,41 +275,33 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** Glass groups: neighbouring rows go into one glass panel, split by thin lines (like iPhone settings). */
+    /** Material You (Android 16) groups: neighbouring rows are separate tiles 2dp apart, big round corners at the ends of a group. */
     private void groupRows() {
-        int i = 0;
-        while (i < list.getChildCount()) {
-            View v = list.getChildAt(i);
-            if (!(v.getTag() instanceof String)) { i++; continue; }
-            LinearLayout group = new LinearLayout(this);
-            group.setOrientation(LinearLayout.VERTICAL);
-            group.setBackground(Ui.layer(this, pal.surface, 0));
-            group.setClipToOutline(true);
-            LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2);
-            gl.topMargin = Ui.dp(this, 10);
-            list.addView(group, i, gl);
-            int k = i + 1;
-            while (k < list.getChildCount() && list.getChildAt(k).getTag() instanceof String) {
-                View row = list.getChildAt(k);
-                list.removeViewAt(k);
-                if (group.getChildCount() > 0) {
-                    View d = new View(this);
-                    d.setBackgroundColor(pal.divider);
-                    LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
-                    dl.leftMargin = Ui.dp(this, 66);
-                    group.addView(d, dl);
-                }
-                row.setBackground(Ui.pressable(this, 0x00000000, 0));
-                row.setMinimumHeight(Ui.dp(this, 58));
-                row.setPadding(Ui.dp(this, 16), Ui.dp(this, 11), Ui.dp(this, 14), Ui.dp(this, 11));
-                if (row instanceof LinearLayout && row.hasOnClickListeners()) {
-                    LinearLayout r = (LinearLayout) row;
-                    View last = r.getChildAt(r.getChildCount() - 1);
-                    if (!(last instanceof Switch) && !"chevron".equals(last.getTag())) r.addView(chevron());
-                }
-                group.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        int n = list.getChildCount();
+        float big = Ui.dp(this, 24), small = Ui.dp(this, 6);
+        for (int i = 0; i < n; i++) {
+            View row = list.getChildAt(i);
+            if (!(row.getTag() instanceof String)) continue;
+            boolean first = i == 0 || !(list.getChildAt(i - 1).getTag() instanceof String);
+            boolean last = i == n - 1 || !(list.getChildAt(i + 1).getTag() instanceof String);
+            float t = first ? big : small, b = last ? big : small;
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(pal.surface);
+            g.setCornerRadii(new float[]{t, t, t, t, b, b, b, b});
+            android.graphics.drawable.GradientDrawable m = new android.graphics.drawable.GradientDrawable();
+            m.setColor(0xFFFFFFFF);
+            m.setCornerRadii(new float[]{t, t, t, t, b, b, b, b});
+            row.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(pal.press), g, m));
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) row.getLayoutParams();
+            lp.topMargin = first ? Ui.dp(this, 10) : Ui.dp(this, 2);
+            row.setLayoutParams(lp);
+            row.setMinimumHeight(Ui.dp(this, 64));
+            row.setPadding(Ui.dp(this, 18), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+            if (row instanceof LinearLayout && row.hasOnClickListeners()) {
+                LinearLayout r = (LinearLayout) row;
+                View lastV = r.getChildAt(r.getChildCount() - 1);
+                if (!(lastV instanceof Switch) && !"chevron".equals(lastV.getTag())) r.addView(chevron());
             }
-            i++;
         }
     }
 
@@ -480,13 +472,12 @@ public class SettingsActivity extends Activity {
         toggle("Haptic feedback", "haptics", true);
 
         header("Look & feel");
-        action("Accent colour", "Used for switches, buttons and highlights on the glass", new Runnable() { @Override public void run() { accentPicker(); } });
+        toggle("Use your own accent colour (off: colours from your wallpaper, Material You)", "accent_fixed", false);
+        if (sp.getBoolean("accent_fixed", false)) action("Accent colour", null, new Runnable() { @Override public void run() { accentPicker(); } });
         choice("Text on feed & app drawer", "glass_text", new String[]{"auto", "white", "black"},
                 new String[]{"Automatic (white on a dark background, black on a light one)", "Always white", "Always black"}, "auto");
         slider("Feed background darkness", "feed_dim", 0, 100, 47, "%");
         slider("App drawer background opacity (feed follows it with Background: Material You)", "drawer_opacity", 0, 100, 92, "%");
-        slider("Glass card strength (0 = automatic)", "glass_opacity", 0, 100, 0, "%");
-        slider("Menu & pop-up glass strength (0 = automatic)", "popup_opacity", 0, 100, 0, "%");
         toggle("Blur & dim behind feed, drawer and folders", "depth_blur", true);
         toggle("Also blur the home screen icons (heavy: can stutter on some phones)", "home_blur", false);
         choice("Home label colour", "label_color", new String[]{"auto", "light", "dark"}, new String[]{"Automatic (black on light wallpapers, white on dark)", "Always white", "Always black"}, "auto");
@@ -1070,7 +1061,7 @@ public class SettingsActivity extends Activity {
             lp.setMargins(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
             v.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View view) {
-                    sp.edit().putInt("accent", color).putBoolean("dynamic_color", false).apply();
+                    sp.edit().putInt("accent", color).putBoolean("accent_fixed", true).apply();
                     if (dlg[0] != null) dlg[0].dismiss();
                     Ui.clearPaletteCache();
                     recreate();
