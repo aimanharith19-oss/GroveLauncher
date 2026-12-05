@@ -1559,14 +1559,22 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         } else if (feedAmt >= overlayAmt && feedAmt > 0f && "color".equals(feedBgMode)) {
             back = Ui.alpha(feedBgColor, Math.round(feedAmt * (("you".equals(Prefs.feedBg(this)) ? Prefs.drawerOpacity(this) : 100) * 2.55f)));
         } else {
-            back = android.graphics.Color.argb((int) (amt * (blurOn ? 120 : 150)), 0, 0, 0);
+            back = android.graphics.Color.argb((int) (amt * Prefs.feedDim(this) * 2.55f), 0, 0, 0); // your darkness (Settings > Look & feel > Glass)
         }
         backdrop.setBackgroundColor(back);
         // a plain colour hides the wallpaper anyway: don't spend power blurring it
         if ("color".equals(feedBgMode)) amt = overlayAmt;
         updateBlurLayer(amt, blurOn);
+        // The feed and drawer show only the (blurred) wallpaper behind them: home icons and widgets fade away.
+        float hideHome = drawer != null && drawer.isOpen() ? overlayAmt : 0f;
+        for (int i = 0; i < workspace.getChildCount(); i++) {
+            View pg = workspace.getChildAt(i);
+            float a = pg == feed ? 1f - hideHome : 1f - Math.max(feedAmt, hideHome);
+            if (pg.getAlpha() != a) pg.setAlpha(a);
+            pg.setVisibility(a <= 0.01f ? View.INVISIBLE : View.VISIBLE);
+        }
         // Fade the dock / search bar / dots away while the feed is open, so it reads as its own layer.
-        float chrome = 1f - feedAmt;
+        float chrome = Math.min(1f - feedAmt, 1f - hideHome);
         float drop = feedAmt * Ui.dp(this, 36);
         for (View v : new View[]{dock, searchPill, indicator}) {
             if (v == null) continue;

@@ -28,6 +28,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.68.1
+- Feed and app drawer show only your blurred wallpaper behind them: home icons and widgets fade away.
+- Feed text is readable on a dark background (white text on the dark tint, even in light mode).
+- Settings > Look & feel > Glass: text on feed & drawer (automatic / white / black), feed background darkness, drawer background opacity, glass card strength, menu & pop-up glass strength.
+
 ### What's new in 1.68.0 — Liquid Glass
 - New look everywhere: see-through frosted glass panels with a bright rim and shine over your wallpaper (dock, search bar, app drawer, feed cards, menus, dialogs, settings).
 - New motion: one spring for everything (quick start, small natural overshoot, settles), like iPhone. Menus pop out of the icon you pressed, dialogs spring in over a blurred background, the drawer rises as a glass sheet.

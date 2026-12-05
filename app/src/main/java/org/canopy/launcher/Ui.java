@@ -107,7 +107,10 @@ public final class Ui {
         if (p != null && drawerBgCached == bg) return p;
         String m = drawerBgMode(c);
         boolean night;
-        if ("you".equals(m)) night = night(c);
+        String tx = Prefs.glassText(c);
+        if ("white".equals(tx)) night = true;
+        else if ("black".equals(tx)) night = false;
+        else if ("you".equals(m)) night = night(c);
         else if (Prefs.drawerOpacity(c) < 45 && !"white".equals(m)) night = true; // mostly see-through: the dimmed, blurred wallpaper decides
         else night = !isLight(bg);
         p = night == night(c) ? palette(c) : buildPalette(c, night);
@@ -115,6 +118,22 @@ public final class Ui {
         drawerBgCached = bg;
         return p;
     }
+    /** Colours for the feed: text readable on the feed's own background (dark tint → white text), or your choice. */
+    public static Palette feedPalette(Context c) {
+        String tx = Prefs.glassText(c);
+        boolean night;
+        if ("white".equals(tx)) night = true;
+        else if ("black".equals(tx)) night = false;
+        else {
+            String f = Prefs.feedBg(c);
+            if ("white".equals(f)) night = false;
+            else if ("dark".equals(f)) night = Prefs.feedDim(c) >= 25 || night(c);
+            else if ("color".equals(f)) night = !isLight(Prefs.feedColor(c));
+            else night = night(c);
+        }
+        return night == night(c) ? palette(c) : buildPalette(c, night);
+    }
+
     /** One of the system's wallpaper-derived colours: when it differs, the cached palette is stale. */
     public static int systemTone(Context c) {
         if (android.os.Build.VERSION.SDK_INT < 31) return 0;
@@ -143,6 +162,14 @@ public final class Ui {
             p.text = 0xFF0B0C0C; p.subtext = 0xFF3B403D; p.divider = 0x1A000000;
             p.stroke = 0xCCFFFFFF; p.subtle = 0x80FFFFFF; p.ctrlStroke = 0x99FFFFFF; p.press = 0x14000000;
         }
+        // your own glass strength (Settings > Look & feel > Glass)
+        int go = Prefs.glassOpacity(c), po = Prefs.popupOpacity(c);
+        if (go > 0) {
+            int a = Math.round(go * 2.55f);
+            p.surface = alpha(p.surface, a);
+            p.surfaceAlt = alpha(p.surfaceAlt, Math.min(255, a + 0x28));
+        }
+        if (po > 0) p.thick = alpha(p.thick, Math.round(po * 2.55f));
         p.accent = Prefs.accent(c);
         p.onAccent = isLight(p.accent) ? 0xFF101010 : 0xFFFFFFFF;
         return p;

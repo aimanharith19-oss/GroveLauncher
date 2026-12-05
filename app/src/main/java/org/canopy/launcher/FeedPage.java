@@ -91,7 +91,7 @@ public class FeedPage extends LinearLayout {
     public FeedPage(LauncherActivity c) {
         super(c);
         launcher = c;
-        pal = Ui.palette(c);
+        pal = Ui.feedPalette(c); // text readable on the feed's own background
         surf = pal.surface; // glass cards
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);

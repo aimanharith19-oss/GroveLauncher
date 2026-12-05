@@ -481,6 +481,14 @@ public class SettingsActivity extends Activity {
 
         header("Look & feel");
         action("Accent colour", "Used for switches, buttons and highlights on the glass", new Runnable() { @Override public void run() { accentPicker(); } });
+        header("Glass");
+        choice("Text on feed & app drawer", "glass_text", new String[]{"auto", "white", "black"},
+                new String[]{"Automatic (white on a dark background, black on a light one)", "Always white", "Always black"}, "auto");
+        slider("Feed background darkness", "feed_dim", 0, 100, 47, "%");
+        slider("App drawer background opacity", "drawer_opacity", 0, 100, 92, "%");
+        slider("Glass card strength (0 = automatic)", "glass_opacity", 0, 100, 0, "%");
+        slider("Menu & pop-up glass strength (0 = automatic)", "popup_opacity", 0, 100, 0, "%");
+        header("Look & feel ");
         toggle("Blur & dim behind feed, drawer and folders", "depth_blur", true);
         toggle("Also blur the home screen icons (heavy: can stutter on some phones)", "home_blur", false);
         choice("Home label colour", "label_color", new String[]{"auto", "light", "dark"}, new String[]{"Automatic (black on light wallpapers, white on dark)", "Always white", "Always black"}, "auto");

@@ -137,6 +137,15 @@ public final class Prefs {
 
     // Look
     public static String theme(Context c) { return sp(c).getString("theme", "auto"); }
+    /** Text on the feed and drawer: "auto" (picked from how dark their background is), "white" or "black". */
+    public static String glassText(Context c) { return sp(c).getString("glass_text", "auto"); }
+    /** How dark the feed's background is (dark mode), 0..100 %. */
+    public static int feedDim(Context c) { return sp(c).getInt("feed_dim", 47); }
+    /** How solid glass cards are, 0..100 % (0 = automatic). */
+    public static int glassOpacity(Context c) { return sp(c).getInt("glass_opacity", 0); }
+    /** How solid pop-up glass (menus, dialogs) is, 0..100 % (0 = automatic). */
+    public static int popupOpacity(Context c) { return sp(c).getInt("popup_opacity", 0); }
+
     public static int accent(Context c) {
         return sp(c).getInt("accent", 0xFF30D158); // glass green by default
     }
