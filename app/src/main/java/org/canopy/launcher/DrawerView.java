@@ -164,8 +164,7 @@ public class DrawerView extends FrameLayout {
         tabBar = new PillStrip(c);
         // Material You: every tab is its own pill; the current one is the tonal accent pill that springs (and stretches) between tabs
         ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
-        tabScroll.setFadingEdgeLength(Ui.dp(c, 20));
-        tabScroll.setHorizontalFadingEdgeEnabled(true);
+        tabScroll.setHorizontalFadingEdgeEnabled(false); // a fade at the ends used to eat the first / last tab's pill
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -180,8 +179,13 @@ public class DrawerView extends FrameLayout {
                 tabScroll.scrollTo(Math.max(0, Math.min(max, cur.getLeft() - (vw - cur.getWidth()) / 2)), 0);
             }
         });
-        tabBar.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
+        tabBar.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), Ui.dp(c, 2), Ui.dp(c, 4));
         tabScroll.addView(tabBar, new LayoutParams(-2, -2));
+        tabScroll.addOnLayoutChangeListener(new OnLayoutChangeListener() { // re-fit whenever the bar's width changes
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol) tabScroll.post(new Runnable() { @Override public void run() { fillTabs(); } });
+            }
+        });
         // Tab row: when you scroll down the search bar folds into a search icon at the start of this row.
         tabRow = new LinearLayout(c);
         tabRow.setGravity(Gravity.CENTER_VERTICAL); // search icon, tab names and ⋮ all on one centre line
@@ -789,6 +793,17 @@ public class DrawerView extends FrameLayout {
     /** When the tabs fit, they share the strip's width equally (so they span the screen like a segmented bar). */
     private void fillTabs() {
         int vw = tabScroll.getWidth() - tabBar.getPaddingLeft() - tabBar.getPaddingRight();
+        if (vw > 0 && naturalTabs() > vw) { // too wide: make every tab compact first, so they all fit and the bar never scrolls
+            float k = tabScale(getContext());
+            for (int i = 0; i < tabBar.getChildCount(); i++) {
+                View v = tabBar.getChildAt(i);
+                if (!(v instanceof TextView)) continue;
+                ((TextView) v).setMinWidth(Ui.dp(getContext(), 36 * k));
+                v.setPadding(Ui.dp(getContext(), 9 * k), v.getPaddingTop(), Ui.dp(getContext(), 9 * k), v.getPaddingBottom());
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+                lp.leftMargin = lp.rightMargin = Ui.dp(getContext(), 2);
+            }
+        }
         int n = 0, natural = 0;
         for (int i = 0; i < tabBar.getChildCount(); i++) {
             View v = tabBar.getChildAt(i);
@@ -808,6 +823,18 @@ public class DrawerView extends FrameLayout {
             int w = fits ? Math.max(v.getMeasuredWidth(), each - lp.leftMargin - lp.rightMargin) : -2;
             if (lp.width != w) { lp.width = w; v.setLayoutParams(lp); }
         }
+    }
+
+    private int naturalTabs() {
+        int natural = 0;
+        for (int i = 0; i < tabBar.getChildCount(); i++) {
+            View v = tabBar.getChildAt(i);
+            if (!(v instanceof TextView) || v.getVisibility() != VISIBLE) continue;
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+            v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+            natural += v.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+        }
+        return natural;
     }
 
     private String tabName(String key, String def) {

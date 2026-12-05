@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.71.2
+- App drawer bottom bar no longer slides sideways when you pick the first or last tab: the tabs shrink to fit so all of them are always fully visible (it only scrolls if there are really too many), and the edge fade that ate the end tabs is gone.
+
 ### What's new in 1.71.1
 - Stutter fixes when changing pages: the home page behind the feed fades as one cached picture (hardware layer) instead of re-drawing every frame; the feed no longer fades its whole page (with web pages) every frame; page alphas are no longer set twice per frame by two pieces of code fighting each other; the wallpaper blur changes in 3 steps instead of every few pixels (each change was a window update).
 - App drawer bar: the current tab is a filled accent pill; the bar sits on a soft fade into the drawer colour, so app names never show through it.
