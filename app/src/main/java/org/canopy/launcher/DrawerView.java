@@ -763,6 +763,16 @@ public class DrawerView extends FrameLayout {
         t.setMinWidth(Ui.dp(c, 60 * k));
         t.setPadding(Ui.dp(c, 16 * k), Ui.dp(c, 9 * k), Ui.dp(c, 16 * k), Ui.dp(c, 9 * k));
         t.setBackground(chipBg(on));
+        // build the tab's list the moment your finger touches it, so the slide itself starts instantly when you lift
+        t.setOnTouchListener(new OnTouchListener() {
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && !key.equals(tab) && pendingLanding == null
+                        && box.getTranslationX() == 0 && !key.equals(peekKey)) {
+                    if (showPeek(key)) peek.setVisibility(GONE);
+                }
+                return false;
+            }
+        });
         t.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
                 if (key.equals(tab)) return;
@@ -1380,6 +1390,7 @@ public class DrawerView extends FrameLayout {
     }
 
     public void close(boolean animate) {
+        landNow();
         if (!open && getVisibility() != VISIBLE) return;
         open = false;
         if (grid.isEditing()) grid.finishEdit();
@@ -1477,34 +1488,59 @@ public class DrawerView extends FrameLayout {
     }
 
     /** Slide to another tab: both real lists move together (the next one is fully built before it shows), the pill follows. */
+    private Runnable pendingLanding;
+
+    /** Finish a tab change that is still waiting to swap the real list in. */
+    private void landNow() {
+        Runnable r = pendingLanding;
+        if (r == null) return;
+        pendingLanding = null;
+        removeCallbacks(r);
+        r.run();
+    }
+
+    /**
+     * Slide to another tab. All heavy work happens before or after the motion, never during it:
+     * the next tab's list is built first, then the pill and both lists move with nothing else on the main thread,
+     * and the real list is swapped in only once the pill has settled (the neighbour looks identical meanwhile).
+     */
     private void goToTab(final String key, final int dir, float done) {
+        landNow();
         final float w = Math.max(1, box.getWidth());
+        box.animate().cancel();
+        peek.animate().cancel();
+        box.setAlpha(1f);
+        boolean hasPeek = showPeek(key); // heavy (builds the list): done before anything starts moving
         if (Anim.haptics(getContext())) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
         final View fromChip = chipFor(tab);
         final View toChip = chipFor(key);
         ((PillStrip) tabBar).select(toChip);
         ((PillStrip) tabBar).endDrag();
-        if (toChip instanceof TextView) { ((TextView) toChip).setTextColor(selText()); toChip.setBackground(chipBg(true)); }
-        if (fromChip instanceof TextView && fromChip != toChip) { ((TextView) fromChip).setTextColor(pal.text); fromChip.setBackground(chipBg(false)); }
-        long ms = Anim.dur(getContext(), Math.max(280, Math.round(400 * (1f - Math.min(0.6f, done)))));
+        if (toChip instanceof TextView) ((TextView) toChip).setTextColor(selText());
+        if (fromChip instanceof TextView && fromChip != toChip) ((TextView) fromChip).setTextColor(pal.text);
+        long ms = Anim.dur(getContext(), Math.max(300, Math.round(460 * (1f - Math.min(0.6f, done)))));
+        final long pillMs = Anim.dur(getContext(), 700);
         final android.animation.TimeInterpolator ease = Anim.SOFT;
-        box.animate().cancel();
-        peek.animate().cancel();
-        box.setAlpha(1f);
-        if (showPeek(key)) {
+        if (hasPeek) {
             peek.setTranslationX(box.getTranslationX() + dir * w);
             peek.animate().translationX(0).setDuration(ms).setInterpolator(ease).start();
         }
+        final Runnable land = new Runnable() {
+            @Override public void run() {
+                pendingLanding = null;
+                tab = key;
+                refresh();            // the real list now shows exactly what the neighbour showed, in the same spot
+                scroll.scrollTo(0, 0);
+                box.setTranslationX(0);
+                clearPeek();
+                acrylic.invalidate();
+            }
+        };
+        pendingLanding = land;
+        final long wait = Math.max(0, pillMs - ms) + 40;
         box.animate().translationX(-dir * w).setDuration(ms).setInterpolator(ease)
                 .withEndAction(new Runnable() {
-                    @Override public void run() {
-                        tab = key;
-                        refresh();            // the real list now shows exactly what the neighbour showed, in the same spot
-                        scroll.scrollTo(0, 0);
-                        box.setTranslationX(0);
-                        clearPeek();
-                        acrylic.invalidate();
-                    }
+                    @Override public void run() { if (pendingLanding == land) postDelayed(land, wait); }
                 }).start();
     }
 
@@ -1520,6 +1556,7 @@ public class DrawerView extends FrameLayout {
 
     /** While dragging: the neighbour's real list sits right beside this one and both follow the finger. */
     private void dragTabs(float dx) {
+        if (pendingLanding != null) landNow();
         final float w = Math.max(1, box.getWidth());
         List<String> keys = tabKeys();
         int i = keys.indexOf(tab);
@@ -1539,7 +1576,7 @@ public class DrawerView extends FrameLayout {
 
     /** Builds the other tab's list (same layout, padding and widgets as the real one) beside the current list. */
     private boolean showPeek(String key) {
-        if (key.equals(peekKey) && peek.getVisibility() == VISIBLE) return true;
+        if (key.equals(peekKey)) { peek.setAlpha(1f); peek.setVisibility(VISIBLE); return true; } // already built (e.g. when your finger touched the tab)
         Context c = getContext();
         String was = tab;
         Set<String> wasNew = newApps;

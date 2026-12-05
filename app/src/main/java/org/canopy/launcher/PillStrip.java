@@ -117,7 +117,10 @@ final class PillStrip extends LinearLayout {
 
     private void drawPill(Canvas c) {
         if (pill == null || !has || cur.width() <= 0) return;
-        tmp.set(Math.round(cur.left), Math.round(cur.top), Math.round(cur.right), Math.round(cur.bottom));
+        // stay inside the strip: a spring's overshoot past the first / last tab used to be cut off square
+        float l = Math.max(cur.left, 0), r = Math.min(cur.right, getWidth());
+        if (r - l < cur.height()) { if (l == 0) r = l + cur.height(); else l = r - cur.height(); }
+        tmp.set(Math.round(l), Math.round(cur.top), Math.round(r), Math.round(cur.bottom));
         pill.setBounds(tmp);
         pill.draw(c);
     }
