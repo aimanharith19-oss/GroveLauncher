@@ -284,7 +284,8 @@ public final class IconEditor {
         grid.setPadding(Ui.dp(L, 12), Ui.dp(L, 6), Ui.dp(L, 12), Ui.dp(L, 8));
         grid.setClipToPadding(false);
         grid.setVerticalSpacing(Ui.dp(L, 4));
-        grid.setSelector(new ColorDrawable(0));
+        grid.setSelector(Ui.pressable(L, 0x00000000, Ui.dp(L, 14)));
+        grid.setDrawSelectorOnTop(false);
         final int cell = Ui.dp(L, 64);
         final View.OnClickListener[] pick = new View.OnClickListener[1];
         final BaseAdapter ad = new BaseAdapter() {
@@ -302,9 +303,8 @@ public final class IconEditor {
                 if (id == 0) id = res.getIdentifier(name, "mipmap", pkg);
                 try { v.setImageDrawable(id != 0 ? res.getDrawable(id, null) : null); } catch (Exception e) { v.setImageDrawable(null); }
                 v.setTag(name); // the icon this cell really shows
-                // each icon handles its own tap: the one under your finger when you lift it is the one you get
-                v.setBackground(Ui.pressable(L, 0x00000000, Ui.dp(L, 14)));
-                v.setOnClickListener(pick[0]);
+                v.setBackground(null);
+                v.setClickable(false); // taps are handled by the grid (a clickable cell could swallow the first tap)
                 return v;
             }
         };
@@ -329,6 +329,13 @@ public final class IconEditor {
                 L.onAppEdited(app);
             }
         };
+        // The grid hands over the cell that was under your finger; its tag is the icon that cell really shows.
+        grid.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(android.widget.AdapterView<?> parent, View v, int pos, long id) {
+                if (!(v.getTag() instanceof String) && pos >= 0 && pos < shown.size()) v.setTag(shown.get(pos));
+                pick[0].onClick(v);
+            }
+        });
         // Searching opens the keyboard; the dialog used to move when it closed, so a tap landed on the icon
         // below the one you pressed. Keep the dialog still and close the keyboard as soon as you touch the icons.
         grid.setOnTouchListener(new View.OnTouchListener() {
