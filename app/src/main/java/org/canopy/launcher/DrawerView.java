@@ -97,6 +97,7 @@ public class DrawerView extends FrameLayout {
     private void updateSearchButton() {
         if (searchBtn == null) return;
         android.graphics.drawable.Drawable d = launcher.searchButtonIcon();
+        if (d != null && d.getConstantState() != null) d = d.getConstantState().newDrawable(getResources()).mutate(); // own copy: the app list resizes the shared icon (it showed tiny, in a corner)
         if (d != null) searchBtn.setImageDrawable(d); else searchBtn.setImageResource(R.drawable.ic_gemini);
         searchBtn.setScaleType(ImageView.ScaleType.FIT_CENTER); // shortcut icons can be tiny drawables: always fill the button
         int p = Ui.dp(getContext(), d != null ? 5 : 7);
