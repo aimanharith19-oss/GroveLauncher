@@ -67,6 +67,32 @@ public class DrawerView extends FrameLayout {
     private int barFullH;
     private ImageView searchBtn;
 
+    private static final String[] HINTS = {
+            "Small steps every day", "You've got this", "Make today count", "Progress, not perfection",
+            "Stay curious", "Keep going", "Dream big, start small", "One thing at a time", "Be kind to yourself",
+            "Done is better than perfect", "Start where you are", "Believe in yourself", "Do it with heart",
+            "Every day is a fresh start", "Focus on what matters", "Little by little", "Choose joy today",
+            "Your pace is fine", "Breathe. Then begin.", "Today is yours", "Be brave today", "Keep it simple",
+            "Learn something new", "Trust the process", "Make it happen", "Stay humble, work hard",
+            "Good things take time", "Rest, then rise", "Be the energy you want", "You are enough",
+    };
+    private int lastHint = -1;
+
+    /** A new short motivational line in the search box each time the drawer opens; only lines that fit on one line. */
+    private void newHint() {
+        float room = search.getWidth() - search.getPaddingLeft() - search.getPaddingRight();
+        android.graphics.Paint p = search.getPaint();
+        java.util.Random r = new java.util.Random();
+        for (int tries = 0; tries < 20; tries++) {
+            int i = r.nextInt(HINTS.length);
+            if (i == lastHint) continue;
+            if (room > 0 && p.measureText(HINTS[i]) > room) continue;
+            lastHint = i;
+            search.setHint(HINTS[i]);
+            return;
+        }
+    }
+
     /** The search bar's button shows Gemini, or the icon of the app / shortcut you chose for it. */
     private void updateSearchButton() {
         if (searchBtn == null) return;
@@ -161,7 +187,7 @@ public class DrawerView extends FrameLayout {
         header.addView(gemini, new LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)));
         search = new EditText(c);
         Ui.tintField(c, search);
-        search.setHint("Search your phone and more");
+        search.setHint("Keep going");
         search.setTextColor(pal.text);
         search.setHintTextColor(pal.subtext);
         search.setTextSize(16);
@@ -1435,6 +1461,7 @@ public class DrawerView extends FrameLayout {
     // ------------------------------------------------------------------ open / close
 
     public void open(boolean focusSearch) {
+        newHint();
         updateSearchButton(); // the chosen app may not have been loaded when the drawer was built
         if (open) return;
         open = true;
