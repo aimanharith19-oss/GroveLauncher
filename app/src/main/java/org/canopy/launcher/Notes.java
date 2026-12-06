@@ -159,8 +159,7 @@ public final class Notes {
                     .setGroup("grove_notes")
                     .setContentIntent(edit)
                     .addAction(new Notification.Action.Builder(null, "Edit", edit).build())
-                    .addAction(new Notification.Action.Builder(null, "New note", add).build())
-                    .addAction(new Notification.Action.Builder(null, "Delete", del).build());
+                    .addAction(new Notification.Action.Builder(null, "New note", add).build()); // Delete lives in Edit and asks first
             if (!rest.isEmpty()) b.setStyle(new Notification.BigTextStyle().bigText(rest)); // a one-line note shows once, not twice
             try { nm.notify(nid(n.id), b.build()); } catch (Exception ignored) { }
         }

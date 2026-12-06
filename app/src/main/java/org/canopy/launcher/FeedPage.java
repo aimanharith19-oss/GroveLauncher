@@ -1788,14 +1788,28 @@ public class FeedPage extends LinearLayout {
                 }
             });
             bar.addView(bell, new LinearLayout.LayoutParams(0, -2, 1));
-            android.widget.ImageView del = new android.widget.ImageView(c);
-            del.setImageDrawable(Ui.tinted(c, R.drawable.ic_delete, pal.subtext));
+            // Delete sits behind ⋮ and asks first (a bare trash icon beside the bell was too easy to hit)
+            final android.widget.ImageView del = new android.widget.ImageView(c);
+            del.setImageDrawable(Ui.tinted(c, R.drawable.ic_more, pal.subtext));
             int pd = Ui.dp(c, 8);
             del.setPadding(pd, pd, pd, pd);
-            del.setContentDescription("Delete note");
+            del.setContentDescription("Note options");
             del.setBackground(Ui.pressable(c, 0, Ui.dp(c, 18)));
             del.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) { removeCallbacks(save); Notes.delete(c, n.id, true); refresh(); }
+                @Override public void onClick(View v) {
+                    android.widget.PopupMenu pm = new android.widget.PopupMenu(c, del);
+                    pm.getMenu().add("Delete note");
+                    pm.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+                        @Override public boolean onMenuItemClick(android.view.MenuItem it) {
+                            Ui.dialog(c).setTitle("Delete this note?").setMessage("It's removed from the feed and the notification shade.")
+                                    .setPositiveButton("Delete", new android.content.DialogInterface.OnClickListener() {
+                                        @Override public void onClick(android.content.DialogInterface d, int w) { removeCallbacks(save); Notes.delete(c, n.id, true); refresh(); }
+                                    }).setNegativeButton("Cancel", null).show();
+                            return true;
+                        }
+                    });
+                    pm.show();
+                }
             });
             bar.addView(del, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
             card.addView(bar);

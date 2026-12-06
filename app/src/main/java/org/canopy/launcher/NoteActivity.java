@@ -51,8 +51,14 @@ public class NoteActivity extends Activity {
         if (id != 0) {
             TextView del = Ui.text(this, "Delete", 15, 0xFFE5484D);
             del.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
-            del.setOnClickListener(new android.view.View.OnClickListener() { @Override public void onClick(android.view.View v) { deleted = true; Notes.delete(NoteActivity.this, id, false); finish(); } });
+            del.setOnClickListener(new android.view.View.OnClickListener() { @Override public void onClick(android.view.View v) {
+                Ui.dialog(NoteActivity.this).setTitle("Delete this note?").setMessage("It's removed from the feed and the notification shade.")
+                        .setPositiveButton("Delete", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) { deleted = true; Notes.delete(NoteActivity.this, id, false); finish(); }
+                        }).setNegativeButton("Cancel", null).show();
+            } });
             row.addView(del);
+            row.addView(new android.view.View(this), new LinearLayout.LayoutParams(0, 1, 1f)); // Delete on the far left, away from Done
         }
         TextView done = Ui.text(this, "Done", 15, p.accent);
         done.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
