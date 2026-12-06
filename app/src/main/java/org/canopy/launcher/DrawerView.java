@@ -98,6 +98,7 @@ public class DrawerView extends FrameLayout {
         if (searchBtn == null) return;
         android.graphics.drawable.Drawable d = launcher.searchButtonIcon();
         if (d != null) searchBtn.setImageDrawable(d); else searchBtn.setImageResource(R.drawable.ic_gemini);
+        searchBtn.setScaleType(ImageView.ScaleType.FIT_CENTER); // shortcut icons can be tiny drawables: always fill the button
         int p = Ui.dp(getContext(), d != null ? 5 : 7);
         searchBtn.setPadding(p, p, p, p);
     }
@@ -172,7 +173,6 @@ public class DrawerView extends FrameLayout {
         final ImageView gemini = new ImageView(c);
         searchBtn = gemini;
         updateSearchButton();
-        gemini.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         gemini.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         gemini.setContentDescription("Gemini, or the app you chose. Hold to change");
         gemini.setOnClickListener(new OnClickListener() {
@@ -856,6 +856,7 @@ public class DrawerView extends FrameLayout {
         if (work) sb.append('|').append(tabName("personal", "Personal")).append('|').append(tabName("work", "Work"));
         for (DrawerGroups.Group g : tabs) sb.append('|').append(g.id).append(':').append(g.name);
         String sig = sb.toString();
+        tabScroll.setVisibility(!tabs.isEmpty() || work ? VISIBLE : GONE); // always: searching hides it, this brings it back
         if (sig.equals(tabSig) && tabBar.getChildCount() > 0) { markTabs(); return; } // same tabs: nothing to rebuild (a rebuild made the pill jump)
         tabSig = sig;
         if (tabScroll.getWidth() > 0 && tabBar.getChildCount() > 0) keepScroll = tabScroll.getScrollX();

@@ -28,6 +28,10 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.10
+- Drawer: the tab bar comes back after a search (since 1.74.0 it stayed hidden).
+- Drawer search button: an app shortcut's icon fills the button (it could show tiny).
+
 ### What's new in 1.74.9
 - Drawer search box: shows a new short motivational line each time you open the drawer, always one line that fits the box.
 
