@@ -668,7 +668,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         // written by feed cards (DNS, history…): read live, never rebuild the screen for them
         if (key.startsWith("hide_bar_")) { barHidden = null; applyStatusBar(); return; }
         if (key.startsWith("pdns_") || key.startsWith("guard_") || key.startsWith("shizuwall_") || key.startsWith("smartspacer_")
-                || key.startsWith("notif_history") || "menu_notifications".equals(key) || key.startsWith("media_")) {
+                || key.startsWith("notif_history") || "menu_notifications".equals(key) || key.startsWith("media_") || key.startsWith("notif_xlsx")) {
             if (key.startsWith("notif_history") && feed != null) feed.refresh();
             return;
         }

@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.7
+- Notification history spreadsheet: one file only. It made a new "Notification history (n).xlsx" on every save when an older copy from a previous install existed; now it reuses its own file and deletes extra copies it made.
+
 ### What's new in 1.74.6
 - Drawer search bar button: hold it to choose what it opens — Gemini, any app, or any app shortcut. It shows that app's or shortcut's icon.
 

@@ -288,21 +288,42 @@ final class NotifArchive {
     private static void save(Context c, File src) throws Exception {
         ContentResolver cr = c.getContentResolver();
         Uri tbl = MediaStore.Files.getContentUri("external");
-        Uri target = null;
-        Cursor q = cr.query(tbl, new String[]{MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
-                new String[]{NAME, DIR + "%"}, null);
-        if (q != null) { try { if (q.moveToFirst()) target = android.content.ContentUris.withAppendedId(tbl, q.getLong(0)); } finally { q.close(); } }
+        // One file only. Reuse the one we made (remembered), else any of our copies (deleting the extras), else make it.
+        // Android renames a new file to "… (1).xlsx" when an older copy it hides from us exists (e.g. after a reinstall);
+        // looking only for the exact name then missed it and made another copy on every save.
+        android.content.SharedPreferences sp = Prefs.sp(c);
         OutputStream o = null;
-        try {
-            if (target == null) {
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.MediaColumns.DISPLAY_NAME, NAME);
-                v.put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-                v.put(MediaStore.MediaColumns.RELATIVE_PATH, DIR);
-                target = cr.insert(tbl, v);
-            }
-            if (target != null) o = cr.openOutputStream(target, "wt");
-        } catch (Exception ignored) { o = null; }
+        String saved = sp.getString("notif_xlsx_uri", null);
+        if (saved != null) {
+            try { o = cr.openOutputStream(Uri.parse(saved), "wt"); } catch (Exception ignored) { o = null; }
+        }
+        if (o == null) {
+            Uri target = null;
+            Cursor q = null;
+            try {
+                q = cr.query(tbl, new String[]{MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
+                        new String[]{"Notification history%.xlsx", DIR + "%"}, MediaStore.MediaColumns._ID + " ASC");
+                while (q != null && q.moveToNext()) {
+                    Uri u = android.content.ContentUris.withAppendedId(tbl, q.getLong(0));
+                    if (target == null) target = u;
+                    else try { cr.delete(u, null, null); } catch (Exception ignored) { } // an extra copy of ours
+                }
+            } catch (Exception ignored) {
+            } finally { if (q != null) q.close(); }
+            try {
+                if (target == null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, NAME);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, DIR);
+                    target = cr.insert(tbl, v);
+                }
+                if (target != null) {
+                    o = cr.openOutputStream(target, "wt");
+                    sp.edit().putString("notif_xlsx_uri", target.toString()).apply();
+                }
+            } catch (Exception ignored) { o = null; }
+        }
         if (o == null) { // fallback: Android/data/org.canopy.launcher/files/Documents
             File dir = c.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);
             if (dir == null) return;
