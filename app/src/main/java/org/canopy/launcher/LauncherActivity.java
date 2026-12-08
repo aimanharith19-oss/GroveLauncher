@@ -87,6 +87,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private FrameLayout popup;
 
     private AppRepository repo;
+    AppRepository repo() { return repo; }
     private HomeStore store;
     private LauncherWidgetView.WidgetHost widgetHost;
     private AppWidgetManager awm;

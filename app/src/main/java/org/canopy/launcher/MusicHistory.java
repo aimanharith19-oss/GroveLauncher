@@ -403,6 +403,23 @@ public final class MusicHistory {
     }
 
     /** Your most played artists in the last 30 days: {name, plays, app package of their latest song, key of their most played song}. */
+    /** The apps you play music in most over the last 30 days (package names, most plays first). */
+    public static List<String> topApps(int n) {
+        long since = System.currentTimeMillis() - WINDOW;
+        final Map<String, int[]> count = new HashMap<>();
+        for (Track t : tracks.values()) {
+            if (t.last < since || t.pkg == null || t.pkg.isEmpty()) continue;
+            int[] c = count.get(t.pkg);
+            if (c == null) count.put(t.pkg, c = new int[1]);
+            c[0] += t.plays;
+        }
+        List<String> keys = new ArrayList<>(count.keySet());
+        Collections.sort(keys, new Comparator<String>() {
+            @Override public int compare(String a, String b) { return count.get(b)[0] - count.get(a)[0]; }
+        });
+        return keys.size() > n ? new ArrayList<>(keys.subList(0, n)) : keys;
+    }
+
     public static List<String[]> topArtists(int n) {
         long since = System.currentTimeMillis() - WINDOW;
         final Map<String, int[]> count = new HashMap<>();

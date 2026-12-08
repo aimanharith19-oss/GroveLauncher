@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.14
+- Feed music card: small one-colour icons of the apps you play music in most (last 30 days) sit beside "On repeat"; tap one to open it.
+
 ### What's new in 1.74.13
 - App menu: ⋮ now shows all the other options (the menu reopens with every option). Before, the extra rows were cut off by the menu's size.
 

@@ -3014,7 +3014,30 @@ public class FeedPage extends LinearLayout {
             else col.addView(spaced(Ui.text(c, "Your most played songs will appear here as you listen.", 12, pal.subtext), 10));
             return;
         }
-        col.addView(spaced(heading("On repeat · last 30 days"), col.getChildCount() > 0 ? 14 : 0));
+        // heading, with small one-colour icons of the apps you play in most on the right
+        LinearLayout rh = new LinearLayout(c);
+        rh.setGravity(Gravity.CENTER_VERTICAL);
+        rh.addView(heading("On repeat · last 30 days"), new LinearLayout.LayoutParams(0, -2, 1));
+        final AppRepository repo = launcher.repo();
+        if (repo != null) for (String pkg : MusicHistory.topApps(3)) {
+            AppInfo a = repo.findByPackage(pkg);
+            if (a == null || a.icon == null) continue;
+            final String fp = pkg;
+            android.widget.ImageView ai = new android.widget.ImageView(c);
+            ai.setImageDrawable(monoIcon(a.icon));
+            ai.setContentDescription(String.valueOf(a.label));
+            ai.setTooltipText(a.label);
+            ai.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    Intent li = getContext().getPackageManager().getLaunchIntentForPackage(fp);
+                    if (li != null) try { getContext().startActivity(li); } catch (Exception ignored) { }
+                }
+            });
+            LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18));
+            alp2.leftMargin = Ui.dp(c, 8);
+            rh.addView(ai, alp2);
+        }
+        col.addView(spaced(rh, col.getChildCount() > 0 ? 14 : 0));
         for (int i = 0; i < top.size(); i++) {
             final MusicHistory.Track tr = top.get(i);
             LinearLayout r = new LinearLayout(c);
@@ -3075,6 +3098,31 @@ public class FeedPage extends LinearLayout {
             hs.addView(chips);
             col.addView(hs);
         }
+    }
+
+    /** An app icon as a small one-colour glyph: its monochrome layer, else its foreground, tinted with the text colour. */
+    private android.graphics.drawable.Drawable monoIcon(android.graphics.drawable.Drawable d) {
+        android.graphics.drawable.Drawable g = null;
+        if (d instanceof android.graphics.drawable.AdaptiveIconDrawable) {
+            android.graphics.drawable.AdaptiveIconDrawable ad = (android.graphics.drawable.AdaptiveIconDrawable) d;
+            if (android.os.Build.VERSION.SDK_INT >= 33) g = ad.getMonochrome();
+            if (g == null) g = ad.getForeground();
+            // adaptive layers have a 1/6 margin on every side: trim it so the glyph fills the slot
+            if (g != null && g.getConstantState() != null) {
+                g = g.getConstantState().newDrawable(getResources()).mutate();
+                g = new android.graphics.drawable.InsetDrawable(g, -0.25f); // drawn 1.5× its slot: the visible 72 of 108dp
+            }
+        }
+        if (g == null) {
+            g = d.getConstantState() != null ? d.getConstantState().newDrawable(getResources()).mutate() : d.mutate();
+            android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+            cm.setSaturation(0f);
+            g.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm)); // a full-colour pack icon: just grey it
+            return g;
+        }
+        g.setTint(pal.text);
+        g.setTintMode(android.graphics.PorterDuff.Mode.SRC_IN);
+        return g;
     }
 
     private static final android.util.LruCache<String, android.graphics.Bitmap> PICS = new android.util.LruCache<>(48);
