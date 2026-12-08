@@ -24,12 +24,17 @@ final class LagMonitor {
     private static long sampledSeq = -1;
     private static final ArrayDeque<String> log = new ArrayDeque<>();
     private static Thread watch;
+    static volatile boolean foreground = true; // the launcher is on screen (set from onStart / onStop)
 
     static synchronized void sync(Context c) {
         boolean want = Prefs.sp(c).getBoolean("lag_record", false);
         if (want == on) return;
         on = want;
-        if (!want) { Looper.getMainLooper().setMessageLogging(null); return; }
+        if (!want) {
+            Looper.getMainLooper().setMessageLogging(null);
+            if (watch != null) { watch.interrupt(); watch = null; } // it polled every 30 ms forever, even when off
+            return;
+        }
         final Thread main = Looper.getMainLooper().getThread();
         Looper.getMainLooper().setMessageLogging(new android.util.Printer() {
             @Override public void println(String x) {
@@ -45,8 +50,9 @@ final class LagMonitor {
             watch = new Thread(new Runnable() {
                 @Override public void run() {
                     while (true) {
-                        try { Thread.sleep(30); } catch (InterruptedException e) { return; }
-                        if (!on) continue;
+                        try { Thread.sleep(foreground ? 30 : 2000); } catch (InterruptedException e) { return; }
+                        if (!on) return;
+                        if (!foreground) continue;
                         long s = startedAt, q = seq;
                         if (s > 0 && q != sampledSeq && SystemClock.uptimeMillis() - s > 70) {
                             sampledSeq = q;

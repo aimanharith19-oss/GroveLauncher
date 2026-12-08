@@ -158,7 +158,7 @@ public final class NotifHistory {
             if (o.key.equals(e.key)) {
                 if (e.when - o.when < 120_000L) {
                     entries.set(i, e);
-                    save();
+                    save(60_000L); // a ticking notification (timer, download %) saves once a minute, not every second
                     long now = android.os.SystemClock.uptimeMillis();
                     if (now - lastQuietNotify > 15_000L) { lastQuietNotify = now; notifyListeners(); }
                     return;
@@ -188,6 +188,7 @@ public final class NotifHistory {
 
     private static final Runnable SAVE = new Runnable() {
         @Override public void run() {
+            saveAt = 0;
             if (app == null) return;
             final List<Entry> copy = new ArrayList<>(entries);
             final File f = file(app);
@@ -207,9 +208,17 @@ public final class NotifHistory {
     };
 
     /** Batched so a burst of notifications writes the file once. */
-    private static void save() {
+    private static void save() { save(3000L); }
+
+    private static long saveAt;
+
+    /** Writes once after the delay; an earlier pending write is kept (never pushed back forever by a busy notification). */
+    private static void save(long delay) {
+        long t = android.os.SystemClock.uptimeMillis() + delay;
+        if (saveAt != 0 && saveAt <= t) return;
         H.removeCallbacks(SAVE);
-        H.postDelayed(SAVE, 1500);
+        saveAt = t;
+        H.postAtTime(SAVE, t);
     }
 
     /** Newest first, optionally only one app. */

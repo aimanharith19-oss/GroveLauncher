@@ -248,8 +248,14 @@ public final class MusicHistory {
             H.removeCallbacks(COUNT);
             if (!k.equals(lastCounted)) H.postDelayed(COUNT, COUNT_AFTER);
         }
+        // Players report their position many times a second; the feed only needs to hear when the song,
+        // the player or play/pause changes (it rebuilt the music card on every report, even with the screen off).
+        String sig = pick == null ? "" : System.identityHashCode(pick) + "|" + keyOf(pick) + "|" + playing(pick);
+        if (sig.equals(lastSig)) return;
+        lastSig = sig;
         notifyListeners();
     }
+    private static String lastSig;
 
     /** What's playing (or paused) right now, if any. */
     public static MediaController current() { return current; }

@@ -57,6 +57,12 @@ final class NotifArchive {
                         }
                         w.close();
                     } catch (Throwable t) { return; }
+                    // Rebuilding the whole spreadsheet took seconds of CPU and ran on almost every new notification
+                    // (each one pushes an old one into the archive): now at most every 6 hours. "Export now" is always current.
+                    android.content.SharedPreferences sp = Prefs.sp(c);
+                    long now = System.currentTimeMillis();
+                    if (now - sp.getLong("notif_xlsx_at", 0) < 6L * 3600 * 1000) return;
+                    sp.edit().putLong("notif_xlsx_at", now).apply();
                     export(c);
                 }
             }

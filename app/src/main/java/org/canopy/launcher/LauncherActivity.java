@@ -196,6 +196,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     static LauncherActivity instance() { return sInstance == null ? null : sInstance.get(); }
 
     @Override protected void onStart() {
+        LagMonitor.foreground = true;
         super.onStart();
         stopped = false;
         iconsDark = null; // reapplied below: the system may have reset it while another app was on top
@@ -308,6 +309,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     @Override protected void onStop() {
+        LagMonitor.foreground = false;
         finishPendingRemove(); // leaving the home screen makes a removal final
         super.onStop();
         stopped = true;

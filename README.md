@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.74.15 — battery
+- Notification history spreadsheet is rebuilt at most every 6 hours (it was rebuilt on almost every new notification). Export now is always up to date.
+- A notification that keeps changing (timer, download %) saves the history once a minute instead of every 1.5 s.
+- The feed's music card only refreshes when the song, player or play/pause changes (players report many times a second, and each report rebuilt the card, even with the screen off).
+- Lag recording: its watcher stops completely when recording is off (it woke every 30 ms forever) and idles while the launcher is in the background.
+
 ### What's new in 1.74.14
 - Feed music card: small one-colour icons of the apps you play music in most (last 30 days) sit beside "On repeat"; tap one to open it.
 
