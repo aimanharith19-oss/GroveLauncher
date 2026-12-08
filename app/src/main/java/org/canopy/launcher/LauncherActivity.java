@@ -1814,7 +1814,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
                 @Override public int compare(MenuEntry a, MenuEntry b) { return rank(a) - rank(b); }
             });
-            addOptionPills(box, pal, opts, opts.size() > 5);
+            addOptionPills(box, pal, opts, opts.size() > 5 && !expandOptions);
         }
         return box;
     }
@@ -1852,9 +1852,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 more.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, null));
                 more.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
-                        for (View x : added) box.removeView(x);
-                        addOptionPills(box, pal, opts, false);
-                        Anim.popIn(box.getChildAt(box.getChildCount() - 1));
+                        // reopen the menu with every option: growing it in place was clipped by the menu's fixed size
+                        if (lastMenu == null) return;
+                        expandOptions = true;
+                        showMenu(lastMenu, lastCompact, lastX, lastTop, lastBottom);
                     }
                 });
                 LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(btn, btn);
@@ -1877,9 +1878,15 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         showMenu(entries, true, loc[0] + anchor.getWidth() / 2, loc[1], loc[1] + anchor.getHeight());
     }
 
+    private List<MenuEntry> lastMenu;
+    private boolean lastCompact, expandOptions;
+    private int lastX, lastTop, lastBottom;
+
     private void showMenu(List<MenuEntry> entries, boolean compact, int x, int anchorTop, int anchorBottom) {
         dismissPopup();
+        lastMenu = entries; lastCompact = compact; lastX = x; lastTop = anchorTop; lastBottom = anchorBottom;
         View content = buildMenu(entries, compact);
+        expandOptions = false;
         content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int maxW = (root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels) - Ui.dp(this, 16);
         int w = Math.min(maxW, Ui.dp(this, MENU_DP));
