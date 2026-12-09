@@ -694,7 +694,7 @@ public class FeedPage extends LinearLayout {
         if (in == cardsScroll) {
             in.setTranslationX(dir * w * 0.35f);
             in.setAlpha(0f);
-            in.animate().translationX(0).alpha(1f).setDuration(Anim.dur(c, 260)).setInterpolator(Anim.open(c)).start();
+            in.animate().translationX(0).alpha(1f).setDuration(Anim.dur(c, 240)).setInterpolator(Anim.SOFT).withLayer().start();
         } else {
             // a web page is shown at once: fading / sliding a WebView made it draw blank for seconds on some phones
             in.animate().cancel();
@@ -1145,7 +1145,20 @@ public class FeedPage extends LinearLayout {
 
     // ------------------------------------------------------------------ build
 
+    /** Whether a website (not the cards) fills the feed now. */
+    public boolean showingWeb() { return webPane != null && webPane.getVisibility() == VISIBLE; }
+
+    private final Runnable rebuild = new Runnable() { @Override public void run() { rebuildNow(); } };
+
+    /** Rebuilds the cards on the next frame; several requests in a row rebuild once (they each rebuilt everything). */
     public void refresh() {
+        removeCallbacks(rebuild);
+        if (getWindowToken() == null) { rebuildNow(); return; }
+        post(rebuild);
+    }
+
+    private void rebuildNow() {
+        removeCallbacks(rebuild);
         Context c = getContext();
         cards.removeAllViews();
         dropSmartspacer();

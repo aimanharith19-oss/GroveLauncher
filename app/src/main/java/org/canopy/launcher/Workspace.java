@@ -34,6 +34,8 @@ public class Workspace extends ViewGroup {
         void onPageScrolled(float pageFloat);
         boolean isDragging();
         boolean isGlancePage(int index);
+        /** The feed may be moved as one cached picture (false while a website is showing: WebViews draw blank in a layer). */
+        boolean feedLayerOk();
     }
 
     private static final int NONE = 0, HORIZ = 1, VERT = 2, PINCH = 3;
@@ -218,10 +220,15 @@ public class Workspace extends ViewGroup {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             float off = (getScrollX() - i * w) / (float) w; // > 0: page is to the left of the screen
-            v.setRotationY(0); v.setRotation(0); v.setScaleX(1); v.setScaleY(1); v.setAlpha(1); v.setTranslationX(0);
+            if (v.getRotationY() != 0) v.setRotationY(0);
+            if (v.getRotation() != 0) v.setRotation(0);
+            if (v.getScaleX() != 1) { v.setScaleX(1); v.setScaleY(1); }
+            if (v.getAlpha() != 1) v.setAlpha(1);
+            if (v.getTranslationX() != 0) v.setTranslationX(0);
+            boolean feedPage = i == 0 && cb.isGlancePage(0);
             if (!(i == 1 && cb.isGlancePage(0) && getScrollX() < w)) { // (the home page behind the feed sets these itself)
                 if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
-                if (v.getLayerType() != View.LAYER_TYPE_NONE) v.setLayerType(View.LAYER_TYPE_NONE, null);
+                if (!feedPage && v.getLayerType() != View.LAYER_TYPE_NONE) v.setLayerType(View.LAYER_TYPE_NONE, null); // (the feed sets its own layer)
             }
             // Microsoft-style feed: the feed slides over the first home page, which stays put and recedes.
             if (i == 1 && cb.isGlancePage(0) && getScrollX() < w) {
@@ -247,10 +254,12 @@ public class Workspace extends ViewGroup {
                 continue;
             }
             if (i == 0 && cb.isGlancePage(0)) {
-                // a soft shadow edge on the feed while it slides
+                // The whole feed moves as one GPU picture while it slides (it was re-drawn every frame, with a
+                // page-sized shadow: the stutter). No shadow: the backdrop dim already separates it.
                 float f = 1f - Math.min(1f, getScrollX() / (float) w);
-                float el = f > 0f && f < 1f ? 12 * dens : 0;
-                if (v.getElevation() != el) v.setElevation(el);
+                if (v.getElevation() != 0) v.setElevation(0);
+                int lt = f > 0f && f < 1f && cb.feedLayerOk() ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+                if (v.getLayerType() != lt) v.setLayerType(lt, null);
                 if (f > 0f && f < 1f && !Anim.minimal(getContext())) {
                     // swinging away to the home screen: the feed hinges on its right edge, shrinks and fades
                     float p = 1f - f;

@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.75.1 — smoother feed
+- The feed slides and hinges as one GPU picture (it was re-drawn every frame with a page-sized shadow); websites still move live.
+- The dock, search bar and page dots fade on GPU layers while the feed opens, and hide once it's fully open.
+- The wallpaper blur behind the feed switches on once (early in the swipe) instead of in three steps, each a window update.
+- Switching feed tabs slides on a GPU layer; several rebuild requests in a row now rebuild the cards once.
+
 ### What's new in 1.75.0
 - Linked with the new Grove Notes app: when it is installed, the feed's Notes and Tasks cards show and edit Grove Notes' notes and tasks, and Grove Notes keeps notes in the notification shade. The launcher's own notes and tasks move over once. Checklists open in Grove Notes. The Quick Settings note tile opens Grove Notes.
 

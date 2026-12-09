@@ -1410,6 +1410,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override public void onPinchOut() { runAction(Prefs.gesture(this, "g_spread")); }
     @Override public boolean isDragging() { return dragging; }
     @Override public boolean isGlancePage(int index) { return feed != null && index == 0; }
+    @Override public boolean feedLayerOk() { return feed == null || !feed.showingWeb(); }
     private Boolean barHidden;
     private boolean nightAtCreate;
 
@@ -1589,16 +1590,23 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         // Fade the dock / search bar / dots away while the feed is open, so it reads as its own layer.
         float chrome = Math.min(1f - feedAmt, 1f - hideHome);
         float drop = feedAmt * Ui.dp(this, 36);
+        boolean fading = chrome > 0.001f && chrome < 0.999f;
         for (View v : new View[]{dock, searchPill, indicator}) {
             if (v == null) continue;
-            v.setAlpha(chrome);
-            v.setTranslationY(drop);
+            // fading a group every frame made an off-screen copy each frame: fade one cached picture instead
+            int lt = fading ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
+            if (v.getLayerType() != lt) v.setLayerType(lt, null);
+            if (v.getAlpha() != chrome) v.setAlpha(chrome);
+            if (v.getTranslationY() != drop) v.setTranslationY(drop);
+            int vis = chrome <= 0.001f ? View.INVISIBLE : View.VISIBLE;
+            if (v.getVisibility() != vis && v.getVisibility() != View.GONE && v != indicator) v.setVisibility(vis); // (a dock you switched off stays off)
         }
         if (android.os.Build.VERSION.SDK_INT < 31) return;
         int maxBlur = Ui.dp(this, 36);
         // Blur the wallpaper behind the window (needs a device with cross-window blur enabled).
         // three steps only: each change is a window update, so it must not happen every frame
-        int wb = !blurOn || amt <= 0.001f ? 0 : amt < 0.35f ? maxBlur / 3 : amt < 0.7f ? maxBlur * 2 / 3 : maxBlur;
+        // switched once each way (each change is a window update, and the three steps were three hitches mid-swipe)
+        int wb = !blurOn || amt < 0.12f ? 0 : maxBlur;
         if (wb != lastWindowBlur) {
             lastWindowBlur = wb;
             try {
