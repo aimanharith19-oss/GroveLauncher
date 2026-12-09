@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.75.0
+- Linked with the new Grove Notes app: when it is installed, the feed's Notes and Tasks cards show and edit Grove Notes' notes and tasks, and Grove Notes keeps notes in the notification shade. The launcher's own notes and tasks move over once. Checklists open in Grove Notes. The Quick Settings note tile opens Grove Notes.
+
 ### What's new in 1.74.15 — battery
 - Notification history spreadsheet is rebuilt at most every 6 hours (it was rebuilt on almost every new notification). Export now is always up to date.
 - A notification that keeps changing (timer, download %) saves the history once a minute instead of every 1.5 s.

@@ -48,6 +48,9 @@
     <queries>
         <package android:name="app.grove.browser" />
         <provider android:authorities="app.grove.browser.sync" />
+        <!-- Grove Notes: home of the feed's notes and tasks -->
+        <package android:name="org.grove.notes" />
+        <provider android:authorities="org.grove.notes.provider" />
         <!-- GroveMedia's stats and pictures for the feed's media card -->
         <package android:name="com.grove.music" />
         <provider android:authorities="com.grove.music.mediastats" />

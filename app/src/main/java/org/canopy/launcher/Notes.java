@@ -25,6 +25,8 @@ public final class Notes {
         public long id;
         public String text = "";
         public boolean notify = true; // shown as a notification
+        public String key;            // its id in Grove Notes, when linked
+        public boolean list;          // a Grove Notes checklist: edited in Grove Notes
     }
 
     static final String CHANNEL = "notes";
@@ -37,7 +39,13 @@ public final class Notes {
 
     private static SharedPreferences sp(Context c) { return c.getSharedPreferences("notes", Context.MODE_PRIVATE); }
 
+    /** With Grove Notes installed, the notes live there (see GroveNotesLink); otherwise here. */
     public static List<Note> all(Context c) {
+        if (GroveNotesLink.on(c)) return GroveNotesLink.notes(c);
+        return local(c);
+    }
+
+    static List<Note> local(Context c) {
         List<Note> out = new ArrayList<>();
         SharedPreferences s = sp(c);
         if (!s.contains("list")) { // first run: bring over the old single note
@@ -74,6 +82,7 @@ public final class Notes {
 
     /** Saves and re-posts the notifications. {@code fromFeed}: the feed made the change and is already up to date. */
     public static void save(Context c, List<Note> l, boolean fromFeed) {
+        if (GroveNotesLink.on(c)) { GroveNotesLink.save(c, l); return; }
         write(c, l);
         sync(c, l);
         if (!fromFeed && onExternalChange != null) App.MAIN.post(onExternalChange);
@@ -85,6 +94,13 @@ public final class Notes {
     }
 
     public static Note add(Context c, String text, boolean fromFeed) {
+        if (GroveNotesLink.on(c)) {
+            Note g = new Note();
+            g.text = text == null ? "" : text;
+            g.notify = false;
+            GroveNotesLink.add(c, g);
+            return g;
+        }
         List<Note> l = all(c);
         Note n = new Note();
         n.id = System.currentTimeMillis();
@@ -95,6 +111,7 @@ public final class Notes {
     }
 
     public static void delete(Context c, long id, boolean fromFeed) {
+        if (GroveNotesLink.on(c)) { GroveNotesLink.delete(c, id); return; }
         List<Note> l = all(c);
         Note n = find(l, id);
         if (n != null) l.remove(n);
@@ -103,6 +120,7 @@ public final class Notes {
     }
 
     public static void clear(Context c, boolean fromFeed) {
+        if (GroveNotesLink.on(c)) { GroveNotesLink.clearNotes(c); return; }
         for (Note n : all(c)) cancel(c, n.id);
         save(c, new ArrayList<Note>(), fromFeed);
     }
@@ -115,7 +133,18 @@ public final class Notes {
     }
 
     /** Posts one quiet, sticky notification per note (and removes the ones that went away). */
+    /** Removes the launcher's own note notifications (Grove Notes posts them once it is installed). */
+    static void cancelLocal(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        try {
+            for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
+                if (CHANNEL.equals(s.getNotification().getChannelId())) nm.cancel(s.getId());
+        } catch (Exception ignored) { }
+    }
+
     public static void sync(Context c, List<Note> l) {
+        if (GroveNotesLink.on(c)) { cancelLocal(c); return; }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
@@ -177,6 +206,7 @@ public final class Notes {
     public static final class Tile extends android.service.quicksettings.TileService {
         @Override public void onClick() {
             Intent i = new Intent(this, NoteActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (GroveNotesLink.on(this)) i = new Intent().setClassName(GroveNotesLink.PKG, GroveNotesLink.PKG + ".EditActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (Build.VERSION.SDK_INT >= 34)
                 startActivityAndCollapse(PendingIntent.getActivity(this, 2, i, PendingIntent.FLAG_IMMUTABLE));
             else startActivityAndCollapseCompat(i);
