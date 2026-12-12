@@ -1145,6 +1145,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             case HomeItem.SHORTCUT: {
                 String k = it.pkg + "/" + it.shortcutId;
                 Drawable d = shortcutIcons.get(k);
+                if (d == null) d = IconEditor.icon(this, IconEditor.shortcutKey(it.pkg, it.shortcutId, it.serial)); // your own icon
+                if (d != null) shortcutIcons.put(k, d);
                 if (d == null) {
                     File f = AddShortcutActivity.iconFile(this, it);
                     if (f.exists()) d = new BitmapDrawable(getResources(), BitmapFactory.decodeFile(f.getPath()));
@@ -1158,6 +1160,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     public String labelFor(HomeItem it) {
+        if (it.type == HomeItem.SHORTCUT) {
+            String own = IconEditor.label(this, IconEditor.shortcutKey(it.pkg, it.shortcutId, it.serial));
+            if (own != null) return own;
+        }
         if (it.title != null && it.type != HomeItem.FOLDER) return it.title;
         switch (it.type) {
             case HomeItem.APP: {
@@ -1816,7 +1822,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (!iconOnly.isEmpty()) {
             // Options: kept to one small pill. The 4 you use most are shown; "More" opens the rest in place.
             final List<MenuEntry> opts = new ArrayList<>(iconOnly);
-            final String[] top = {"App info", "Uninstall", "Remove", "Edit"};
+            final String[] top = {"Edit", "App info", "Uninstall", "Remove"};
             java.util.Collections.sort(opts, new java.util.Comparator<MenuEntry>() {
                 int rank(MenuEntry e) {
                     String l = e.label == null ? "" : e.label;
@@ -1825,16 +1831,49 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
                 @Override public int compare(MenuEntry a, MenuEntry b) { return rank(a) - rank(b); }
             });
-            addOptionPills(box, pal, opts, opts.size() > 5 && !expandOptions);
+            addOptionPills(box, pal, opts, opts.size() > 4 && !expandOptions);
         }
         return box;
     }
 
-    /** The small option icons: one pill of 4 + "More", or (expanded) all of them in rows of 5. */
+    /** One option: its icon with its name under it (icons alone left "Edit icon & name" impossible to find). */
+    private View optionButton(Ui.Palette pal, int icon, String name, String full, View.OnClickListener l) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 4));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, Ui.round(0xFF000000, Ui.dp(this, 14))));
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(Ui.tinted(this, icon, pal.text));
+        b.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView t = Ui.text(this, name, 11, pal.text);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(this, 4), 0, 0);
+        b.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        b.setContentDescription(full);
+        b.setTooltipText(full);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** A short name that fits under an option icon. */
+    private static String shortLabel(String l) {
+        if (l == null) return "";
+        if (l.startsWith("Edit icon")) return "Edit / rename";
+        if (l.startsWith("Open in split")) return "Split screen";
+        if (l.startsWith("Remove")) return "Remove";
+        if (l.length() <= 13) return l;
+        int sp = l.indexOf(' ', 6);
+        return sp > 0 && sp <= 13 ? l.substring(0, sp) : l.substring(0, 12) + "…";
+    }
+
+    /** The option icons with their names: one pill of 4 + "More", or (expanded) all of them in rows of 4. */
     private void addOptionPills(final LinearLayout box, final Ui.Palette pal, final List<MenuEntry> opts, boolean collapsed) {
         int btn = Ui.dp(this, 36), ip = Ui.dp(this, 9);
-        int perRow = 5;
-        int shown = collapsed ? 4 : opts.size();
+        int perRow = 4;
+        int shown = collapsed ? 3 : opts.size();
         final List<View> added = new ArrayList<>();
         for (int i = 0; i < shown; i += perRow) {
             LinearLayout pill = new LinearLayout(this);
@@ -1844,36 +1883,20 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
             for (int j = i; j < Math.min(shown, i + perRow); j++) {
                 final MenuEntry e = opts.get(j);
-                ImageView b = Ui.iconButton(this, e.icon, pal.text, new View.OnClickListener() {
+                pill.addView(optionButton(pal, e.icon, shortLabel(e.label), e.label, new View.OnClickListener() {
                     @Override public void onClick(View v) { dismissPopup(); e.action.run(); }
-                });
-                b.setContentDescription(e.label);
-                b.setTooltipText(e.label);
-                b.setPadding(ip, ip, ip, ip);
-                b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, null));
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(btn, btn);
-                blp.leftMargin = blp.rightMargin = Ui.dp(this, 2);
-                pill.addView(b, blp);
+                }), new LinearLayout.LayoutParams(0, -2, 1));
             }
-            if (collapsed) {
-                ImageView more = Ui.iconButton(this, R.drawable.ic_more, pal.text, null);
-                more.setContentDescription("More options");
-                more.setTooltipText("More options");
-                more.setPadding(ip, ip, ip, ip);
-                more.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, null));
-                more.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        // reopen the menu with every option: growing it in place was clipped by the menu's fixed size
-                        if (lastMenu == null) return;
-                        expandOptions = true;
-                        showMenu(lastMenu, lastCompact, lastX, lastTop, lastBottom);
-                    }
-                });
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(btn, btn);
-                blp.leftMargin = blp.rightMargin = Ui.dp(this, 2);
-                pill.addView(more, blp);
-            }
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(this, PILL_DP));
+            if (collapsed) pill.addView(optionButton(pal, R.drawable.ic_more, "More", "More options", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    // reopen the menu with every option: growing it in place was clipped by the menu's fixed size
+                    if (lastMenu == null) return;
+                    expandOptions = true;
+                    showMenu(lastMenu, lastCompact, lastX, lastTop, lastBottom);
+                }
+            }), new LinearLayout.LayoutParams(0, -2, 1));
+            pill.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
             if (box.getChildCount() > 0) plp.topMargin = i == 0 ? Ui.dp(this, 9) : Ui.dp(this, 3);
             box.addView(pill, plp);
             added.add(pill);
@@ -2038,7 +2061,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         if (item != null && !Prefs.desktopLocked(this)) {
             final View src = v;
-            if (item.type != HomeItem.APP) entries.add(new MenuEntry(R.drawable.ic_edit, item.type == HomeItem.FOLDER ? "Edit folder name" : "Edit name", new Runnable() {
+            if (item.type == HomeItem.SHORTCUT) entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() {
+                @Override public void run() { editShortcut(item.pkg, item.shortcutId, item.serial, iconFor(item), labelFor(item)); }
+            }));
+            else if (item.type != HomeItem.APP) entries.add(new MenuEntry(R.drawable.ic_edit, item.type == HomeItem.FOLDER ? "Edit folder name" : "Edit name", new Runnable() {
                 @Override public void run() { rename(item, src); }
             }));
             if (v.folderParent == null && item.container == HomeItem.DESKTOP) {
@@ -2309,10 +2335,31 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 workspace.snapToPage(page + glanceOffset());
             }
         }));
+        entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() {
+            @Override public void run() { editShortcut(e.pkg, e.id, e.serial, e.icon, e.title); }
+        }));
         entries.add(new MenuEntry(R.drawable.ic_close, "Remove from drawer", new Runnable() {
             @Override public void run() { DrawerShortcuts.remove(LauncherActivity.this, e); }
         }));
         showMenuFor(v, entries);
+    }
+
+    /** Rename / re-icon a shortcut: the same name and icon show on home and in the drawer. */
+    private void editShortcut(String pkg, String id, long serial, Drawable icon, String label) {
+        android.content.ComponentName comp = null;
+        AppInfo owner = null;
+        for (AppInfo a : repo.visible()) if (a.pkg().equals(pkg)) { owner = a; break; }
+        if (owner != null) comp = owner.component;
+        IconEditor.show(this, "Edit shortcut", IconEditor.shortcutKey(pkg, id, serial), icon, label, comp, new Runnable() {
+            @Override public void run() { onShortcutEdited(); }
+        });
+    }
+
+    /** A shortcut's name or icon changed: redraw home and the drawer. */
+    void onShortcutEdited() {
+        shortcutIcons.clear();
+        bindAll();
+        if (drawer != null) drawer.refresh();
     }
 
     /** Home menu \u2192 "App shortcut": choose an app, then one of its shortcuts. */
@@ -3342,6 +3389,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (result == RESULT_OK && data != null && data.getData() != null && pendingIconKey != null) {
                 if (IconEditor.saveImageIcon(this, pendingIconKey, data.getData())) {
                     if (FeedPage.PROFILE_KEY.equals(pendingIconKey)) { if (feed != null) feed.refresh(); }
+                    else if (pendingIconKey.startsWith("sc:")) onShortcutEdited();
                     else repo.applyEdit(pendingIconKey);
                 }
                 else Ui.toast(this, "Couldn't use that image");

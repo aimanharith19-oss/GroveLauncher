@@ -50,6 +50,10 @@ public final class DrawerShortcuts {
                 File f = AddShortcutActivity.iconFile(c, e.asHomeItem());
                 if (f.exists()) e.icon = new BitmapDrawable(c.getResources(), BitmapFactory.decodeFile(f.getPath()));
                 if (e.icon == null) e.icon = c.getPackageManager().getDefaultActivityIcon();
+                String k = IconEditor.shortcutKey(e.pkg, e.id, e.serial); // your own name and icon, if you set them
+                android.graphics.drawable.Drawable own = IconEditor.icon(c, k);
+                if (own != null) e.icon = own;
+                if (IconEditor.label(c, k) != null) e.title = IconEditor.label(c, k);
                 out.add(e);
             }
         } catch (Exception ignored) { }

@@ -55,6 +55,9 @@ public final class IconEditor {
         return new File(d, Integer.toHexString(key.hashCode()) + "_" + key.length() + ".png");
     }
 
+    /** The key a shortcut's own name and icon are kept under (the same in the drawer and on home). */
+    public static String shortcutKey(String pkg, String id, long serial) { return "sc:" + pkg + "/" + id + "#" + serial; }
+
     public static String label(Context c, String key) { return sp(c).getString("l:" + key, null); }
 
     public static boolean hasIcon(Context c, String key) { return sp(c).contains("i:" + key); }
@@ -179,6 +182,12 @@ public final class IconEditor {
     }
 
     public static void show(final LauncherActivity L, final AppInfo app) {
+        show(L, "Edit app", app.key, app.icon, app.label, app.component, new Runnable() { @Override public void run() { L.onAppEdited(app); } });
+    }
+
+    /** Rename and re-icon anything with a key: an app, or a shortcut on home / in the drawer ({@code comp} ranks icon-pack matches). */
+    public static void show(final LauncherActivity L, String title, final String key, Drawable icon, final String label,
+                            final android.content.ComponentName comp, final Runnable changed) {
         final Ui.Palette pal = Ui.palette(L);
         LinearLayout box = new LinearLayout(L);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -186,7 +195,7 @@ public final class IconEditor {
         int p = Ui.dp(L, 20);
         box.setPadding(p, Ui.dp(L, 12), p, 0);
         ImageView iv = new ImageView(L);
-        iv.setImageDrawable(app.icon);
+        iv.setImageDrawable(icon);
         iv.setBackground(Ui.pressable(L, pal.surfaceAlt, Ui.dp(L, 20)));
         int ip = Ui.dp(L, 10);
         iv.setPadding(ip, ip, ip, ip);
@@ -197,64 +206,64 @@ public final class IconEditor {
         final EditText name = new EditText(L);
         Ui.tintField(L, name);
         name.setSingleLine(true);
-        name.setText(app.label);
+        name.setText(label(L, key) != null ? label(L, key) : label);
         name.setSelectAllOnFocus(true);
         box.addView(name, new LinearLayout.LayoutParams(-1, -2));
 
-        final android.app.AlertDialog dlg = Ui.dialog(L).setTitle("Edit app").setView(box)
+        final android.app.AlertDialog dlg = Ui.dialog(L).setTitle(title).setView(box)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        setLabel(L, app.key, name.getText().toString());
-                        L.onAppEdited(app);
+                        setLabel(L, key, name.getText().toString());
+                        changed.run();
                     }
                 })
                 .setNeutralButton("Reset", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        setLabel(L, app.key, null);
-                        resetIcon(L, app.key);
-                        L.onAppEdited(app);
+                        setLabel(L, key, null);
+                        resetIcon(L, key);
+                        changed.run();
                     }
                 })
                 .setNegativeButton("Cancel", null).create();
         iv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                setLabel(L, app.key, name.getText().toString());
+                setLabel(L, key, name.getText().toString());
                 dlg.dismiss();
-                chooseSource(L, app);
+                chooseSource(L, key, label, comp, changed);
             }
         });
         dlg.show();
     }
 
-    private static void chooseSource(final LauncherActivity L, final AppInfo app) {
-        Ui.dialog(L).setTitle("Icon for " + app.label)
+    private static void chooseSource(final LauncherActivity L, final String key, final String label, final android.content.ComponentName comp, final Runnable changed) {
+        Ui.dialog(L).setTitle("Icon for " + label)
                 .setItems(new String[]{"From an icon pack", "From an image on this phone", "Default icon"}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        if (w == 0) choosePack(L, app);
-                        else if (w == 1) L.pickIconImage(app.key);
-                        else { resetIcon(L, app.key); L.onAppEdited(app); }
+                        if (w == 0) choosePack(L, key, comp, changed);
+                        else if (w == 1) L.pickIconImage(key);
+                        else { resetIcon(L, key); changed.run(); }
                     }
                 }).show();
     }
 
-    private static void choosePack(final LauncherActivity L, final AppInfo app) {
+    private static void choosePack(final LauncherActivity L, final String key, final android.content.ComponentName comp, final Runnable changed) {
         final List<IconPackManager.PackInfo> packs = IconPackManager.listPacks(L);
         if (packs.isEmpty()) {
             Ui.toast(L, "No icon packs installed. Any Nova/ADW-compatible icon pack works.");
             return;
         }
-        if (packs.size() == 1) { pickFromPack(L, app, packs.get(0).pkg); return; }
+        if (packs.size() == 1) { pickFromPack(L, key, comp, changed, packs.get(0).pkg); return; }
         String[] names = new String[packs.size()];
         for (int i = 0; i < names.length; i++) names[i] = packs.get(i).label;
         Ui.dialog(L).setTitle("Choose icon pack").setItems(names, new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface d, int w) { pickFromPack(L, app, packs.get(w).pkg); }
+            @Override public void onClick(DialogInterface d, int w) { pickFromPack(L, key, comp, changed, packs.get(w).pkg); }
         }).show();
     }
 
-    private static void pickFromPack(final LauncherActivity L, final AppInfo app, final String pkg) {
+    private static void pickFromPack(final LauncherActivity L, final String key, final android.content.ComponentName comp, final Runnable changed, final String pkg) {
         final Resources res;
         try { res = L.getPackageManager().getResourcesForApplication(pkg); } catch (Exception e) { Ui.toast(L, "Can't open icon pack"); return; }
-        final List<String> all = IconPackManager.drawableNames(L, pkg, app.component);
+        final List<String> all = IconPackManager.drawableNames(L, pkg, comp);
         if (all.isEmpty()) { Ui.toast(L, "This icon pack has no icon list"); return; }
         final Ui.Palette pal = Ui.palette(L);
         final List<String> shown = new ArrayList<>(all);
@@ -324,9 +333,9 @@ public final class IconEditor {
         pick[0] = new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (!(v.getTag() instanceof String)) return;
-                setPackIcon(L, app.key, pkg, (String) v.getTag());
+                setPackIcon(L, key, pkg, (String) v.getTag());
                 dlg.dismiss();
-                L.onAppEdited(app);
+                changed.run();
             }
         };
         // The grid hands over the cell that was under your finger; its tag is the icon that cell really shows.

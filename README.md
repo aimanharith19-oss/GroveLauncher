@@ -28,6 +28,10 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.75.2
+- App shortcuts on the home screen and in the drawer: "Edit icon & name" — rename them and change their icon (icon pack, an image, or back to default). The same name and icon show in both places.
+- Long-press options show their names under the icons, with Edit first, so "Edit / rename" is easy to find.
+
 ### What's new in 1.75.1 — smoother feed
 - The feed slides and hinges as one GPU picture (it was re-drawn every frame with a page-sized shadow); websites still move live.
 - The dock, search bar and page dots fade on GPU layers while the feed opens, and hide once it's fully open.
