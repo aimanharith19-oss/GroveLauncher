@@ -292,9 +292,9 @@ public final class MusicHistory {
                     //noinspection ResultOfMethodCallIgnored
                     f.getParentFile().mkdirs();
                     File tmp = new File(f.getPath() + ".tmp");
-                    FileOutputStream o = new FileOutputStream(tmp);
+                    try (FileOutputStream o = new FileOutputStream(tmp)) { // closed even when something fails
                     out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o);
-                    o.close();
+                    }
                     //noinspection ResultOfMethodCallIgnored
                     tmp.renameTo(f);
                 } catch (Exception ignored) { }
@@ -315,7 +315,7 @@ public final class MusicHistory {
         if (!f.exists()) return;
         boolean dropped = false;
         try {
-            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) { // closed even when something fails
             String line;
             while ((line = br.readLine()) != null) {
                 String[] p = line.split("\t", -1);
@@ -327,7 +327,7 @@ public final class MusicHistory {
                 if (isVideoApp(t.pkg)) { dropped = true; continue; } // counted by an older version: videos are left out now
                 tracks.put(t.key, t);
             }
-            br.close();
+            }
         } catch (Exception ignored) { }
         if (dropped) save();
     }
@@ -377,9 +377,9 @@ public final class MusicHistory {
             @Override public void run() {
                 try {
                     File tmp = new File(f.getPath() + ".tmp");
-                    Writer w = new OutputStreamWriter(new FileOutputStream(tmp), "UTF-8");
+                    try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), "UTF-8")) { // closed even when something fails
                     for (Track t : copy) w.write(t.key + "\t" + t.title + "\t" + t.artist + "\t" + t.pkg + "\t" + t.plays + "\t" + t.last + "\n");
-                    w.close();
+                    }
                     //noinspection ResultOfMethodCallIgnored
                     tmp.renameTo(f);
                 } catch (Exception ignored) { }

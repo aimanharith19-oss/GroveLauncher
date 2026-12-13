@@ -51,11 +51,11 @@ final class NotifArchive {
             @Override public void run() {
                 synchronized (LOCK) {
                     try {
-                        Writer w = new OutputStreamWriter(new FileOutputStream(file(c), true), "UTF-8");
+                        try (Writer w = new OutputStreamWriter(new FileOutputStream(file(c), true), "UTF-8")) { // closed even when something fails
                         for (NotifHistory.Entry e : old) {
                             w.write(e.when + "\t" + e.pkg + "\t" + esc(e.title) + "\t" + esc(e.text) + "\n");
                         }
-                        w.close();
+                        }
                     } catch (Throwable t) { return; }
                     // Rebuilding the whole spreadsheet took seconds of CPU and ran on almost every new notification
                     // (each one pushes an old one into the archive): now at most every 6 hours. "Export now" is always current.
@@ -96,12 +96,11 @@ final class NotifArchive {
                 synchronized (LOCK) {
                     File all = new File(c.getCacheDir(), "notification_all.tsv");
                     try {
-                        FileOutputStream o = new FileOutputStream(all);
-                        File a = file(c);
-                        if (a.exists()) { FileInputStream in = new FileInputStream(a); byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) o.write(buf, 0, n); in.close(); }
-                        Writer w = new OutputStreamWriter(o, "UTF-8");
-                        for (NotifHistory.Entry e : current) w.write(e.when + "\t" + e.pkg + "\t" + esc(e.title) + "\t" + esc(e.text) + "\n");
-                        w.close();
+                        try (FileOutputStream o = new FileOutputStream(all); Writer w = new OutputStreamWriter(o, "UTF-8")) { // closed even when something fails
+                            File a = file(c);
+                            if (a.exists()) try (FileInputStream in = new FileInputStream(a)) { byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) o.write(buf, 0, n); }
+                            for (NotifHistory.Entry e : current) w.write(e.when + "\t" + e.pkg + "\t" + esc(e.title) + "\t" + esc(e.text) + "\n");
+                        }
                         export(c, all);
                     } catch (Throwable ignored) { }
                     all.delete();
@@ -177,7 +176,7 @@ final class NotifArchive {
             // pass 1: which apps are in the archive, and their icons
             Map<String, Integer> iconIdx = new java.util.LinkedHashMap<>();
             List<byte[]> pngs = new ArrayList<>();
-            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) { // closed even when something fails
             String line;
             int seen = 0;
             while ((line = br.readLine()) != null && seen < ICON_ROWS) {
@@ -191,7 +190,7 @@ final class NotifArchive {
                     pngs.add(png);
                 }
             }
-            br.close();
+            }
             boolean pics = !pngs.isEmpty();
             ZipOutputStream z = new ZipOutputStream(new FileOutputStream(tmp));
             put(z, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
@@ -227,10 +226,11 @@ final class NotifArchive {
             b.append("</row>");
             w.write(b.toString());
             StringBuilder dr = new StringBuilder();
-            br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
             int r = 1;
             Date d = new Date();
             List<Integer> rowIcon = new ArrayList<>(); // row number -> icon index, for the drawing
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) { // closed even when something fails
+            String line;
             while ((line = br.readLine()) != null && r < MAX_ROWS) {
                 String[] p = line.split("\t", -1);
                 if (p.length < 4) continue;
@@ -248,7 +248,7 @@ final class NotifArchive {
                 w.write(b.toString());
                 if (has) { rowIcon.add(r); rowIcon.add(ix); }
             }
-            br.close();
+            }
             w.write("</sheetData>" + (pics ? "<drawing r:id=\"rId1\"/>" : "") + "</worksheet>");
             w.flush();
             z.closeEntry();
@@ -336,11 +336,11 @@ final class NotifArchive {
             o = new FileOutputStream(new File(dir, NAME));
         }
         try {
-            FileInputStream in = new FileInputStream(src);
+            try (FileInputStream in = new FileInputStream(src)) { // closed even when something fails
             byte[] buf = new byte[16384];
             int n;
             while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-            in.close();
+            }
         } finally { o.close(); }
     }
 }

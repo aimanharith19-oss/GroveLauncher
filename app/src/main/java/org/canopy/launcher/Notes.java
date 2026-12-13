@@ -171,9 +171,6 @@ public final class Notes {
             PendingIntent edit = PendingIntent.getActivity(c, nid(n.id),
                     new Intent(c, NoteActivity.class).putExtra("id", n.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            PendingIntent del = PendingIntent.getBroadcast(c, nid(n.id),
-                    new Intent(c, Receiver.class).setAction(ACTION_DELETE).putExtra("id", n.id),
-                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             PendingIntent add = PendingIntent.getActivity(c, 1,
                     new Intent(c, NoteActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

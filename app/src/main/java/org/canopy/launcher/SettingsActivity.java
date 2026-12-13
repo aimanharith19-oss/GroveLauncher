@@ -704,33 +704,6 @@ public class SettingsActivity extends Activity {
 
     private void info(String text) { row("Tip", text); }
 
-    /** The colour of the tile this page was opened from (so a category's rows match its tile). */
-    private int pageColour() {
-        for (int i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i][0].equals(page)) return TILE_COLOURS[i % TILE_COLOURS.length];
-        return pal.accent;
-    }
-
-    /** An icon for a row, from what its title is about; else the icon of its category. */
-    private int rowIcon(String title) {
-        String t = title.toLowerCase(java.util.Locale.ROOT);
-        String[][] map = {
-                {"status bar", "hide"}, {"hidden", "hide"}, {"lock", "lock"}, {"password", "lock"}, {"privacy", "lock"},
-                {"dark", "palette"}, {"theme", "palette"}, {"colour", "palette"}, {"color", "palette"}, {"accent", "palette"},
-                {"wallpaper", "wallpaper"}, {"background", "wallpaper"}, {"blur", "layers"}, {"depth", "layers"}, {"parallax", "layers"},
-                {"dock", "dock"}, {"widget", "widgets"}, {"folder", "folder"}, {"search", "search"},
-                {"notif", "bell"}, {"badge", "bell"}, {"dot", "bell"},
-                {"animation", "motion"}, {"transition", "motion"}, {"speed", "motion"}, {"haptic", "motion"}, {"scroll", "motion"},
-                {"gesture", "gesture"}, {"swipe", "gesture"}, {"pinch", "gesture"}, {"tap", "gesture"}, {"zoom", "gesture"},
-                {"size", "resize"}, {"column", "apps"}, {"row", "apps"}, {"grid", "apps"}, {"sort", "apps"}, {"drawer", "apps"}, {"tab", "apps"},
-                {"feed", "feed"}, {"browser", "browser"}, {"website", "browser"}, {"download", "browser"}, {"web", "browser"}, {"video", "browser"},
-                {"backup", "backup"}, {"restore", "backup"}, {"reset", "backup"}, {"default launcher", "home"}, {"home", "home"}, {"page", "home"},
-                {"icon", "shortcut"}, {"label", "shortcut"}, {"music", "motion"}, {"dns", "browser"}, {"guard", "lock"}, {"battery", "bell"},
-        };
-        for (String[] m : map) if (t.contains(m[0])) return iconFor(m[1]);
-        for (String[] c : CATEGORIES) if (c[0].equals(page)) return iconFor(c[2]);
-        return R.drawable.ic_settings;
-    }
-
     private LinearLayout row(String title, String summary) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
@@ -794,58 +767,6 @@ public class SettingsActivity extends Activity {
             @Override public void onStopTrackingTouch(SeekBar s) { sp.edit().putInt(key, s.getProgress()).apply(); }
         });
         col.addView(sb, new LinearLayout.LayoutParams(-1, -2));
-    }
-
-    /** "Try it" row: shows the chosen icon-press, app-open and return-home animations right here. */
-    private void animationPreview() {
-        final LinearLayout r = row("Preview", "Tap the icon: press + app-open animation. Tap Home: return-to-home animation.");
-        final android.widget.ImageView icon = new android.widget.ImageView(this);
-        icon.setImageResource(R.mipmap.ic_launcher);
-        r.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
-        icon.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(final View v) {
-                String press = sp.getString("anim_icon_press", "squish"), open = sp.getString("anim_app_open", "auto");
-                if ("auto".equals(open)) open = Anim.fluid(SettingsActivity.this) ? "scale" : Anim.minimal(SettingsActivity.this) ? "fade" : "reveal";
-                final String fOpen = open;
-                final Runnable openFx = new Runnable() {
-                    @Override public void run() {
-                        long d = Anim.dur(SettingsActivity.this, 220);
-                        android.view.ViewPropertyAnimator a = v.animate().setDuration(d);
-                        if ("scale".equals(fOpen)) a.scaleX(1.5f).scaleY(1.5f).alpha(0f);
-                        else if ("reveal".equals(fOpen)) a.scaleX(0.6f).scaleY(0.6f).alpha(0f);
-                        else if ("fade".equals(fOpen)) a.alpha(0f);
-                        else if ("slide".equals(fOpen)) a.translationY(-Ui.dp(SettingsActivity.this, 28)).alpha(0f);
-                        a.withEndAction(new Runnable() {
-                            @Override public void run() {
-                                v.setScaleX(0.7f); v.setScaleY(0.7f); v.setTranslationY(0);
-                                v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(250).setDuration(300).start();
-                            }
-                        }).start();
-                    }
-                };
-                v.animate().cancel();
-                if ("none".equals(press)) { openFx.run(); return; }
-                if ("dim".equals(press)) { v.animate().alpha(0.5f).setDuration(90).withEndAction(openFx).start(); return; }
-                float s = "bounce".equals(press) ? 1.15f : 0.84f;
-                v.animate().scaleX(s).scaleY(s).setDuration(90).withEndAction(openFx).start();
-            }
-        });
-        TextView home = Ui.text(this, "Home", 14, pal.accent);
-        home.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
-        home.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                final View target = list;
-                String a = sp.getString("anim_home_enter", "zoom");
-                if ("none".equals(a)) return;
-                if ("zoom".equals(a)) { target.setScaleX(1.12f); target.setScaleY(1.12f); }
-                else if ("rise".equals(a)) target.setTranslationY(Ui.dp(SettingsActivity.this, 90));
-                else if ("shrink".equals(a)) { target.setScaleX(0.82f); target.setScaleY(0.82f); }
-                target.setAlpha(0f);
-                target.animate().scaleX(1f).scaleY(1f).translationY(0).alpha(1f).setDuration(Anim.dur(SettingsActivity.this, 420))
-                        .setInterpolator(Anim.gentle(SettingsActivity.this)).start();
-            }
-        });
-        r.addView(home);
     }
 
     private void choice(String title, final String key, final String[] values, final String[] labels, String def) {
@@ -1173,11 +1094,6 @@ public class SettingsActivity extends Activity {
 
     // ------------------------------------------------------------------ backup
 
-    private void pick(int req) {
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
-        try { startActivityForResult(i, req); } catch (Exception e) { Ui.toast(this, "No picture picker on this phone"); }
-    }
-
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         AppLock.onResult(this, req, res, new Runnable() { @Override public void run() { finish(); } });
@@ -1205,6 +1121,4 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    @SuppressWarnings("unused")
-    private static Context unused(Context c) { return c; }
 }

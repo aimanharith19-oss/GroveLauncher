@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.76.3 — SpotBugs clean
+- Removed ~150 lines of dead code (unused methods, fields and variables, and the old flyout menu branch).
+- Every file the launcher writes or reads (crash log, music, notification and web history, notification spreadsheet) is now always closed, even when something fails.
+- Text case changes name their locale; one shared random generator.
+- `tools/spotbugs.sh` runs the scan; `tools/spotbugs-exclude.xml` lists, with reasons, the Android patterns that are deliberate. Result: 0 reports.
+
 ### What's new in 1.76.2 — SpotBugs scan
 - Fixed (found by SpotBugs): two rare crashes when a name's hash was the lowest possible number (icon-pack backgrounds, settings icon tones); the home layout and backup restore now always close their files, even when a write fails; web-link checks no longer depend on the phone's language.
 - Cleanups: unused code and a duplicated message removed. Remaining SpotBugs notes are style (empty catch blocks on purpose, anonymous classes, Android-style public fields), not bugs.

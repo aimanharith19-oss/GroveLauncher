@@ -30,9 +30,9 @@ public final class CrashLog {
                     String txt = "Grove crash on " + Build.MANUFACTURER + " " + Build.MODEL
                             + " (Android " + Build.VERSION.RELEASE + ", API " + Build.VERSION.SDK_INT + ")\n"
                             + "Thread: " + t.getName() + "\n\n" + sw;
-                    FileOutputStream out = new FileOutputStream(file(app));
+                    try (FileOutputStream out = new FileOutputStream(file(app))) { // closed even when something fails
                     out.write(txt.getBytes(StandardCharsets.UTF_8));
-                    out.close();
+                    }
                 } catch (Throwable ignored) { }
                 try {
                     if (!isCrashProcess(app)) {
@@ -49,10 +49,10 @@ public final class CrashLog {
     public static boolean isCrashProcess(Context c) {
         try {
             if (Build.VERSION.SDK_INT >= 28) return android.app.Application.getProcessName().endsWith(":crash");
-            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/self/cmdline"));
-            String n = r.readLine();
-            r.close();
-            return n != null && n.trim().endsWith(":crash");
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream("/proc/self/cmdline"), StandardCharsets.UTF_8))) {
+                String n = r.readLine();
+                return n != null && n.trim().endsWith(":crash");
+            }
         } catch (Throwable e) { return false; }
     }
 

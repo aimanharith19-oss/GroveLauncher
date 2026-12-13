@@ -38,7 +38,6 @@ public class DockView extends LinearLayout {
     private final boolean expandable, background;
     private boolean isExpanded;
     private float downX, downY;
-    private boolean swiping;
     private final int slop;
     private LinearLayout toggles;
     private SeekBar brightness;
@@ -119,13 +118,11 @@ public class DockView extends LinearLayout {
             case MotionEvent.ACTION_DOWN:
                 downX = ev.getX();
                 downY = ev.getY();
-                swiping = false;
                 break;
             case MotionEvent.ACTION_MOVE: {
                 float dy = ev.getY() - downY, dx = ev.getX() - downX;
                 if (Math.abs(dy) > slop * 2 && Math.abs(dy) > Math.abs(dx) * 1.3f) {
                     if (ev.getY() < row1.getTop() && isExpanded && dy < 0) break; // let sliders / scrolls work
-                    swiping = true;
                     return true;
                 }
                 break;
@@ -149,11 +146,9 @@ public class DockView extends LinearLayout {
                     if (isExpanded) setExpanded(false);
                     else launcher.onSwipeDown();
                 }
-                swiping = false;
                 return true;
             }
             case MotionEvent.ACTION_CANCEL:
-                swiping = false;
                 return true;
         }
         return true;
@@ -314,6 +309,4 @@ public class DockView extends LinearLayout {
         }
     }
 
-    @SuppressWarnings("unused")
-    private static int lockAction() { return AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN; }
 }

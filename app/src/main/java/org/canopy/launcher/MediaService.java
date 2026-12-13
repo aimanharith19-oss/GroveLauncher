@@ -42,7 +42,7 @@ public class MediaService extends Service {
     private static boolean running, stopWanted;
     private static MediaService sSelf;
     private MediaSession session;
-    private boolean foreground, started;
+    private boolean started;
 
     /** Show / update the player for what's playing now. */
     static void show(Context c) {
@@ -88,7 +88,6 @@ public class MediaService extends Service {
     @Override public void onDestroy() {
         running = false;
         stopWanted = false;
-        foreground = false;
         if (sSelf == this) sSelf = null;
         if (session != null) { session.setActive(false); session.release(); session = null; }
         super.onDestroy();
@@ -108,7 +107,6 @@ public class MediaService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(ID, n);
-            foreground = true;
             started = true;
         } catch (Exception e) {
             running = false;
@@ -159,14 +157,12 @@ public class MediaService extends Service {
             try {
                 if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
                 else startForeground(ID, n);
-                foreground = true;
             } catch (Exception e) { nm.notify(ID, n); }
         } else {
             // paused: like other players, the notification stays (with Play) but can be swiped away
             try {
                 if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH); else stopForeground(false);
             } catch (Exception ignored) { }
-            foreground = false;
             nm.notify(ID, n);
         }
     }

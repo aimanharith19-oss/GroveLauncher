@@ -149,12 +149,12 @@ public final class Ui {
         p.night = night;
         int n1_0 = sys(c, android.R.color.system_neutral1_900, 0xFF1B1B1F), n1_50 = sys(c, android.R.color.system_neutral1_50, 0xFFF3F0F4);
         int n1_10 = sys(c, android.R.color.system_neutral1_10, 0xFFFBF8FD);
-        int n2_800 = sys(c, android.R.color.system_neutral2_800, 0xFF303034), n2_700 = sys(c, android.R.color.system_neutral2_700, 0xFF46464F);
+        int n2_800 = sys(c, android.R.color.system_neutral2_800, 0xFF303034);
         int n2_50 = sys(c, android.R.color.system_neutral2_50, 0xFFF1EFF4), n2_100 = sys(c, android.R.color.system_neutral2_100, 0xFFE3E1EC);
         int n2_200 = sys(c, android.R.color.system_neutral2_200, 0xFFC7C5D0), n2_600 = sys(c, android.R.color.system_neutral2_600, 0xFF5D5E67);
         int a1_200 = sys(c, android.R.color.system_accent1_200, 0xFFB4C5FF), a1_600 = sys(c, android.R.color.system_accent1_600, 0xFF3F5AA9);
         int a2_700 = sys(c, android.R.color.system_accent2_700, 0xFF404659), a2_100 = sys(c, android.R.color.system_accent2_100, 0xFFDCE1F9);
-        int a2_50 = sys(c, android.R.color.system_accent2_50, 0xFFEEF0FF), a2_900 = sys(c, android.R.color.system_accent2_900, 0xFF151B2C);
+        int a2_900 = sys(c, android.R.color.system_accent2_900, 0xFF151B2C);
         if (night) {
             p.bg = n1_0; p.surface = mix(n1_0, n2_800, 0.55f); p.surfaceAlt = n2_800; p.thick = mix(n1_0, n2_800, 0.75f);
             p.text = n1_50; p.subtext = n2_200; p.divider = 0x1FFFFFFF;

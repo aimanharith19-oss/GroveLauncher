@@ -51,9 +51,9 @@ final class WebHistory {
             @Override public void run() {
                 try {
                     File tmp = new File(f.getPath() + ".tmp");
-                    FileOutputStream o = new FileOutputStream(tmp);
+                    try (FileOutputStream o = new FileOutputStream(tmp)) { // closed even when something fails
                     o.write(a.toString().getBytes("UTF-8"));
-                    o.close();
+                    }
                     //noinspection ResultOfMethodCallIgnored
                     tmp.renameTo(f);
                 } catch (Throwable ignored) { }

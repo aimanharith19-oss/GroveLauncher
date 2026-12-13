@@ -68,6 +68,7 @@ import java.util.Map;
  * Cards can be reordered, hidden or removed ("Edit feed" or long-press a card's title).
  */
 public class FeedPage extends LinearLayout {
+    private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     static final String[] BUILTIN = {"bookmarks", "music", "calendar", "tasks", "screentime", "apps", "notes", "device", "guard", "notifs", "dns", "media"};
     static final String[] BUILTIN_LABELS = {"Bookmarks", "Your music", "Agenda", "To-do", "Screen time today", "Most used", "Notes", "Device",
             "Grove Guard", "Notification history", "Private DNS", "GroveMedia stats"};
@@ -207,7 +208,7 @@ public class FeedPage extends LinearLayout {
     };
 
     private String nextQuote() {
-        int i = (gp.getInt("quote_i", -1) + 1 + new java.util.Random().nextInt(3)) % QUOTES.length;
+        int i = (gp.getInt("quote_i", -1) + 1 + RNG.nextInt(3)) % QUOTES.length;
         gp.edit().putInt("quote_i", i).apply();
         return QUOTES[i];
     }
@@ -236,7 +237,7 @@ public class FeedPage extends LinearLayout {
         android.graphics.drawable.Drawable pic = IconEditor.icon(c, PROFILE_KEY);
         String name = Prefs.userName(c);
         if (pic != null) avatar.setImageDrawable(pic);
-        else avatar.setImageDrawable(initialDrawable(TextUtils.isEmpty(name) ? "+" : name.substring(0, 1).toUpperCase()));
+        else avatar.setImageDrawable(initialDrawable(TextUtils.isEmpty(name) ? "+" : name.substring(0, 1).toUpperCase(java.util.Locale.getDefault())));
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
         avatar.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
@@ -327,24 +328,11 @@ public class FeedPage extends LinearLayout {
         };
     }
 
-    private int bottomInset;
-
-    /** The feed reaches the bottom of the screen; its content just keeps clear of the navigation bar. */
-    /** The open tab's solid pill colour. */
-    private int pillColor() { return pal.accent; }
-
-    /** One tab's own glass pill (pressable). */
-    private android.graphics.drawable.Drawable tabGlass() {
-        Context c = getContext();
-        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(pal.press),
-                Ui.round(pal.surfaceAlt, Ui.dp(c, 100)), Ui.round(0xFFFFFFFF, Ui.dp(c, 100)));
-    }
 
     /** Text on the current tab's solid pill (as in the app drawer). */
     private int selText() { return pal.onAccent; }
 
     public void setBottomInset(int px) {
-        bottomInset = px;
         cardsScroll.setPadding(0, 0, 0, px);
         webPane.setPadding(0, 0, 0, px);
     }
@@ -464,11 +452,9 @@ public class FeedPage extends LinearLayout {
     /** A group: icons only, side by side; the open one gets a ring. Tap an icon to open that tab. */
     private View groupChip(final String gid, List<String> members) {
         Context c = getContext();
-        boolean has = members.contains(current);
         LinearLayout pill = new LinearLayout(c);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setPadding(Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         pill.setBackground(null); // the strip draws the group's pill
         for (final String id : members) {
             boolean on = id.equals(current);
@@ -507,7 +493,6 @@ public class FeedPage extends LinearLayout {
         iv.setImageDrawable(tabIcon(id, false));
         int p = Ui.dp(c, 6);
         iv.setPadding(p, p, p, p);
-        boolean on0 = id.equals(current);
         iv.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         AppInfo a = FeedWeb.appOf(c, id);
         iv.setContentDescription(a != null ? a.label : "App");
@@ -632,7 +617,7 @@ public class FeedPage extends LinearLayout {
     }
 
     private android.graphics.drawable.Drawable letterIcon(String label, boolean on) {
-        final String l = label == null || label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase();
+        final String l = label == null || label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(java.util.Locale.getDefault());
         final int bg = on ? pal.accent : Ui.alpha(pal.text, 0x55), fg = on ? pal.onAccent : Ui.textOn(Ui.alpha(pal.text, 0xFF));
         return new android.graphics.drawable.Drawable() {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -650,15 +635,6 @@ public class FeedPage extends LinearLayout {
             @Override public void setColorFilter(android.graphics.ColorFilter f) { }
             @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
         };
-    }
-
-    private View chipFor(String id) {
-        for (int i = 0; i < tabBar.getChildCount(); i++) {
-            View v = tabBar.getChildAt(i);
-            Object t = v.getTag(R.id.tab_id);
-            if (id.equals(t) || (t instanceof List && ((List<?>) t).contains(id))) return v;
-        }
-        return null;
     }
 
     private int tabOrder(String id) { return "feed".equals(id) ? -1 : FeedWeb.tabs(getContext()).indexOf(id); }
@@ -1253,7 +1229,7 @@ public class FeedPage extends LinearLayout {
             t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             t.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), 0, Ui.dp(c, 4));
         } else {
-            t = Ui.text(c, labelOf(id).toUpperCase(), 12, pal.accent);
+            t = Ui.text(c, labelOf(id).toUpperCase(java.util.Locale.getDefault()), 12, pal.accent);
             t.setTypeface(Typeface.DEFAULT_BOLD);
             t.setLetterSpacing(0.08f);
         }
@@ -2271,8 +2247,8 @@ public class FeedPage extends LinearLayout {
 
     private static String initialsOf(String name) {
         String[] w = name.trim().split("\\s+");
-        if (w.length >= 2 && !w[1].isEmpty()) return (w[0].substring(0, 1) + w[1].substring(0, 1)).toUpperCase();
-        return name.isEmpty() ? "?" : name.substring(0, Math.min(2, name.length())).toUpperCase();
+        if (w.length >= 2 && !w[1].isEmpty()) return (w[0].substring(0, 1) + w[1].substring(0, 1)).toUpperCase(java.util.Locale.getDefault());
+        return name.isEmpty() ? "?" : name.substring(0, Math.min(2, name.length())).toUpperCase(java.util.Locale.getDefault());
     }
 
     private View dnsIcon(final android.widget.HorizontalScrollView hs, final LinearLayout row, final String name, final String host,
@@ -2365,28 +2341,6 @@ public class FeedPage extends LinearLayout {
     }
 
 
-    /** A card body that keeps itself up to date with the app's notifications. */
-    private LinearLayout liveBody(final Runnable fill) {
-        final LinearLayout col = new LinearLayout(getContext());
-        col.setOrientation(VERTICAL);
-        final Badges.Listener l = new Badges.Listener() { @Override public void onBadgesChanged() { fill.run(); } };
-        col.addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { Badges.addListener(l); }
-            @Override public void onViewDetachedFromWindow(View v) { Badges.removeListener(l); }
-        });
-        return col;
-    }
-
-    private TextView statusLine(String text, boolean good) {
-        TextView t = Ui.text(getContext(), (good ? "\u25CF  " : "\u25CB  ") + text, 14, good ? pal.text : pal.subtext);
-        if (good) {
-            android.text.SpannableString sp = new android.text.SpannableString(t.getText());
-            sp.setSpan(new android.text.style.ForegroundColorSpan(0xFF2EAD5B), 0, 1, 0);
-            t.setText(sp);
-        }
-        return t;
-    }
-
     private LinearLayout buttonRow() {
         LinearLayout r = new LinearLayout(getContext());
         r.setPadding(0, Ui.dp(getContext(), 10), 0, 0);
@@ -2401,34 +2355,6 @@ public class FeedPage extends LinearLayout {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.rightMargin = Ui.dp(c, 8);
         row.addView(b, lp);
-    }
-
-    /** Recent notifications from the app (e.g. "malware found"), tap to open. */
-    private void addAlerts(LinearLayout col, String pkg) {
-        List<Badges.Note> notes = Badges.notes(pkg);
-        for (int i = 0; i < notes.size() && i < 3; i++) {
-            final Badges.Note n = notes.get(i);
-            TextView t = Ui.text(getContext(), (n.title.isEmpty() ? "" : n.title + ": ") + n.text, 13, pal.text);
-            t.setMaxLines(2);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setPadding(Ui.dp(getContext(), 10), Ui.dp(getContext(), 6), Ui.dp(getContext(), 10), Ui.dp(getContext(), 6));
-            t.setBackground(Ui.round(Ui.alpha(0xFFE5484D, 0x22), Ui.dp(getContext(), 10)));
-            t.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) { try { if (n.open != null) n.open.send(); } catch (Exception ignored) { } }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.topMargin = Ui.dp(getContext(), 6);
-            col.addView(t, lp);
-        }
-    }
-
-    private void notInstalled(LinearLayout col, String what, final String url) {
-        col.addView(Ui.text(getContext(), what + " isn't installed. It's a free, open-source app.", 13, pal.subtext));
-        LinearLayout r = buttonRow();
-        addButton(r, "Get it", true, new Runnable() {
-            @Override public void run() { launcher.safeStart(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
-        });
-        col.addView(r);
     }
 
     /**
@@ -3240,6 +3166,4 @@ public class FeedPage extends LinearLayout {
         if (pkg != null) openApp(pkg);
     }
 
-    @SuppressWarnings("unused")
-    private static List<String> builtins() { return Arrays.asList(BUILTIN); }
 }

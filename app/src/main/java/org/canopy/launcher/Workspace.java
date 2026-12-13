@@ -53,7 +53,6 @@ public class Workspace extends ViewGroup {
     private float pinchScale = 1f;
     private final WallpaperManager wm;
     private final boolean wallpaperScroll, infinite;
-    private float lastY;
     private final String transition;
     private float twoStartY, twoLastY;
     private boolean twoTracking;
@@ -169,7 +168,6 @@ public class Workspace extends ViewGroup {
         if (w <= 0) return;
         cb.onPageScrolled(l / (float) w);
         applyTransition();
-        int n = getChildCount();
         updateWallpaperOffsets();
     }
 
@@ -380,7 +378,6 @@ public class Workspace extends ViewGroup {
             int dir = classify(dx, dy);
             if (dir == VERT) {
                 mode = VERT;
-                lastY = ev.getY();
                 return true;
             }
             if (dir == HORIZ) {
@@ -445,7 +442,6 @@ public class Workspace extends ViewGroup {
                         lastX = ev.getX();
                     } else if (dir == VERT) {
                         mode = VERT;
-                        lastY = ev.getY();
                     }
                 }
                 if (mode == HORIZ) {

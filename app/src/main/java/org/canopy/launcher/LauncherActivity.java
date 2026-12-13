@@ -563,13 +563,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private long lastFeedRefresh;
 
     /** "Return to home" animation (Settings > Animations). */
-    private boolean homeEnterPending, homeAnimating;
+    private boolean homeEnterPending;
 
     /** Sets the starting state of the return-to-home animation. False = no animation. */
     private boolean prepareHomeEnter() {
         String a = "none"; // return-to-home animation removed: Android's own plays
         if ("none".equals(a)) return false;
-        homeAnimating = true;
         for (View v : new View[]{workspace, dock, searchPill}) {
             if (v == null) continue;
             v.animate().cancel();
@@ -594,7 +593,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (v == null) continue;
             android.view.ViewPropertyAnimator an = v.animate().scaleX(1f).scaleY(1f).translationY(0).alpha(1f)
                     .setStartDelay(i++ * 40L).setDuration(Anim.dur(this, 420)).setInterpolator(Anim.gentle(this));
-            if (v == workspace) an.withEndAction(new Runnable() { @Override public void run() { homeAnimating = false; applyDepth(); } });
+            if (v == workspace) an.withEndAction(new Runnable() { @Override public void run() { applyDepth(); } });
             an.start();
         }
     }
@@ -1083,7 +1082,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Coloured initial, until a website's own icon has been downloaded. */
     private Drawable letterDrawable(String label) {
-        final String l = label == null || label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase();
+        final String l = label == null || label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(java.util.Locale.getDefault());
         final int bg = Ui.palette(this).accent, fg = Ui.palette(this).onAccent;
         return new Drawable() {
             final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -1551,7 +1550,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         feedBgColor = Prefs.feedColor(this);
         if ("you".equals(feedBgMode)) feedBgMode = "color"; // Material You: the colour comes from Prefs.feedColor
     }
-    private boolean feedShown;
     private int lastWindowBlur = -1, lastViewBlur = -1, lastChromeBlur = -1;
     private android.animation.ValueAnimator overlayAnim;
 
@@ -1780,8 +1778,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         MenuEntry(Drawable d, String label, Runnable action) { this.icon = 0; this.iconDrawable = d; this.label = label; this.action = action; }
     }
 
-    private View buildMenu(List<MenuEntry> entries) { return buildMenu(entries, false); }
-
     /** compact: app options (info, edit, hide, uninstall…) become a row of icon buttons inside one pill. */
     private View buildMenu(List<MenuEntry> entries, boolean compact) {
         Ui.Palette pal = Ui.palette(this);
@@ -1794,12 +1790,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int pad = Ui.dp(this, 4);
         box.setPadding(pad, pad, pad, pad);
         int gap = Ui.dp(this, 3), groupGap = Ui.dp(this, 9);
-        final boolean flyout = false; // Android 12 style: each shortcut is its own pill
-        if (flyout) {
-            box.setBackground(Ui.surface(this, pal.thick, Ui.dp(this, 24)));
-            box.setElevation(Ui.dp(this, 12));
-            gap = 0;
-        }
+        // Android 12 style: each shortcut is its own pill (the old one-panel flyout is gone)
         int lastGroup = -1;
         List<MenuEntry> iconOnly = new ArrayList<>();
         for (final MenuEntry e : entries) {
@@ -1809,15 +1800,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             }
             int group = e.custom != null ? 1 : e.secondary != null ? 0 : 2;
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
-            if (box.getChildCount() > 0) {
-                if (flyout && group != lastGroup) box.addView(menuDivider(pal));
-                else plp.topMargin = group != lastGroup ? groupGap : gap;
-            }
+            if (box.getChildCount() > 0) plp.topMargin = group != lastGroup ? groupGap : gap;
             lastGroup = group;
             if (e.custom != null) {
                 // the same entry list is built twice (measure, then show): detach from the first build
                 if (e.custom.getParent() != null) ((ViewGroup) e.custom.getParent()).removeView(e.custom);
-                if (e.custom.getBackground() == null && !flyout) {
+                if (e.custom.getBackground() == null) {
                     e.custom.setBackground(Ui.round(pal.thick, Ui.dp(this, PILL_DP / 2f)));
                     e.custom.setElevation(Ui.dp(this, 2));
                 }
@@ -1826,7 +1814,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 continue;
             }
             LinearLayout row = menuPillRow(pal);
-            if (flyout) { row.setElevation(0); row.setBackground(Ui.pressable(this, 0x00000000, Ui.dp(this, 4))); }
             ImageView iv = new ImageView(this);
             if (e.iconDrawable != null) iv.setImageDrawable(e.iconDrawable);
             else if (e.icon != 0) iv.setImageDrawable(Ui.tinted(this, e.icon, pal.text));
@@ -2177,15 +2164,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     static final int PILL_DP = 44;
     /** Compact menu width, the same for every app. */
     static final int MENU_DP = 232;
-
-    private View menuDivider(Ui.Palette pal) {
-        View d = new View(this);
-        d.setBackgroundColor(pal.night ? 0x1FFFFFFF : 0x1F000000);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(this, 1) / 2));
-        lp.setMargins(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
-        d.setLayoutParams(lp);
-        return d;
-    }
 
     private LinearLayout menuPillRow(Ui.Palette pal) {
         LinearLayout row = new LinearLayout(this);
@@ -3231,7 +3209,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (!(v.getParent() instanceof CellLayout)) return;
         CellLayout cl = (CellLayout) v.getParent();
         if (!item.isFree()) {
-            float m = Ui.dp(this, 8);
             applyFree(item, cl, v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
             CellLayout.LP lp = (CellLayout.LP) v.getLayoutParams();
             lp.fx = item.fx; lp.fy = item.fy; lp.fw = item.fw; lp.fh = item.fh;
@@ -3439,6 +3416,4 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
     }
 
-    @SuppressWarnings("unused")
-    private static List<String> list(String... s) { return Arrays.asList(s); }
 }

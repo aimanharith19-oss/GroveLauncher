@@ -49,6 +49,7 @@ import java.util.Set;
  * between apps, multi-select, frequent apps, wave A–Z scrubber, pinch to resize, swipe down to close.
  */
 public class DrawerView extends FrameLayout {
+    private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     private final LauncherActivity launcher;
     private final LinearLayout content;
     private final EditText search;
@@ -82,7 +83,7 @@ public class DrawerView extends FrameLayout {
     private void newHint() {
         float room = search.getWidth() - search.getPaddingLeft() - search.getPaddingRight();
         android.graphics.Paint p = search.getPaint();
-        java.util.Random r = new java.util.Random();
+        java.util.Random r = RNG;
         for (int tries = 0; tries < 20; tries++) {
             int i = r.nextInt(HINTS.length);
             if (i == lastHint) continue;

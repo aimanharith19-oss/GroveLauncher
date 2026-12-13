@@ -64,7 +64,7 @@ public final class NotifHistory {
         if (!f.exists()) return;
         if (f.length() > 8L * 1024 * 1024) { f.delete(); return; } // runaway file from older versions: start fresh
         try {
-            BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"));
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) { // closed even when something fails
             String line;
             while ((line = br.readLine()) != null) {
                 if (line.length() > 20000) continue;
@@ -78,7 +78,7 @@ public final class NotifHistory {
                 e.text = unesc(p[4]);
                 entries.add(e);
             }
-            br.close();
+            }
         } catch (Throwable ignored) { entries.clear(); f.delete(); }
         prune();
         NotifArchive.ensure(app);
@@ -196,9 +196,9 @@ public final class NotifHistory {
                 @Override public void run() {
                     try {
                         File tmp = new File(f.getPath() + ".tmp");
-                        Writer w = new OutputStreamWriter(new FileOutputStream(tmp), "UTF-8");
+                        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), "UTF-8")) { // closed even when something fails
                         for (Entry e : copy) { w.write(e.when + "\t" + e.pkg + "\t"); w.write(esc(e.key)); w.write("\t"); w.write(esc(e.title)); w.write("\t"); w.write(esc(e.text)); w.write("\n"); }
-                        w.close();
+                        }
                         //noinspection ResultOfMethodCallIgnored
                         tmp.renameTo(f);
                     } catch (Throwable ignored) { }

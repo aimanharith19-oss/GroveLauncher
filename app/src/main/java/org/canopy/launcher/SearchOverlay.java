@@ -112,13 +112,12 @@ public class SearchOverlay extends FrameLayout {
         loadAppShortcuts();
     }
 
-    private int insetTopPx, sidePx;
+    private int sidePx;
 
     public void setBottomInset(int px) { results.setPadding(sidePx, 0, sidePx, px + Ui.dp(getContext(), 24)); }
 
     /** Results start below a floating bar (the drawer's acrylic search bar) and scroll underneath it. */
     public void setTopInset(int top, int side) {
-        insetTopPx = top;
         sidePx = side;
         resultsScroll.setPadding(0, top, 0, 0);
         results.setPadding(side, 0, side, results.getPaddingBottom());
@@ -273,7 +272,6 @@ public class SearchOverlay extends FrameLayout {
         String q = query();
         if (q.isEmpty()) { field.requestFocus(); return; }
         remember(q);
-        Context c = getContext();
         Intent i;
         switch (which) {
             case "youtube":

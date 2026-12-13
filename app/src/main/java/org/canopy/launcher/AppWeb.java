@@ -106,7 +106,7 @@ final class AppWeb {
                         String h = p.getAttributeValue(NS, "host");
                         if (h != null && !h.startsWith("@")) {
                             if (h.startsWith("*.")) h = h.substring(2);
-                            if (h.indexOf('.') > 0 && !h.contains("*")) hosts.add(h.toLowerCase());
+                            if (h.indexOf('.') > 0 && !h.contains("*")) hosts.add(h.toLowerCase(java.util.Locale.ROOT));
                         }
                     }
                 } else if (ev == XmlResourceParser.END_TAG && "intent-filter".equals(n)) {
