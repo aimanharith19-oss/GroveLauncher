@@ -112,6 +112,9 @@ public class DrawerGrid extends ViewGroup {
         invalidate();
     }
 
+    /** Drops the reused icon views: they keep the icon size they were made with, so a new size needs new ones. */
+    public void resetIcons() { removeAllViews(); icons.clear(); }
+
     public void rebindIcons() {
         for (int i = 0; i < items.size() && i < icons.size(); i++) host.bindIcon(icons.get(i), items.get(i));
     }

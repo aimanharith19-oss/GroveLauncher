@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.76.1
+- Fixed: the app drawer's Icon size setting did nothing (the drawer reused icons made at the old size).
+
 ### What's new in 1.76.0
 - Edit icon & name from the home screen now changes it on the home screen only; tick "Also in the app drawer" to change it everywhere. Edits from the drawer still apply everywhere.
 - Settings › Home screen › "On top when they overlap": app icons or widgets drawn (and tapped) on top.

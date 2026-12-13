@@ -1540,6 +1540,8 @@ public class DrawerView extends FrameLayout {
 
     public void applyGrid() {
         probeH = -1;
+        grid.resetIcons(); // the icon size setting only reached icons made after it (the grid reuses its views)
+        if (peekGrid != null) peekGrid.resetIcons();
         post(new Runnable() { @Override public void run() { setInsets(lastTop, insetBottom); } });
         wave.setVisibility(Prefs.drawerAlphabet(getContext()) ? VISIBLE : GONE);
         refresh();
