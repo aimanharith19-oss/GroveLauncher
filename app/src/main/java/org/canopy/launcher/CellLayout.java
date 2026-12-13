@@ -47,6 +47,29 @@ public class CellLayout extends ViewGroup {
         setWillNotDraw(false);
         setClipChildren(false);
         setClipToPadding(false);
+        setChildrenDrawingOrderEnabled(true); // apps over widgets, or widgets over apps (Settings › Home screen)
+        widgetsOnTop = "widgets".equals(Prefs.sp(c).getString("home_on_top", "apps"));
+    }
+
+    private final boolean widgetsOnTop;
+    private int[] order;
+
+    @Override public void onViewAdded(View v) { super.onViewAdded(v); order = null; }
+    @Override public void onViewRemoved(View v) { super.onViewRemoved(v); order = null; }
+
+    /** Drawing (and touch) order: the chosen kind last, so it is drawn over the other and gets the tap first. */
+    @Override protected int getChildDrawingOrder(int count, int i) {
+        if (order == null || order.length != count) {
+            order = new int[count];
+            int k = 0;
+            for (int pass = 0; pass < 2; pass++)
+                for (int j = 0; j < count; j++) {
+                    boolean icon = getChildAt(j) instanceof IconView;
+                    boolean top = widgetsOnTop ? !icon : icon;
+                    if (top == (pass == 1)) order[k++] = j;
+                }
+        }
+        return i < order.length ? order[i] : i;
     }
 
     public void addItem(View v, int x, int y, int sx, int sy) {

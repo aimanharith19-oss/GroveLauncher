@@ -1265,7 +1265,7 @@ public class DrawerView extends FrameLayout {
                 DrawerGroups.Group g = (DrawerGroups.Group) o;
                 List<Drawable> previews = new ArrayList<>();
                 List<String> pkgs = new ArrayList<>();
-                for (AppInfo a : AppRepository.get(c).all()) if (g.apps.contains(a.key)) { previews.add(a.icon); pkgs.add(a.pkg()); }
+                for (AppInfo a : AppRepository.get(c).visible()) if (g.apps.contains(a.key)) { previews.add(a.icon); pkgs.add(a.pkg()); }
                 v.bindFolder(g.name, previews);
                 v.setBadgePackages(pkgs);
             }

@@ -152,7 +152,7 @@ final class SiteIcons {
     private static Bitmap image(String url) {
         try {
             byte[] b = bytes(url, 1_000_000);
-            return b == null ? null : BitmapFactory.decodeByteArray(b, 0, b.length);
+            return Ui.decodeCapped(b, 256);
         } catch (Throwable t) { return null; }
     }
 

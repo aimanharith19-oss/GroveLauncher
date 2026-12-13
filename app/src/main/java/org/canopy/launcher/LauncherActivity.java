@@ -699,6 +699,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (key.startsWith("search_") || "recent_searches".equals(key) || "anim_app_open".equals(key)
                 || "anim_home_enter".equals(key)) return;
         if ("pinned_target".equals(key) || "depth_blur".equals(key)) return;
+        if ("home_on_top".equals(key)) { bindAll(); return; } // pages are rebuilt with the new order
         if ("drawer_alphabet".equals(key)) { drawer.applyGrid(); drawer.refresh(); return; }
         if ("drawer_keyboard".equals(key) || "haptics".equals(key)) return;
         if ("main_page".equals(key)) { indicator.setup(workspace.getChildCount(), feed != null, defaultPage()); return; }
@@ -1127,7 +1128,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         switch (it.type) {
             case HomeItem.APP: {
                 AppInfo a = repo.find(it.component, it.serial);
-                return a != null ? a.icon : null;
+                if (a == null) return null;
+                Drawable own = homeIcon(a.key); // a home-screen-only icon, if you set one
+                return own != null ? own : a.icon;
             }
             case HomeItem.WEB: {
                 final String site = FeedPage.hostOf(it.component);
@@ -1159,7 +1162,32 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         return null;
     }
 
+    private final java.util.Map<String, Drawable> homeIcons = new java.util.HashMap<>();
+    private final Drawable NO_ICON = new android.graphics.drawable.ColorDrawable(0);
+
+    /** Home-screen-only icon for an app (cached: decoding it on every redraw was wasteful). */
+    private Drawable homeIcon(String appKey) {
+        Drawable d = homeIcons.get(appKey);
+        if (d == null) {
+            String k = IconEditor.homeKey(appKey);
+            d = IconEditor.hasIcon(this, k) ? IconEditor.icon(this, k) : null;
+            homeIcons.put(appKey, d == null ? NO_ICON : d);
+        }
+        return d == NO_ICON ? null : d;
+    }
+
+    /** A home-screen-only name or icon changed: redraw home (the drawer keeps the app's own). */
+    public void onHomeEdited() {
+        homeIcons.clear();
+        bindAll();
+    }
+
     public String labelFor(HomeItem it) {
+        if (it.type == HomeItem.APP) {
+            AppInfo a = repo.find(it.component, it.serial);
+            String own = a == null ? null : IconEditor.label(this, IconEditor.homeKey(a.key));
+            if (own != null) return own;
+        }
         if (it.type == HomeItem.SHORTCUT) {
             String own = IconEditor.label(this, IconEditor.shortcutKey(it.pkg, it.shortcutId, it.serial));
             if (own != null) return own;
@@ -1303,6 +1331,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             for (HomeItem ch : it.children) changed |= clearTitle(ch, cmp, app.serial);
         }
         if (changed) store.commit();
+        homeIcons.clear();
         repo.applyEdit(app.key); // the same icon everywhere (drawer, home, dock, folders), right away
     }
 
@@ -1313,6 +1342,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         return false;
     }
+
+    private static long parseSerial(String s) { try { return Long.parseLong(s); } catch (Exception e) { return -1; } }
 
     public void safeStart(Intent i) {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
@@ -1401,7 +1432,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     if (lx >= v.getLeft() && lx < v.getRight() && ly >= v.getTop() && ly < v.getBottom()
                             && v.getTag() instanceof HomeItem && ((HomeItem) v.getTag()).swipe != null) {
                         String[] sw = ((HomeItem) v.getTag()).swipe.split("#");
-                        AppInfo a = sw.length == 2 ? repo.find(sw[0], Long.parseLong(sw[1])) : null;
+                        AppInfo a = sw.length == 2 ? repo.find(sw[0], parseSerial(sw[1])) : null;
                         if (a != null) { repo.launch(a, v); return; }
                     }
                 }
@@ -2003,7 +2034,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (app != null) addShortcutEntries(app, v, entries);
         if (app != null && !Prefs.desktopLocked(this)) {
             entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() {
-                @Override public void run() { IconEditor.show(LauncherActivity.this, app); }
+                @Override public void run() {
+                    // from the home screen: home only, unless you tick "Also in the app drawer"
+                    if (item != null) IconEditor.showFromHome(LauncherActivity.this, app, iconFor(item), labelFor(item));
+                    else IconEditor.show(LauncherActivity.this, app);
+                }
             }));
         }
         if (app != null) {
@@ -2121,7 +2156,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private String swipeLabel(HomeItem it) {
         String[] sw = it.swipe.split("#");
-        AppInfo a = sw.length == 2 ? repo.find(sw[0], Long.parseLong(sw[1])) : null;
+        AppInfo a = sw.length == 2 ? repo.find(sw[0], parseSerial(sw[1])) : null;
         return a != null ? a.label : "app";
     }
 
@@ -2335,7 +2370,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 workspace.snapToPage(page + glanceOffset());
             }
         }));
-        entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() {
+        if (!Prefs.desktopLocked(this)) entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() { // (a locked layout can't be edited)
             @Override public void run() { editShortcut(e.pkg, e.id, e.serial, e.icon, e.title); }
         }));
         entries.add(new MenuEntry(R.drawable.ic_close, "Remove from drawer", new Runnable() {
@@ -3390,6 +3425,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 if (IconEditor.saveImageIcon(this, pendingIconKey, data.getData())) {
                     if (FeedPage.PROFILE_KEY.equals(pendingIconKey)) { if (feed != null) feed.refresh(); }
                     else if (pendingIconKey.startsWith("sc:")) onShortcutEdited();
+                    else if (pendingIconKey.startsWith("home:")) onHomeEdited();
                     else repo.applyEdit(pendingIconKey);
                 }
                 else Ui.toast(this, "Couldn't use that image");

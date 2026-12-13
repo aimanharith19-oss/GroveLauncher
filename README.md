@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.76.0
+- Edit icon & name from the home screen now changes it on the home screen only; tick "Also in the app drawer" to change it everywhere. Edits from the drawer still apply everywhere.
+- Settings › Home screen › "On top when they overlap": app icons or widgets drawn (and tapped) on top.
+- Fixed loopholes: the feed now talks only to the real Grove Notes, GroveMedia, Grove Guard and Grove Browser (another app claiming their provider names could receive your notes and tasks or feed fake data); web pages can no longer crash the launcher with an oversized artwork or site icon, or pass file access through app links; hidden apps no longer show inside drawer folders; drawer shortcuts can't be edited when the layout is locked.
+- Fixed: a malformed swipe-up action could crash the home screen.
+
 ### What's new in 1.75.2
 - App shortcuts on the home screen and in the drawer: "Edit icon & name" — rename them and change their icon (icon pack, an image, or back to default). The same name and icon show in both places.
 - Long-press options show their names under the icons, with Edit first, so "Edit / rename" is easy to find.

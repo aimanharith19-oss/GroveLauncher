@@ -525,6 +525,10 @@ final class FeedWeb {
                     i.addCategory(Intent.CATEGORY_BROWSABLE);
                     i.setComponent(null);
                     i.setSelector(null);
+                    // a page can't hand itself access to the launcher's files through the intent it builds
+                    i.setFlags(i.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION));
+                    if (i.getData() != null && "file".equals(i.getData().getScheme())) return true;
                     cur(a).safeStart(i);
                 } catch (Exception ignored) { }
                 return true;

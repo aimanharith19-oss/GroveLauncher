@@ -29,7 +29,7 @@ final class GroveNotesLink {
     static volatile long ownWrite;
 
     static boolean on(Context c) {
-        try { return c.getPackageManager().resolveContentProvider("org.grove.notes.provider", 0) != null; } catch (Exception e) { return false; }
+        return Ui.groveProvider(c, "org.grove.notes.provider", PKG); // only the real Grove Notes gets your notes
     }
 
     /** Grove Notes changed something: redraw the feed's cards. */

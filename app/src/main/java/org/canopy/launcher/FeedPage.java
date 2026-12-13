@@ -2466,6 +2466,7 @@ public class FeedPage extends LinearLayout {
 
     private android.content.ContentValues guardQuery(Uri uri) {
         android.database.Cursor cur = null;
+        if (!Ui.groveProvider(getContext(), uri.getAuthority(), GUARD)) return null;
         try {
             cur = getContext().getContentResolver().query(uri, null, null, null, null);
             if (cur == null || !cur.moveToFirst()) return null;
@@ -2591,6 +2592,7 @@ public class FeedPage extends LinearLayout {
 
     private android.content.ContentValues queryRow(Uri uri, String selection) {
         android.database.Cursor cur = null;
+        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "GroveMedia isn't installed"; return null; }
         try {
             cur = getContext().getContentResolver().query(uri, null, selection, null, null);
             if (cur == null) { lastQueryError = "GroveMedia didn't answer (no provider found)"; return null; }
@@ -3169,7 +3171,7 @@ public class FeedPage extends LinearLayout {
                     if (artist != null) {
                         java.io.File f = MusicArt.artistFile(c, artist);
                         if (!f.exists()) { // GroveMedia's own artist photo first
-                            try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
+                            if (Ui.groveProvider(c, MEDIA_STATS.getAuthority(), MEDIA)) try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
                                 if (cur != null && cur.moveToFirst()) MusicArt.keep(f, loadArt(cur.getString(0)));
                             } catch (Throwable ignored) { }
                         }

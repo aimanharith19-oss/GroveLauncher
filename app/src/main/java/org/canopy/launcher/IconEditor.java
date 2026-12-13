@@ -185,6 +185,32 @@ public final class IconEditor {
         show(L, "Edit app", app.key, app.icon, app.label, app.component, new Runnable() { @Override public void run() { L.onAppEdited(app); } });
     }
 
+    /** The key for an app's home-screen-only name and icon (the drawer keeps the app's own). */
+    public static String homeKey(String appKey) { return "home:" + appKey; }
+
+    /**
+     * Edit from the home screen: by default the new name and icon show on the home screen only;
+     * "Also in the app drawer" makes it the app's name and icon everywhere.
+     */
+    public static void showFromHome(final LauncherActivity L, final AppInfo app, Drawable shown, String shownLabel) {
+        final boolean[] everywhere = {false};
+        scope = everywhere;
+        show(L, "Edit app", homeKey(app.key), shown, shownLabel, app.component, new Runnable() {
+            @Override public void run() {
+                if (everywhere[0]) { // the app's own name and icon now: drop any home-only ones so home shows them too
+                    setLabel(L, homeKey(app.key), null);
+                    resetIcon(L, homeKey(app.key));
+                    L.onAppEdited(app);
+                }
+                L.onHomeEdited();
+            }
+        });
+        scope = null;
+    }
+
+    /** Set only while a home-screen edit dialog is being built: its "also in the drawer" switch writes here. */
+    private static boolean[] scope;
+
     /** Rename and re-icon anything with a key: an app, or a shortcut on home / in the drawer ({@code comp} ranks icon-pack matches). */
     public static void show(final LauncherActivity L, String title, final String key, Drawable icon, final String label,
                             final android.content.ComponentName comp, final Runnable changed) {
@@ -209,30 +235,49 @@ public final class IconEditor {
         name.setText(label(L, key) != null ? label(L, key) : label);
         name.setSelectAllOnFocus(true);
         box.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        final boolean[] everywhere = scope;
+        final String appKey = key.startsWith("home:") ? key.substring(5) : null;
+        final android.widget.CheckBox also = everywhere == null ? null : new android.widget.CheckBox(L);
+        if (also != null) {
+            also.setText("Also in the app drawer");
+            also.setTextColor(pal.text);
+            also.setButtonTintList(android.content.res.ColorStateList.valueOf(pal.accent));
+            also.setChecked(false);
+            also.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean on) { everywhere[0] = on; }
+            });
+            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, -2);
+            alp.topMargin = Ui.dp(L, 4);
+            box.addView(also, alp);
+        }
 
         final android.app.AlertDialog dlg = Ui.dialog(L).setTitle(title).setView(box)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        setLabel(L, key, name.getText().toString());
+                        setLabel(L, pick(key, appKey, everywhere), name.getText().toString());
                         changed.run();
                     }
                 })
                 .setNeutralButton("Reset", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        setLabel(L, key, null);
-                        resetIcon(L, key);
+                        setLabel(L, pick(key, appKey, everywhere), null);
+                        resetIcon(L, pick(key, appKey, everywhere));
                         changed.run();
                     }
                 })
                 .setNegativeButton("Cancel", null).create();
         iv.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                setLabel(L, key, name.getText().toString());
+                setLabel(L, pick(key, appKey, everywhere), name.getText().toString());
                 dlg.dismiss();
-                chooseSource(L, key, label, comp, changed);
+                chooseSource(L, pick(key, appKey, everywhere), label, comp, changed);
             }
         });
         dlg.show();
+    }
+
+    private static String pick(String key, String appKey, boolean[] everywhere) {
+        return everywhere != null && everywhere[0] && appKey != null ? appKey : key;
     }
 
     private static void chooseSource(final LauncherActivity L, final String key, final String label, final android.content.ComponentName comp, final Runnable changed) {

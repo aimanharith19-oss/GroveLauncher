@@ -100,6 +100,7 @@ final class WebHistory {
         if (!browserInstalled(c)) return "Grove Browser isn't installed";
         try {
             Uri u = Uri.parse(AUTH);
+            if (!Ui.groveProvider(c, u.getAuthority(), BROWSER_PKG)) return "Grove Browser isn't installed";
             Bundle got = c.getContentResolver().call(u, "get", null, null);
             if (got == null) return "Update Grove Browser to link it";
             load(c);

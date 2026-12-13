@@ -543,4 +543,44 @@ public final class Ui {
         if (!p.night) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         w.getDecorView().setSystemUiVisibility(flags);
     }
+
+    /**
+     * Decodes a downloaded picture safely: a tiny file can declare a 30 000 × 30 000 image, which ran the
+     * launcher out of memory (any web page could do this through its media artwork). Scaled to at most {@code maxPx}.
+     */
+    static android.graphics.Bitmap decodeCapped(byte[] b, int maxPx) {
+        if (b == null || b.length == 0) return null;
+        try {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int s = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= maxPx) s *= 2;
+            o = new android.graphics.BitmapFactory.Options();
+            o.inSampleSize = s;
+            return android.graphics.BitmapFactory.decodeByteArray(b, 0, b.length, o);
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Reads at most {@code max} bytes from a stream (a page can't feed the launcher an endless file). */
+    static byte[] readCapped(java.io.InputStream in, int max) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); if (out.size() > max) return null; }
+        return out.toByteArray();
+    }
+
+    /**
+     * True only when {@code authority} belongs to the real Grove app {@code pkg}. Another app could claim the
+     * same provider name (none of these are protected by a shared signature), and would then be sent your notes,
+     * tasks or history, or feed the feed made-up data.
+     */
+    static boolean groveProvider(Context c, String authority, String pkg) {
+        try {
+            android.content.pm.ProviderInfo pi = c.getPackageManager().resolveContentProvider(authority, 0);
+            return pi != null && pkg.equals(pi.packageName);
+        } catch (Exception e) { return false; }
+    }
 }

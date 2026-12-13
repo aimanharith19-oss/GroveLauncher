@@ -39,7 +39,7 @@ public class FolderView extends FrameLayout {
         this.folder = folder;
         this.drawerGroup = group;
         if (folder != null) entries.addAll(folder.children);
-        else for (AppInfo a : AppRepository.get(launcher).all()) if (group.apps.contains(a.key)) entries.add(a);
+        else for (AppInfo a : AppRepository.get(launcher).visible()) if (group.apps.contains(a.key)) entries.add(a);
         Ui.Palette pal = Ui.palette(launcher);
         setBackgroundColor(0x55000000);
         setClickable(true);

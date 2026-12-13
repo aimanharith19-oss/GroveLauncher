@@ -419,6 +419,7 @@ public class SettingsActivity extends Activity {
         toggle("Show icon labels", "show_labels", true);
         choice("Search bar", "search_bar", new String[]{"bottom", "top", "none"}, new String[]{"Above the dock", "Top of screen", "Hidden"}, "bottom");
         toggle("Page indicator", "page_indicator", true);
+        choice("On top when they overlap", "home_on_top", new String[]{"apps", "widgets"}, new String[]{"App icons", "Widgets"}, "apps");
         if (more()) {
             final int pages = HomeStore.get(this).pageCount();
             String[] pageLabels = new String[pages];

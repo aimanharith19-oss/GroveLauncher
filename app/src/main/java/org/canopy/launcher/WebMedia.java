@@ -127,8 +127,7 @@ final class WebMedia {
                     con.setConnectTimeout(8000);
                     con.setReadTimeout(10000);
                     InputStream in = con.getInputStream();
-                    BitmapFactory.Options o = new BitmapFactory.Options();
-                    b = BitmapFactory.decodeStream(in, null, o);
+                    b = Ui.decodeCapped(Ui.readCapped(in, 4 << 20), 512); // a page's artwork: size-checked first
                     in.close();
                     if (b != null && Math.max(b.getWidth(), b.getHeight()) > 512) {
                         float k = 512f / Math.max(b.getWidth(), b.getHeight());
