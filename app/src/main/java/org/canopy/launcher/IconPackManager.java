@@ -103,7 +103,7 @@ public final class IconPackManager {
             final int size = 192;
             Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(out);
-            Bitmap back = backs.get(Math.abs(key.hashCode()) % backs.size());
+            Bitmap back = backs.get(Math.floorMod(key.hashCode(), backs.size())) /* abs() of MIN_VALUE stays negative: a crash */;
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
             c.drawBitmap(Bitmap.createScaledBitmap(back, size, size, true), 0, 0, p);
             int inner = Math.round(size * scale);

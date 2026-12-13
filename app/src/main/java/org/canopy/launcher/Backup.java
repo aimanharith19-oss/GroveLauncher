@@ -79,9 +79,7 @@ final class Backup {
                 File dst = new File(dir, name);
                 File parent = dst.getParentFile();
                 if (parent != null) parent.mkdirs();
-                FileOutputStream fo = new FileOutputStream(dst);
-                fo.write(f.getValue());
-                fo.close();
+                try (FileOutputStream fo = new FileOutputStream(dst)) { fo.write(f.getValue()); } // closed even when a write fails
             }
             HomeStore.get(c).importJson(o.getJSONObject("home").toString());
             return true;

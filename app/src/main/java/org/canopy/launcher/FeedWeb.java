@@ -501,7 +501,7 @@ final class FeedWeb {
                 Uri u = r.getUrl();
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
                 boolean gesture = r.hasGesture();
-                String h = u.getHost() == null ? "" : u.getHost().toLowerCase();
+                String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT); // (a Turkish phone lower-cased "I" differently)
                 // "Open in app" links (Reddit's reddit.app.link and other app-link redirectors): stay in the browser
                 if (blockPopups(a) && (h.endsWith(".app.link") || h.equals("app.link") || h.endsWith(".onelink.me")
                         || (!gesture && h.endsWith("play.google.com")))) {

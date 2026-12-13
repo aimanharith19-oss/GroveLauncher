@@ -28,6 +28,10 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.76.2 — SpotBugs scan
+- Fixed (found by SpotBugs): two rare crashes when a name's hash was the lowest possible number (icon-pack backgrounds, settings icon tones); the home layout and backup restore now always close their files, even when a write fails; web-link checks no longer depend on the phone's language.
+- Cleanups: unused code and a duplicated message removed. Remaining SpotBugs notes are style (empty catch blocks on purpose, anonymous classes, Android-style public fields), not bugs.
+
 ### What's new in 1.76.1
 - Fixed: the app drawer's Icon size setting did nothing (the drawer reused icons made at the old size).
 

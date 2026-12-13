@@ -304,7 +304,7 @@ public final class Ui {
         else if (n.matches(".*(globe|wifi|dns|net|cloud|link|web|feed|search|shortcut).*")) f = 1;
         else if (n.matches(".*(batt|bolt|warn|bell|clock|history|time|motion|gesture|refresh|backup).*")) f = 3;
         else if (n.matches(".*(shield|check|scan|safe|home|apps|dock|widgets|folder|resize).*")) f = 0;
-        else f = Math.abs(n.hashCode()) % 5;
+        else f = Math.floorMod(n.hashCode(), 5); // (abs() of MIN_VALUE stays negative)
         return TONES[f];
     }
 

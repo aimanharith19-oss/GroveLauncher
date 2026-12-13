@@ -1902,10 +1902,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** The option icons with their names: one pill of 4 + "More", or (expanded) all of them in rows of 4. */
     private void addOptionPills(final LinearLayout box, final Ui.Palette pal, final List<MenuEntry> opts, boolean collapsed) {
-        int btn = Ui.dp(this, 36), ip = Ui.dp(this, 9);
         int perRow = 4;
         int shown = collapsed ? 3 : opts.size();
-        final List<View> added = new ArrayList<>();
         for (int i = 0; i < shown; i += perRow) {
             LinearLayout pill = new LinearLayout(this);
             pill.setGravity(Gravity.CENTER);
@@ -1930,7 +1928,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
             if (box.getChildCount() > 0) plp.topMargin = i == 0 ? Ui.dp(this, 9) : Ui.dp(this, 3);
             box.addView(pill, plp);
-            added.add(pill);
         }
     }
 

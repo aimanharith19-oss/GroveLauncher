@@ -918,7 +918,7 @@ public class SettingsActivity extends Activity {
 
     private String groupSummary(boolean tabs) {
         int n = (tabs ? DrawerGroups.tabs(this) : DrawerGroups.folders(this)).size();
-        if (n == 0) return tabs ? "None \u2014 tap to create, or use + in the drawer" : "None \u2014 tap to create, or use + in the drawer";
+        if (n == 0) return "None \u2014 tap to create, or use + in the drawer";
         return n + (tabs ? (n == 1 ? " tab" : " tabs") : (n == 1 ? " folder" : " folders"));
     }
 

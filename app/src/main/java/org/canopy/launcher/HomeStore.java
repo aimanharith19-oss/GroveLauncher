@@ -97,9 +97,7 @@ public final class HomeStore {
                 synchronized (HomeStore.class) {
                     try {
                         File tmp = new File(file.getPath() + ".tmp");
-                        OutputStream out = new FileOutputStream(tmp);
-                        out.write(json.getBytes(StandardCharsets.UTF_8));
-                        out.close();
+                        try (OutputStream out = new FileOutputStream(tmp)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
                         if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file); }
                     } catch (Exception ignored) { }
                 }
