@@ -103,7 +103,7 @@ final class NotifArchive {
                         }
                         export(c, all);
                     } catch (Throwable ignored) { }
-                    all.delete();
+                    CrashLog.fileStep(all.delete(), "delete");
                 }
                 if (done != null) App.MAIN.post(done);
             }
@@ -160,14 +160,14 @@ final class NotifArchive {
             bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
             bm.recycle();
             return o.toByteArray();
-        } catch (Throwable t) { return null; }
+        } catch (Throwable t) { CrashLog.quiet(t); return new byte[0]; }
     }
 
     /** Writes the whole archive out as an .xlsx (a zip of small XML files) into Documents/Grove, each row with its app's icon. */
     private static void export(Context c) { export(c, file(c)); }
 
     private static void export(Context c, File f) {
-        if (!f.exists()) { try { f.createNewFile(); } catch (Exception e) { return; } } // nothing archived yet: still write the (empty) spreadsheet so it can be found
+        if (!f.exists()) { try { f.createNewFile(); } catch (java.io.IOException e) { CrashLog.quiet(e); return; } } // nothing archived yet: still write the (empty) spreadsheet so it can be found
         File tmp = new File(c.getCacheDir(), "notification_archive.xlsx");
         try {
             PackageManager pm = c.getPackageManager();
@@ -185,14 +185,14 @@ final class NotifArchive {
                 seen++;
                 if (!iconIdx.containsKey(p[1])) {
                     byte[] png = icon(pm, p[1]);
-                    if (png == null) { iconIdx.put(p[1], -1); continue; }
+                    if (png.length == 0) { iconIdx.put(p[1], -1); continue; }
                     iconIdx.put(p[1], pngs.size());
                     pngs.add(png);
                 }
             }
             }
             boolean pics = !pngs.isEmpty();
-            ZipOutputStream z = new ZipOutputStream(new FileOutputStream(tmp));
+            try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(tmp))) { // closed even when something fails
             put(z, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
                     + "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
                     + "<Default Extension=\"png\" ContentType=\"image/png\"/>"
@@ -214,8 +214,7 @@ final class NotifArchive {
                     + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing1.xml\"/></Relationships>");
             // sheet
             z.putNextEntry(new ZipEntry("xl/worksheets/sheet1.xml"));
-            Writer w = new OutputStreamWriter(z, "UTF-8");
-            w.write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
+            zw(z, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" "
                     + "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"
                     + "<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>"
                     + "<cols><col min=\"1\" max=\"1\" width=\"7\" customWidth=\"1\"/><col min=\"2\" max=\"2\" width=\"18\" customWidth=\"1\"/><col min=\"3\" max=\"3\" width=\"22\" customWidth=\"1\"/>"
@@ -224,7 +223,7 @@ final class NotifArchive {
             b.append("<row r=\"1\">");
             cell(b, "A1", "Icon"); cell(b, "B1", "Date & time"); cell(b, "C1", "App"); cell(b, "D1", "Title"); cell(b, "E1", "Text"); cell(b, "F1", "Package");
             b.append("</row>");
-            w.write(b.toString());
+            zw(z, b.toString());
             StringBuilder dr = new StringBuilder();
             int r = 1;
             Date d = new Date();
@@ -245,12 +244,11 @@ final class NotifArchive {
                 cell(b, "B" + r, fmt.format(d)); cell(b, "C" + r, label(pm, labels, p[1])); cell(b, "D" + r, unesc(p[2]));
                 cell(b, "E" + r, unesc(p[3])); cell(b, "F" + r, p[1]);
                 b.append("</row>");
-                w.write(b.toString());
+                zw(z, b.toString());
                 if (has) { rowIcon.add(r); rowIcon.add(ix); }
             }
             }
-            w.write("</sheetData>" + (pics ? "<drawing r:id=\"rId1\"/>" : "") + "</worksheet>");
-            w.flush();
+            zw(z, "</sheetData>" + (pics ? "<drawing r:id=\"rId1\"/>" : "") + "</worksheet>");
             z.closeEntry();
             if (pics) {
                 // one picture per row, all pointing at the app's single image file
@@ -260,8 +258,7 @@ final class NotifArchive {
                 rels.append("</Relationships>");
                 put(z, "xl/drawings/_rels/drawing1.xml.rels", rels.toString());
                 z.putNextEntry(new ZipEntry("xl/drawings/drawing1.xml"));
-                Writer dw = new OutputStreamWriter(z, "UTF-8");
-                dw.write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" "
+                zw(z, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" "
                         + "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
                 int id = 1;
                 for (int k = 0; k < rowIcon.size(); k += 2) {
@@ -271,18 +268,20 @@ final class NotifArchive {
                             .append("\" name=\"i").append(id).append("\"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId").append(rowIcon.get(k + 1) + 1)
                             .append("\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"333375\" cy=\"333375\"/></a:xfrm>")
                             .append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>");
-                    dw.write(dr.toString());
+                    zw(z, dr.toString());
                 }
-                dw.write("</xdr:wsDr>");
-                dw.flush();
+                zw(z, "</xdr:wsDr>");
                 z.closeEntry();
             }
-            z.close();
+            }
             save(c, tmp);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) { CrashLog.quiet(t);
         } finally { //noinspection ResultOfMethodCallIgnored
-            tmp.delete(); }
+            CrashLog.fileStep(tmp.delete(), "delete"); }
     }
+
+    /** Writes text into the open zip entry as UTF-8. */
+    private static void zw(ZipOutputStream z, String text) throws java.io.IOException { z.write(text.getBytes("UTF-8")); }
 
     private static void put(ZipOutputStream z, String name, String text) throws Exception {
         z.putNextEntry(new ZipEntry(name));
@@ -312,9 +311,9 @@ final class NotifArchive {
                 while (q != null && q.moveToNext()) {
                     Uri u = android.content.ContentUris.withAppendedId(tbl, q.getLong(0));
                     if (target == null) target = u;
-                    else try { cr.delete(u, null, null); } catch (Exception ignored) { } // an extra copy of ours
+                    else try { cr.delete(u, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); } // an extra copy of ours
                 }
-            } catch (Exception ignored) {
+            } catch (RuntimeException ignored) {
             } finally { if (q != null) q.close(); }
             try {
                 if (target == null) {
@@ -328,7 +327,7 @@ final class NotifArchive {
                     o = cr.openOutputStream(target, "wt");
                     sp.edit().putString("notif_xlsx_uri", target.toString()).apply();
                 }
-            } catch (Exception ignored) { o = null; }
+            } catch (RuntimeException ignored) { o = null; }
         }
         if (o == null) { // fallback: Android/data/org.canopy.launcher/files/Documents
             File dir = c.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS);

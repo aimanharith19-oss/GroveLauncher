@@ -25,9 +25,9 @@ import java.util.Map;
  */
 public class DrawerGrid extends ViewGroup {
     public static final class W {
-        public int id, col, row, sx, sy;
+        int id, col, row, sx, sy;
         /** Drawer tab it lives on: "all", "personal", "work" or "t" + tab id. */
-        public String tab = "all";
+        String tab = "all";
     }
 
     public interface Host {
@@ -78,7 +78,7 @@ public class DrawerGrid extends ViewGroup {
         touchR = Ui.dp(c, 34);
     }
 
-    public void setData(List<Object> items, List<W> widgets, int cols, int cellH) {
+    void setData(List<Object> items, List<W> widgets, int cols, int cellH) {
         this.items = items;
         this.widgets = widgets;
         this.cols = Math.max(1, cols);
@@ -119,7 +119,7 @@ public class DrawerGrid extends ViewGroup {
         for (int i = 0; i < items.size() && i < icons.size(); i++) host.bindIcon(icons.get(i), items.get(i));
     }
 
-    public List<W> widgets() { return widgets; }
+    List<W> widgets() { return widgets; }
     public int cellHeight() { return cellH; }
 
     /** Top (in grid pixels) of the row holding item i, for the A–Z scrubber. */

@@ -49,7 +49,7 @@ public final class AppRepository {
         @Override public void run() { reload(); }
     };
 
-    public static synchronized AppRepository get(Context c) {
+    static synchronized AppRepository get(Context c) {
         if (sInstance == null) sInstance = new AppRepository(c.getApplicationContext());
         return sInstance;
     }
@@ -75,7 +75,7 @@ public final class AppRepository {
 
     public LauncherApps launcherApps() { return la; }
     public boolean isLoaded() { return loaded; }
-    public List<AppInfo> all() { return apps; }
+    List<AppInfo> all() { return apps; }
 
     public void addListener(Listener l) { if (!listeners.contains(l)) listeners.add(l); }
     public void removeListener(Listener l) { listeners.remove(l); }
@@ -140,9 +140,7 @@ public final class AppRepository {
         }
         final Collator col = Collator.getInstance();
         col.setStrength(Collator.PRIMARY);
-        Collections.sort(out, new Comparator<AppInfo>() {
-            @Override public int compare(AppInfo x, AppInfo y) { return col.compare(x.label, y.label); }
-        });
+        Collections.sort(out, detached1(col));
         return out;
     }
 
@@ -198,9 +196,7 @@ public final class AppRepository {
         List<AppInfo> list = visible();
         final Map<String, Integer> counts = new HashMap<>();
         for (AppInfo a : list) counts.put(a.key, usage.getInt(a.key, 0));
-        Collections.sort(list, new Comparator<AppInfo>() {
-            @Override public int compare(AppInfo x, AppInfo y) { return counts.get(y.key) - counts.get(x.key); }
-        });
+        Collections.sort(list, detached2(counts));
         List<AppInfo> out = new ArrayList<>();
         for (AppInfo a : list) {
             if (out.size() >= n || counts.get(a.key) == 0) break;
@@ -233,16 +229,11 @@ public final class AppRepository {
             default: return;
         }
         // put the icon back once the app has opened
-        App.MAIN.postDelayed(new Runnable() {
-            @Override public void run() {
-                v.animate().cancel();
-                v.setScaleX(1f); v.setScaleY(1f); v.setAlpha(1f); v.setTranslationY(0f);
-            }
-        }, 650);
+        App.MAIN.postDelayed(detached3(v), 650);
     }
 
     /** True while the launcher shares the screen with another app: apps then open in its half. */
-    public volatile boolean adjacent;
+    volatile boolean adjacent;
 
     /** Start an app next to the current one (split screen). False if it couldn't be done that way. */
     public boolean launchAdjacent(AppInfo a) {
@@ -255,7 +246,7 @@ public final class AppRepository {
             ctx.startActivity(i);
             usage.edit().putInt(a.key, usage.getInt(a.key, 0) + 1).apply();
             return true;
-        } catch (Exception e) { return false; }
+        } catch (RuntimeException e) { return false; }
     }
 
     public void launch(AppInfo a, View from) {
@@ -284,5 +275,29 @@ public final class AppRepository {
         } catch (Exception e) {
             Ui.toast(ctx, "Can't open " + a.label);
         }
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<AppInfo> detached1(final Collator col) {
+        return new Comparator<AppInfo>() {
+            @Override public int compare(AppInfo x, AppInfo y) { return col.compare(x.label, y.label); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<AppInfo> detached2(final Map<String, Integer> counts) {
+        return new Comparator<AppInfo>() {
+            @Override public int compare(AppInfo x, AppInfo y) { return counts.get(y.key) - counts.get(x.key); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached3(final View v) {
+        return new Runnable() {
+            @Override public void run() {
+                v.animate().cancel();
+                v.setScaleX(1f); v.setScaleY(1f); v.setAlpha(1f); v.setTranslationY(0f);
+            }
+        };
     }
 }

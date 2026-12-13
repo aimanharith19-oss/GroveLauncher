@@ -78,7 +78,7 @@ final class Backup {
                 if (name.contains("..")) continue;
                 File dst = new File(dir, name);
                 File parent = dst.getParentFile();
-                if (parent != null) parent.mkdirs();
+                if (parent != null) CrashLog.fileStep(parent.mkdirs(), "mkdirs");
                 try (FileOutputStream fo = new FileOutputStream(dst)) { fo.write(f.getValue()); } // closed even when a write fails
             }
             HomeStore.get(c).importJson(o.getJSONObject("home").toString());

@@ -15,11 +15,11 @@ import java.util.List;
 /** User-made app drawer tabs and drawer folders (Nova "drawer groups"). Stored locally as JSON. */
 public final class DrawerGroups {
     public static final class Group {
-        public long id;
-        public String name;
-        public final List<String> apps = new ArrayList<>();
+        long id;
+        String name;
+        final List<String> apps = new ArrayList<>();
         /** Folders only: the drawer tab it lives in (0 = the All tab). */
-        public long tab;
+        long tab;
     }
 
     /** The folders shown in one drawer tab (0 = All). */
@@ -66,7 +66,7 @@ public final class DrawerGroups {
             }
             r.put(kind, a);
             Prefs.sp(c).edit().putString("drawer_groups", r.toString()).apply();
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
     }
 
     public static List<Group> tabs(Context c) { return read(c, "tabs"); }

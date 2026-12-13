@@ -39,9 +39,9 @@ public final class MusicHistory {
     private MusicHistory() { }
 
     public static final class Track {
-        public String key, title, artist, pkg;
-        public int plays;
-        public long last;
+        String key = "", title = "", artist = "", pkg = "";
+        int plays;
+        long last;
     }
 
     public interface Listener { void onMusicChanged(); }
@@ -258,7 +258,7 @@ public final class MusicHistory {
     private static String lastSig;
 
     /** What's playing (or paused) right now, if any. */
-    public static MediaController current() { return current; }
+    static MediaController current() { return current; }
 
     // ------------------------------------------------------------------ history
 
@@ -290,14 +290,14 @@ public final class MusicHistory {
             @Override public void run() {
                 try {
                     //noinspection ResultOfMethodCallIgnored
-                    f.getParentFile().mkdirs();
+                    CrashLog.fileStep(f.getParentFile().mkdirs(), "mkdirs");
                     File tmp = new File(f.getPath() + ".tmp");
                     try (FileOutputStream o = new FileOutputStream(tmp)) { // closed even when something fails
                     out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, o);
                     }
                     //noinspection ResultOfMethodCallIgnored
-                    tmp.renameTo(f);
-                } catch (Exception ignored) { }
+                    CrashLog.fileStep(tmp.renameTo(f), "renameTo");
+                } catch (java.io.IOException | RuntimeException ignored) { }
             }
         });
     }
@@ -305,7 +305,7 @@ public final class MusicHistory {
     private static void deleteArt(Context c) {
         File[] fs = new File(c.getFilesDir(), "music_art").listFiles();
         if (fs != null) for (File f : fs) //noinspection ResultOfMethodCallIgnored
-            f.delete();
+            CrashLog.fileStep(f.delete(), "delete");
     }
 
     private static synchronized void load() {
@@ -328,12 +328,12 @@ public final class MusicHistory {
                 tracks.put(t.key, t);
             }
             }
-        } catch (Exception ignored) { }
+        } catch (java.io.IOException | RuntimeException ignored) { }
         if (dropped) save();
     }
 
     /** Lets the feed read the history even before the notification listener has started. */
-    public static void ensureLoaded(Context c) {
+    public static synchronized void ensureLoaded(Context c) {
         if (app == null) app = c.getApplicationContext();
         load();
     }
@@ -361,7 +361,7 @@ public final class MusicHistory {
             for (Track x : tracks.values()) if (worst == null || x.plays < worst.plays || (x.plays == worst.plays && x.last < worst.last)) worst = x;
             tracks.remove(worst.key);
             //noinspection ResultOfMethodCallIgnored
-            artFile(app, worst.key).delete();
+            CrashLog.fileStep(artFile(app, worst.key).delete(), "delete");
         }
         save();
         notifyListeners();
@@ -381,8 +381,8 @@ public final class MusicHistory {
                     for (Track t : copy) w.write(t.key + "\t" + t.title + "\t" + t.artist + "\t" + t.pkg + "\t" + t.plays + "\t" + t.last + "\n");
                     }
                     //noinspection ResultOfMethodCallIgnored
-                    tmp.renameTo(f);
-                } catch (Exception ignored) { }
+                    CrashLog.fileStep(tmp.renameTo(f), "renameTo");
+                } catch (java.io.IOException | RuntimeException ignored) { }
             }
         });
     }
@@ -392,7 +392,7 @@ public final class MusicHistory {
         tracks.clear();
         lastCounted = null;
         //noinspection ResultOfMethodCallIgnored
-        file(c).delete();
+        CrashLog.fileStep(file(c).delete(), "delete");
         deleteArt(c);
         notifyListeners();
     }

@@ -36,7 +36,7 @@ import java.util.Map;
  * Full-screen widget page in the style of Nova: search at the top, widgets grouped by app,
  * tap an app to expand its widgets with previews and sizes, tap a widget to add it, or pull it out and drop it where you want it.
  */
-public class WidgetPickerView extends FrameLayout {
+public final class WidgetPickerView extends FrameLayout {
     public interface Callback {
         void onWidgetPicked(AppWidgetProviderInfo info);
         void onPickerClosed();
@@ -59,7 +59,7 @@ public class WidgetPickerView extends FrameLayout {
     private String expanded;
     private final int[] cell;
 
-    public WidgetPickerView(Context c, Callback cb, int[] cellSize, String title) {
+    WidgetPickerView(Context c, Callback cb, int[] cellSize, String title) {
         super(c);
         this.cb = cb;
         this.cell = cellSize;
@@ -102,13 +102,7 @@ public class WidgetPickerView extends FrameLayout {
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         // Like the app drawer: the list runs under the navigation bar instead of stopping above it.
         final ScrollView fs = scroll;
-        col.setOnApplyWindowInsetsListener(new OnApplyWindowInsetsListener() {
-            @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
-                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), 0);
-                fs.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
-                return in;
-            }
-        });
+        col.setOnApplyWindowInsetsListener(detached1(fs));
         col.requestApplyInsets();
 
         load(c);
@@ -133,7 +127,7 @@ public class WidgetPickerView extends FrameLayout {
                 try {
                     g.name = String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
                     g.icon = pm.getApplicationIcon(pkg);
-                } catch (Exception e) { g.name = pkg; }
+                } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) { g.name = pkg; }
                 byPkg.put(pkg, g);
             }
             g.widgets.add(i);
@@ -142,9 +136,7 @@ public class WidgetPickerView extends FrameLayout {
         groups.addAll(byPkg.values());
         final Collator col = Collator.getInstance();
         col.setStrength(Collator.PRIMARY);
-        Collections.sort(groups, new Comparator<Group>() {
-            @Override public int compare(Group a, Group b) { return col.compare(a.name, b.name); }
-        });
+        Collections.sort(groups, detached2(col));
     }
 
     private void render() {
@@ -212,8 +204,8 @@ public class WidgetPickerView extends FrameLayout {
                     ImageView prev = new ImageView(c);
                     prev.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     Drawable d = null;
-                    try { d = info.loadPreviewImage(c, density); } catch (Exception ignored) { }
-                    if (d == null) try { d = info.loadIcon(c, density); } catch (Exception ignored) { }
+                    try { d = info.loadPreviewImage(c, density); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+                    if (d == null) try { d = info.loadIcon(c, density); } catch (RuntimeException e) { CrashLog.quiet(e); }
                     prev.setImageDrawable(d);
                     w.addView(prev, new LinearLayout.LayoutParams(Ui.dp(c, 150), Ui.dp(c, 110)));
                     TextView l = Ui.text(c, labels.get(info), 13, pal.text);
@@ -261,5 +253,23 @@ public class WidgetPickerView extends FrameLayout {
                     }
                 }).start();
         cb.onPickerClosed();
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnApplyWindowInsetsListener detached1(final ScrollView fs) {
+        return new OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), 0);
+                fs.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
+                return in;
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<Group> detached2(final Collator col) {
+        return new Comparator<Group>() {
+            @Override public int compare(Group a, Group b) { return col.compare(a.name, b.name); }
+        };
     }
 }

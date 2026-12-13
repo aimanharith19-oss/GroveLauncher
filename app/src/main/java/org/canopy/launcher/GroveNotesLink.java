@@ -70,7 +70,7 @@ final class GroveNotesLink {
                 LAST_NOTIFY.put(n.key, n.notify);
                 out.add(n);
             }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         return out;
     }
 
@@ -83,7 +83,7 @@ final class GroveNotesLink {
             Boolean ln = LAST_NOTIFY.get(n.key);
             if (ln == null || ln != n.notify) v.put("notify", n.notify ? 1 : 0);
             if (v.size() == 0) continue;
-            try { c.getContentResolver().update(Uri.withAppendedPath(NOTES, n.key), v, null, null); } catch (Exception ignored) { }
+            try { c.getContentResolver().update(Uri.withAppendedPath(NOTES, n.key), v, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             LAST_TEXT.put(n.key, n.text);
             LAST_NOTIFY.put(n.key, n.notify);
         }
@@ -97,22 +97,22 @@ final class GroveNotesLink {
         try {
             Uri u = c.getContentResolver().insert(NOTES, v);
             if (u != null) { n.key = u.getLastPathSegment(); n.id = idOf(n.key); KEYS.put(n.id, n.key); LAST_TEXT.put(n.key, n.text); LAST_NOTIFY.put(n.key, n.notify); }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     static void delete(Context c, long id) {
         ownWrite = System.currentTimeMillis();
         String k = KEYS.get(id);
-        if (k != null) try { c.getContentResolver().delete(Uri.withAppendedPath(NOTES, k), null, null); } catch (Exception ignored) { }
+        if (k != null) try { c.getContentResolver().delete(Uri.withAppendedPath(NOTES, k), null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
-    static void clearNotes(Context c) { try { c.getContentResolver().delete(NOTES, null, null); } catch (Exception ignored) { } }
+    static void clearNotes(Context c) { try { c.getContentResolver().delete(NOTES, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); } }
 
     /** Opens a note (a checklist, say) in Grove Notes itself. */
     static void open(Context c, String key) {
         try {
             c.startActivity(new Intent().setClassName(PKG, PKG + ".EditActivity").putExtra("id", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception e) { Ui.toast(c, "Couldn't open Grove Notes"); }
+        } catch (RuntimeException e) { Ui.toast(c, "Couldn't open Grove Notes"); }
     }
 
     static void newNote(Context c) {
@@ -137,7 +137,7 @@ final class GroveNotesLink {
                 out.add(new JSONObject().put("t", t).put("d", d).put("k", k).put("d0", d).put("t0", t));
                 TASK_KEYS.add(k);
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
@@ -164,10 +164,10 @@ final class GroveNotesLink {
                     c.getContentResolver().update(Uri.withAppendedPath(TASKS, k), v, null, null);
                     o.put("d0", o.optBoolean("d")).put("t0", o.optString("t"));
                 }
-            } catch (Exception ignored) { }
+            } catch (org.json.JSONException | RuntimeException ignored) { }
         }
         for (String k : new ArrayList<>(TASK_KEYS))
-            if (!seen.contains(k)) try { c.getContentResolver().delete(Uri.withAppendedPath(TASKS, k), null, null); } catch (Exception ignored) { }
+            if (!seen.contains(k)) try { c.getContentResolver().delete(Uri.withAppendedPath(TASKS, k), null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         TASK_KEYS.clear();
         TASK_KEYS.addAll(seen);
         for (JSONObject o : l) { String k = o.optString("k", null); if (k != null && !TASK_KEYS.contains(k)) TASK_KEYS.add(k); }
@@ -192,7 +192,7 @@ final class GroveNotesLink {
                 v.put("done", o.optBoolean("d") ? 1 : 0);
                 c.getContentResolver().insert(TASKS, v);
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         gp.edit().putString("tasks", "[]").apply();
     }
 }

@@ -67,7 +67,7 @@ import java.util.Map;
  * (agenda, to-do, screen time, frequent apps, notes, device) plus any app widgets you add.
  * Cards can be reordered, hidden or removed ("Edit feed" or long-press a card's title).
  */
-public class FeedPage extends LinearLayout {
+public final class FeedPage extends LinearLayout {
     private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     static final String[] BUILTIN = {"bookmarks", "music", "calendar", "tasks", "screentime", "apps", "notes", "device", "guard", "notifs", "dns", "media"};
     static final String[] BUILTIN_LABELS = {"Bookmarks", "Your music", "Agenda", "To-do", "Screen time today", "Most used", "Notes", "Device",
@@ -89,7 +89,7 @@ public class FeedPage extends LinearLayout {
     private String current = "feed";
     private final SharedPreferences gp, sp;
 
-    public FeedPage(LauncherActivity c) {
+    FeedPage(LauncherActivity c) {
         super(c);
         launcher = c;
         pal = Ui.drawerPalette(c); // the app drawer's colours, so the feed looks the same
@@ -239,9 +239,7 @@ public class FeedPage extends LinearLayout {
         if (pic != null) avatar.setImageDrawable(pic);
         else avatar.setImageDrawable(initialDrawable(TextUtils.isEmpty(name) ? "+" : name.substring(0, 1).toUpperCase(java.util.Locale.getDefault())));
         avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        avatar.setOutlineProvider(new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
-        });
+        avatar.setOutlineProvider(detached1());
         avatar.setClipToOutline(true);
         avatar.setElevation(Ui.dp(c, 3));
         avatar.setContentDescription("Your picture");
@@ -310,22 +308,7 @@ public class FeedPage extends LinearLayout {
 
     private android.graphics.drawable.Drawable initialDrawable(final String letter) {
         final int bg = pal.accent, fg = pal.onAccent;
-        return new android.graphics.drawable.Drawable() {
-            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override public void draw(android.graphics.Canvas cv) {
-                android.graphics.Rect r = getBounds();
-                p.setColor(bg);
-                cv.drawRect(r, p);
-                p.setColor(fg);
-                p.setTextSize(r.height() * 0.45f);
-                p.setTextAlign(Paint.Align.CENTER);
-                p.setTypeface(Typeface.DEFAULT_BOLD);
-                cv.drawText(letter, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
-            }
-            @Override public void setAlpha(int a) { }
-            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
-            @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
-        };
+        return detached2(bg, fg, letter);
     }
 
 
@@ -619,22 +602,7 @@ public class FeedPage extends LinearLayout {
     private android.graphics.drawable.Drawable letterIcon(String label, boolean on) {
         final String l = label == null || label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(java.util.Locale.getDefault());
         final int bg = on ? pal.accent : Ui.alpha(pal.text, 0x55), fg = on ? pal.onAccent : Ui.textOn(Ui.alpha(pal.text, 0xFF));
-        return new android.graphics.drawable.Drawable() {
-            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override public void draw(android.graphics.Canvas cv) {
-                android.graphics.Rect r = getBounds();
-                p.setColor(bg);
-                cv.drawCircle(r.exactCenterX(), r.exactCenterY(), r.width() / 2f, p);
-                p.setColor(fg);
-                p.setTextSize(r.height() * 0.6f);
-                p.setTextAlign(Paint.Align.CENTER);
-                p.setTypeface(Typeface.DEFAULT_BOLD);
-                cv.drawText(l, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
-            }
-            @Override public void setAlpha(int a) { }
-            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
-            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-        };
+        return detached3(bg, fg, l);
     }
 
     private int tabOrder(String id) { return "feed".equals(id) ? -1 : FeedWeb.tabs(getContext()).indexOf(id); }
@@ -707,27 +675,15 @@ public class FeedPage extends LinearLayout {
         bar.setBackground(Ui.surface(c, pal.thick, Ui.dp(c, 100))); // the address bar: solid frosted glass, readable over any page
         bar.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
         int b = Ui.dp(c, 38);
-        bar.addView(FeedWeb.tool(c, R.drawable.ic_back, pal.text, "Back", new OnClickListener() {
-            @Override public void onClick(View v) { if (wv.canGoBack()) wv.goBack(); }
-        }), new LinearLayout.LayoutParams(b, b));
-        bar.addView(FeedWeb.tool(c, R.drawable.ic_refresh, pal.text, "Reload", new OnClickListener() {
-            @Override public void onClick(View v) { wv.reload(); }
-        }), new LinearLayout.LayoutParams(b, b));
+        bar.addView(FeedWeb.tool(c, R.drawable.ic_back, pal.text, "Back", detached4(wv)), new LinearLayout.LayoutParams(b, b));
+        bar.addView(FeedWeb.tool(c, R.drawable.ic_refresh, pal.text, "Reload", detached5(wv)), new LinearLayout.LayoutParams(b, b));
         final TextView address = Ui.text(c, siteName(wv.getUrl() != null ? wv.getUrl() : FeedWeb.last(c, id)), 14, pal.subtext);
         address.setSingleLine(true);
         address.setEllipsize(TextUtils.TruncateAt.END);
         address.setPadding(Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8));
-        address.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) {
-                FeedWeb.askUrl(c, wv.getUrl(), new FeedWeb.Callback() {
-                    @Override public void onPicked(String url, String t) { wv.loadUrl(url); }
-                });
-            }
-        });
+        address.setOnClickListener(detached6(c, wv));
         bar.addView(address, new LinearLayout.LayoutParams(0, -2, 1));
-        bar.addView(FeedWeb.tool(c, R.drawable.ic_home, pal.text, "Start page", new OnClickListener() {
-            @Override public void onClick(View v) { wv.loadUrl(FeedWeb.url(c, id)); }
-        }), new LinearLayout.LayoutParams(b, b));
+        bar.addView(FeedWeb.tool(c, R.drawable.ic_home, pal.text, "Start page", detached7(wv, c, id)), new LinearLayout.LayoutParams(b, b));
         if (PipActivity.supported(c)) bar.addView(FeedWeb.tool(c, R.drawable.ic_pip, pal.text, "Pop-up player", new OnClickListener() {
             @Override public void onClick(View v) { launcher.openPip(id); }
         }), new LinearLayout.LayoutParams(b, b));
@@ -775,7 +731,7 @@ public class FeedPage extends LinearLayout {
         ind.setImageDrawable(Ui.tinted(c, R.drawable.ic_refresh, pal.accent));
         int p = Ui.dp(c, 9);
         ind.setPadding(p, p, p, p);
-        ind.setBackground(Ui.round(surf, size / 2));
+        ind.setBackground(Ui.round(surf, size / 2f));
         ind.setElevation(Ui.dp(c, 6));
         ind.setTranslationY(-size - Ui.dp(c, 8));
         ind.setVisibility(INVISIBLE);
@@ -783,53 +739,8 @@ public class FeedPage extends LinearLayout {
         frame.addView(ind, ilp);
         final android.animation.ObjectAnimator[] spin = new android.animation.ObjectAnimator[1];
         final boolean[] armed = {false}, loading = {false};
-        final Runnable hide = new Runnable() {
-            @Override public void run() {
-                loading[0] = false;
-                if (spin[0] != null) { spin[0].cancel(); spin[0] = null; }
-                ind.animate().translationY(-size - Ui.dp(c, 8)).alpha(0f).setDuration(220).withEndAction(new Runnable() {
-                    @Override public void run() { ind.setVisibility(INVISIBLE); }
-                }).start();
-            }
-        };
-        wv.pull = new FeedWeb.CardWebView.Pull() {
-            @Override public void onPull(float d) {
-                if (loading[0]) return;
-                float y = Math.min(max, Math.max(0, d) * 0.5f); // a little resistance
-                ind.animate().cancel();
-                ind.setVisibility(VISIBLE);
-                ind.setTranslationY(-size + y);
-                ind.setAlpha(Math.min(1f, y / trigger));
-                ind.setRotation(y * 2.2f);
-                ind.setScaleX(y >= trigger ? 1.08f : 1f);
-                ind.setScaleY(y >= trigger ? 1.08f : 1f);
-                boolean now = y >= trigger;
-                if (now && !armed[0] && Anim.haptics(c)) ind.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-                armed[0] = now;
-            }
-            @Override public void onRelease() {
-                if (loading[0]) return;
-                if (!armed[0]) { hide.run(); return; }
-                armed[0] = false;
-                loading[0] = true;
-                ind.setScaleX(1f);
-                ind.setScaleY(1f);
-                ind.animate().translationY(rest).alpha(1f).setDuration(180).start();
-                spin[0] = android.animation.ObjectAnimator.ofFloat(ind, View.ROTATION, ind.getRotation(), ind.getRotation() + 360f);
-                spin[0].setDuration(700);
-                spin[0].setRepeatCount(android.animation.ValueAnimator.INFINITE);
-                spin[0].setInterpolator(new android.view.animation.LinearInterpolator());
-                spin[0].start();
-                wv.reload();
-                ind.removeCallbacks(hide);
-                ind.postDelayed(hide, 12000); // never spin forever
-            }
-            @Override public void onLoaded() {
-                if (!loading[0]) return;
-                ind.removeCallbacks(hide);
-                ind.postDelayed(hide, 250);
-            }
-        };
+        final Runnable hide = detached8(loading, spin, ind, size, c);
+        wv.pull = detached9(loading, max, ind, size, trigger, armed, c, hide, rest, spin, wv);
     }
 
     private static final java.util.Map<String, String> SITE_NAMES = new java.util.HashMap<>();
@@ -905,11 +816,7 @@ public class FeedPage extends LinearLayout {
             names[i] = (h[1].isEmpty() ? hostOf(h[0]) : h[1]) + "\n" + hostOf(h[0]) + " \u2022 "
                     + android.text.format.DateUtils.getRelativeTimeSpanString(Long.parseLong(h[2]));
         }
-        Ui.dialog(c).setTitle("History").setItems(names, new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface d, int w) { launcher.feedWebView(id).loadUrl(list.get(w)[0]); }
-        }).setNeutralButton("Clear all", new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface d, int w) { WebHistory.clear(c); Ui.toast(c, "History cleared"); }
-        }).setNegativeButton("Close", null).show();
+        Ui.dialog(c).setTitle("History").setItems(names, detached10(launcher, id, list)).setNeutralButton("Clear all", detached27(c)).setNegativeButton("Close", null).show();
     }
 
     private void tabMenu(final String id) {
@@ -1021,9 +928,7 @@ public class FeedPage extends LinearLayout {
         android.webkit.WebView peek = app ? null : launcher.peekFeedWebView(id);
         int blocked = peek == null ? 0 : FeedWeb.blockedOn(peek);
         String title = FeedWeb.title(c, id) + (!app && AdBlock.enabled(c) ? "  \u00B7  " + blocked + " ads/trackers blocked" : "");
-        Ui.dialog(c).setTitle(title).setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface d, int w) { acts.get(w).run(); }
-        }).show();
+        Ui.dialog(c).setTitle(title).setItems(labels.toArray(new String[0]), detached11(acts)).show();
     }
 
     private void moveTab(String id, int dir) {
@@ -1081,7 +986,7 @@ public class FeedPage extends LinearLayout {
             try {
                 android.appwidget.AppWidgetProviderInfo i = awm.getAppWidgetInfo(widgetId(id));
                 if (i != null && "com.kieronquinn.app.smartspacer".equals(i.provider.getPackageName())) removeCard(id);
-            } catch (Exception ignored) { }
+            } catch (RuntimeException ignored) { }
         }
     }
 
@@ -1283,9 +1188,7 @@ public class FeedPage extends LinearLayout {
         acts.add(new Runnable() { @Override public void run() { removeCard(id); refresh(); } });
         labels.add("Edit feed…");
         acts.add(new Runnable() { @Override public void run() { editFeed(); } });
-        Ui.dialog(getContext()).setTitle(labelOf(id)).setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
-            @Override public void onClick(DialogInterface d, int w) { acts.get(w).run(); }
-        }).show();
+        Ui.dialog(getContext()).setTitle(labelOf(id)).setItems(labels.toArray(new String[0]), detached12(acts)).show();
     }
 
     /** Reorder / show / hide / remove every card in one place. */
@@ -1447,18 +1350,18 @@ public class FeedPage extends LinearLayout {
             } finally {
                 cur.close();
             }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         if (shown == 0) body.addView(Ui.text(c, "Nothing in the next 3 days.", 14, pal.subtext));
         return body;
     }
 
     private List<JSONObject> tasks() {
-        if (GroveNotesLink.on(getContext())) { Notes.onExternalChange = refreshLater; return GroveNotesLink.tasks(getContext()); }
+        if (GroveNotesLink.on(getContext())) { Notes.setOnExternalChange(refreshLater); return GroveNotesLink.tasks(getContext()); }
         List<JSONObject> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(gp.getString("tasks", "[]"));
             for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i));
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
@@ -1486,7 +1389,7 @@ public class FeedPage extends LinearLayout {
             if (cb.isChecked()) { cb.setPaintFlags(cb.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG); anyDone = true; }
             cb.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
                 @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean checked) {
-                    try { o.put("d", checked); } catch (Exception ignored) { }
+                    try { o.put("d", checked); } catch (Exception ignored) { CrashLog.quiet(ignored); }
                     saveTasks(list);
                     post(refreshLater);
                 }
@@ -1518,7 +1421,7 @@ public class FeedPage extends LinearLayout {
             @Override public boolean onEditorAction(TextView v, int id, KeyEvent e) {
                 String t = add.getText().toString().trim();
                 if (!t.isEmpty()) {
-                    try { list.add(new JSONObject().put("t", t).put("d", false)); } catch (Exception ignored) { }
+                    try { list.add(new JSONObject().put("t", t).put("d", false)); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                     saveTasks(list);
                     post(refreshLater);
                 }
@@ -1561,7 +1464,7 @@ public class FeedPage extends LinearLayout {
             @SuppressWarnings("deprecation")
             int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getContext().getPackageName());
             return mode == AppOpsManager.MODE_ALLOWED;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return false;
         }
     }
@@ -1738,7 +1641,7 @@ public class FeedPage extends LinearLayout {
         final LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         final List<Notes.Note> list = Notes.all(c);
-        Notes.onExternalChange = refreshLater;
+        Notes.setOnExternalChange(refreshLater);
         for (final Notes.Note n : list) {
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -1756,11 +1659,9 @@ public class FeedPage extends LinearLayout {
             e.setGravity(Gravity.TOP | Gravity.START);
             if (n.list) { // a Grove Notes checklist: tap to tick and edit it there
                 e.setFocusable(false);
-                e.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { GroveNotesLink.open(c, n.key); } });
+                e.setOnClickListener(detached13(c, n));
             }
-            final Runnable save = new Runnable() {
-                @Override public void run() { n.text = e.getText().toString(); Notes.save(c, list, true); }
-            };
+            final Runnable save = detached14(n, e, c, list);
             e.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence x, int a1, int b1, int d) { }
                 @Override public void onTextChanged(CharSequence x, int a1, int b1, int d) { }
@@ -1850,7 +1751,7 @@ public class FeedPage extends LinearLayout {
             if (sb.length() > 0) sb.append('\n');
             sb.append("Storage ").append(Formatter.formatShortFileSize(c, fs.getAvailableBytes())).append(" free of ")
                     .append(Formatter.formatShortFileSize(c, fs.getTotalBytes()));
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         return Ui.text(c, sb, 14, pal.text);
     }
 
@@ -1906,7 +1807,7 @@ public class FeedPage extends LinearLayout {
                 if (cs == null) return d;
                 if (ICONS.size() > 80) ICONS.clear();
                 ICONS.put(pkg, cs);
-            } catch (Exception e) { return null; }
+            } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) { return null; }
         }
         return cs.newDrawable(c.getResources());
     }
@@ -1932,11 +1833,7 @@ public class FeedPage extends LinearLayout {
         if (!notificationAccess()) {
             col.addView(Ui.text(c, "Allow notification access and every notification you get is kept here \u2014 even after you clear it.", 13, pal.subtext));
             LinearLayout r = buttonRow();
-            addButton(r, "Allow access", true, new Runnable() {
-                @Override public void run() {
-                    try { c.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
-                }
-            });
+            addButton(r, "Allow access", true, detached15(c));
             col.addView(r);
             return;
         }
@@ -1952,16 +1849,7 @@ public class FeedPage extends LinearLayout {
         // newest first, the app's icon beside each one; five rows show at a time and the list scrolls
         final List<NotifHistory.Entry> list = NotifHistory.recent(null, 30); // the card shows five at a time; tap an icon for all of that app's
         final int rowH = Ui.dp(c, 60);
-        ScrollView sv = new ScrollView(c) {
-            @Override public boolean onTouchEvent(MotionEvent ev) {
-                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
-                return super.onTouchEvent(ev);
-            }
-            @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
-                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
-                return super.onInterceptTouchEvent(ev);
-            }
-        };
+        ScrollView sv = detached16(c);
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(OVER_SCROLL_NEVER);
         LinearLayout box = new LinearLayout(c);
@@ -2005,7 +1893,7 @@ public class FeedPage extends LinearLayout {
                                 e.open.send(c, 0, null, null, null, null, o.toBundle());
                             } else e.open.send();
                             return;
-                        } catch (Exception ignored) { }
+                        } catch (android.app.PendingIntent.CanceledException | RuntimeException ignored) { }
                     }
                     openApp(e.pkg);
                 }
@@ -2078,7 +1966,7 @@ public class FeedPage extends LinearLayout {
                                 e.open.send(c, 0, null, null, null, null, o.toBundle());
                             } else e.open.send();
                             return;
-                        } catch (Exception ignored) { }
+                        } catch (android.app.PendingIntent.CanceledException | RuntimeException ignored) { }
                     }
                     openApp(e.pkg); // the notification's own link is gone: open the app
                 }
@@ -2172,7 +2060,7 @@ public class FeedPage extends LinearLayout {
         add.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { askDnsProvider(hs, row); } });
         if (selected != null) {
             final View sel = selected;
-            hs.post(new Runnable() { @Override public void run() { hs.smoothScrollTo(Math.max(0, sel.getLeft() - Ui.dp(c, 60)), 0); } });
+            hs.post(detached17(hs, sel, c));
         }
     }
 
@@ -2232,7 +2120,7 @@ public class FeedPage extends LinearLayout {
         });
         cell.addView(iv, new LinearLayout.LayoutParams(sizePx, sizePx));
         if (site != null && SiteIcons.get(c, site) == null) {
-            SiteIcons.fetch(c, site, new SiteIcons.Done() { @Override public void done() { iv.invalidate(); iv.getDrawable().invalidateSelf(); } });
+            SiteIcons.fetch(c, site, detached18(iv));
         }
         TextView t = Ui.text(c, name, 11, on ? pal.text : pal.subtext);
         t.setSingleLine(true);
@@ -2305,21 +2193,8 @@ public class FeedPage extends LinearLayout {
             Ui.dialog(c).setTitle("Allow Grove to change Private DNS")
                     .setMessage("Android only lets apps change Private DNS with extra permission. Either start Shizuku "
                             + "(Grove will ask once), or run this once from a computer:\n\n" + PrivateDns.adbCommand(c))
-                    .setPositiveButton("Copy command", new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) {
-                            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
-                            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", PrivateDns.adbCommand(c)));
-                            Ui.toast(c, "Copied");
-                        }
-                    })
-                    .setNeutralButton("Android setting", new DialogInterface.OnClickListener() {
-                        @Override public void onClick(DialogInterface d, int w) {
-                            try { c.startActivity(new Intent("android.settings.PRIVATE_DNS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-                            catch (Exception e) {
-                                try { c.startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
-                            }
-                        }
-                    })
+                    .setPositiveButton("Copy command", detached19(c))
+                    .setNeutralButton("Android setting", detached28(c))
                     .setNegativeButton("Cancel", null).show();
             return;
         }
@@ -2351,7 +2226,7 @@ public class FeedPage extends LinearLayout {
         Context c = getContext();
         TextView b = Ui.button(c, text, primary ? Ui.alpha(pal.accent, 0x40) : Ui.alpha(pal.text, 0x14), pal.text);
         b.setTextSize(13);
-        b.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { r.run(); } });
+        b.setOnClickListener(detached20(r));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.rightMargin = Ui.dp(c, 8);
         row.addView(b, lp);
@@ -2374,11 +2249,11 @@ public class FeedPage extends LinearLayout {
         });
         col.addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {
-                try { c.getContentResolver().registerContentObserver(GUARD_STATUS, true, obs); } catch (Exception ignored) { }
+                try { c.getContentResolver().registerContentObserver(GUARD_STATUS, true, obs); } catch (Exception ignored) { CrashLog.quiet(ignored); }
                 fillGuard(col);
             }
             @Override public void onViewDetachedFromWindow(View v) {
-                try { c.getContentResolver().unregisterContentObserver(obs); } catch (Exception ignored) { }
+                try { c.getContentResolver().unregisterContentObserver(obs); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             }
         });
         fillGuard(col);
@@ -2527,7 +2402,7 @@ public class FeedPage extends LinearLayout {
             android.content.ContentValues v = new android.content.ContentValues();
             android.database.DatabaseUtils.cursorRowToContentValues(cur, v);
             return v;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return null;
         } finally { if (cur != null) cur.close(); }
     }
@@ -2838,9 +2713,7 @@ public class FeedPage extends LinearLayout {
         row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         android.widget.Switch sw = new android.widget.Switch(c);
         sw.setChecked(checked);
-        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) { toggle.run(); }
-        });
+        sw.setOnCheckedChangeListener(detached21(toggle));
         row.addView(sw);
         return row;
     }
@@ -2901,11 +2774,7 @@ public class FeedPage extends LinearLayout {
                     + "Allow notification access to turn this on (it stays on this phone).", 13, pal.subtext));
             TextView b = Ui.button(c, "Allow access", Ui.alpha(pal.accent, 0x33), pal.text);
             b.setTextSize(13);
-            b.setOnClickListener(new OnClickListener() {
-                @Override public void onClick(View v) {
-                    try { c.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
-                }
-            });
+            b.setOnClickListener(detached22(c));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
             blp.topMargin = Ui.dp(c, 8);
             col.addView(b, blp);
@@ -2923,7 +2792,7 @@ public class FeedPage extends LinearLayout {
             if (bm == null) bm = md.getBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON);
             if (bm != null) art.setImageBitmap(bm);
             else {
-                try { art.setImageDrawable(c.getPackageManager().getApplicationIcon(mc.getPackageName())); } catch (Exception ignored) { }
+                try { art.setImageDrawable(c.getPackageManager().getApplicationIcon(mc.getPackageName())); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             }
             art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
             art.setBackground(Ui.round(Ui.alpha(pal.text, 0x14), Ui.dp(c, 10)));
@@ -2946,11 +2815,9 @@ public class FeedPage extends LinearLayout {
             row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
             android.media.session.PlaybackState ps = MusicHistory.stateOf(mc);
             final boolean isPlaying = ps != null && ps.getState() == android.media.session.PlaybackState.STATE_PLAYING;
-            row.addView(control("⏮", new Runnable() { @Override public void run() { mc.getTransportControls().skipToPrevious(); } }));
-            row.addView(control(isPlaying ? "⏸" : "▶", new Runnable() {
-                @Override public void run() { if (isPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play(); }
-            }));
-            row.addView(control("⏭", new Runnable() { @Override public void run() { mc.getTransportControls().skipToNext(); } }));
+            row.addView(control("⏮", detached23(mc)));
+            row.addView(control(isPlaying ? "⏸" : "▶", detached24(isPlaying, mc)));
+            row.addView(control("⏭", detached25(mc)));
             row.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) { openApp(mc.getPackageName()); }
             });
@@ -2979,7 +2846,7 @@ public class FeedPage extends LinearLayout {
             ai.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
                     Intent li = getContext().getPackageManager().getLaunchIntentForPackage(fp);
-                    if (li != null) try { getContext().startActivity(li); } catch (Exception ignored) { }
+                    if (li != null) try { getContext().startActivity(li); } catch (Exception ignored) { CrashLog.quiet(ignored); }
                 }
             });
             LinearLayout.LayoutParams alp2 = new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18));
@@ -3130,9 +2997,7 @@ public class FeedPage extends LinearLayout {
         TextView b = Ui.text(getContext(), glyph, 20, pal.text);
         b.setGravity(Gravity.CENTER);
         b.setBackground(Ui.pressable(getContext(), 0x00000000, Ui.dp(getContext(), 20)));
-        b.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { try { r.run(); } catch (Exception ignored) { } }
-        });
+        b.setOnClickListener(detached26(r));
         b.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(getContext(), 40), Ui.dp(getContext(), 40)));
         return b;
     }
@@ -3146,7 +3011,7 @@ public class FeedPage extends LinearLayout {
 
     private void openApp(String pkg) {
         Intent i = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
-        if (i != null) try { getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
+        if (i != null) try { getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
     /** Asks the music app it was played in to play this song (or artist) again. */
@@ -3166,4 +3031,279 @@ public class FeedPage extends LinearLayout {
         if (pkg != null) openApp(pkg);
     }
 
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static android.view.ViewOutlineProvider detached1() {
+        return new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static android.graphics.drawable.Drawable detached2(final int bg, final int fg, final String letter) {
+        return new android.graphics.drawable.Drawable() {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(android.graphics.Canvas cv) {
+                android.graphics.Rect r = getBounds();
+                p.setColor(bg);
+                cv.drawRect(r, p);
+                p.setColor(fg);
+                p.setTextSize(r.height() * 0.45f);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTypeface(Typeface.DEFAULT_BOLD);
+                cv.drawText(letter, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static android.graphics.drawable.Drawable detached3(final int bg, final int fg, final String l) {
+        return new android.graphics.drawable.Drawable() {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(android.graphics.Canvas cv) {
+                android.graphics.Rect r = getBounds();
+                p.setColor(bg);
+                cv.drawCircle(r.exactCenterX(), r.exactCenterY(), r.width() / 2f, p);
+                p.setColor(fg);
+                p.setTextSize(r.height() * 0.6f);
+                p.setTextAlign(Paint.Align.CENTER);
+                p.setTypeface(Typeface.DEFAULT_BOLD);
+                cv.drawText(l, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached4(final android.webkit.WebView wv) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) { if (wv.canGoBack()) wv.goBack(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached5(final android.webkit.WebView wv) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) { wv.reload(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached6(final Context c, final android.webkit.WebView wv) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) {
+                FeedWeb.askUrl(c, wv.getUrl(), new FeedWeb.Callback() {
+                    @Override public void onPicked(String url, String t) { wv.loadUrl(url); }
+                });
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached7(final android.webkit.WebView wv, final Context c, final String id) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) { wv.loadUrl(FeedWeb.url(c, id)); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached8(final boolean[] loading, final android.animation.ObjectAnimator[] spin, final ImageView ind, final int size, final Context c) {
+        return new Runnable() {
+            @Override public void run() {
+                loading[0] = false;
+                if (spin[0] != null) { spin[0].cancel(); spin[0] = null; }
+                ind.animate().translationY(-size - Ui.dp(c, 8)).alpha(0f).setDuration(220).withEndAction(new Runnable() {
+                    @Override public void run() { ind.setVisibility(INVISIBLE); }
+                }).start();
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static FeedWeb.CardWebView.Pull detached9(final boolean[] loading, final int max, final ImageView ind, final int size, final int trigger, final boolean[] armed, final Context c, final Runnable hide, final int rest, final android.animation.ObjectAnimator[] spin, final FeedWeb.CardWebView wv) {
+        return new FeedWeb.CardWebView.Pull() {
+            @Override public void onPull(float d) {
+                if (loading[0]) return;
+                float y = Math.min(max, Math.max(0, d) * 0.5f); // a little resistance
+                ind.animate().cancel();
+                ind.setVisibility(VISIBLE);
+                ind.setTranslationY(-size + y);
+                ind.setAlpha(Math.min(1f, y / trigger));
+                ind.setRotation(y * 2.2f);
+                ind.setScaleX(y >= trigger ? 1.08f : 1f);
+                ind.setScaleY(y >= trigger ? 1.08f : 1f);
+                boolean now = y >= trigger;
+                if (now && !armed[0] && Anim.haptics(c)) ind.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                armed[0] = now;
+            }
+            @Override public void onRelease() {
+                if (loading[0]) return;
+                if (!armed[0]) { hide.run(); return; }
+                armed[0] = false;
+                loading[0] = true;
+                ind.setScaleX(1f);
+                ind.setScaleY(1f);
+                ind.animate().translationY(rest).alpha(1f).setDuration(180).start();
+                spin[0] = android.animation.ObjectAnimator.ofFloat(ind, View.ROTATION, ind.getRotation(), ind.getRotation() + 360f);
+                spin[0].setDuration(700);
+                spin[0].setRepeatCount(android.animation.ValueAnimator.INFINITE);
+                spin[0].setInterpolator(new android.view.animation.LinearInterpolator());
+                spin[0].start();
+                wv.reload();
+                ind.removeCallbacks(hide);
+                ind.postDelayed(hide, 12000); // never spin forever
+            }
+            @Override public void onLoaded() {
+                if (!loading[0]) return;
+                ind.removeCallbacks(hide);
+                ind.postDelayed(hide, 250);
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached10(final LauncherActivity launcher, final String id, final List<String[]> list) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) { launcher.feedWebView(id).loadUrl(list.get(w)[0]); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached11(final List<Runnable> acts) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) { acts.get(w).run(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached12(final List<Runnable> acts) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) { acts.get(w).run(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached13(final Context c, final Notes.Note n) {
+        return new OnClickListener() { @Override public void onClick(View v) { GroveNotesLink.open(c, n.key); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached14(final Notes.Note n, final EditText e, final Context c, final List<Notes.Note> list) {
+        return new Runnable() {
+            @Override public void run() { n.text = e.getText().toString(); Notes.save(c, list, true); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached15(final Context c) {
+        return new Runnable() {
+            @Override public void run() {
+                try { c.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static ScrollView detached16(final Context c) {
+        return new ScrollView(c) {
+            @Override public boolean onTouchEvent(MotionEvent ev) {
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+                return super.onTouchEvent(ev);
+            }
+            @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) getParent().requestDisallowInterceptTouchEvent(true);
+                return super.onInterceptTouchEvent(ev);
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached17(final android.widget.HorizontalScrollView hs, final View sel, final Context c) {
+        return new Runnable() { @Override public void run() { hs.smoothScrollTo(Math.max(0, sel.getLeft() - Ui.dp(c, 60)), 0); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static SiteIcons.Done detached18(final ImageView iv) {
+        return new SiteIcons.Done() { @Override public void done() { iv.invalidate(); iv.getDrawable().invalidateSelf(); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached19(final Context c) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", PrivateDns.adbCommand(c)));
+                Ui.toast(c, "Copied");
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached20(final Runnable r) {
+        return new OnClickListener() { @Override public void onClick(View v) { r.run(); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static android.widget.CompoundButton.OnCheckedChangeListener detached21(final Runnable toggle) {
+        return new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) { toggle.run(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached22(final Context c) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) {
+                try { c.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached23(final android.media.session.MediaController mc) {
+        return new Runnable() { @Override public void run() { mc.getTransportControls().skipToPrevious(); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached24(final boolean isPlaying, final android.media.session.MediaController mc) {
+        return new Runnable() {
+            @Override public void run() { if (isPlaying) mc.getTransportControls().pause(); else mc.getTransportControls().play(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached25(final android.media.session.MediaController mc) {
+        return new Runnable() { @Override public void run() { mc.getTransportControls().skipToNext(); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached26(final Runnable r) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) { try { r.run(); } catch (Exception ignored) { CrashLog.quiet(ignored); } }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached27(final Context c) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) { WebHistory.clear(c); Ui.toast(c, "History cleared"); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached28(final Context c) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                try { c.startActivity(new Intent("android.settings.PRIVATE_DNS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Exception e) {
+                    try { c.startActivity(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+                }
+            }
+        };
+    }
 }

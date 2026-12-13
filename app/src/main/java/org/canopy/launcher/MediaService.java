@@ -40,18 +40,24 @@ public class MediaService extends Service {
      * and it does so itself once it's safely in the foreground.
      */
     private static boolean running, stopWanted;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setStopWanted(boolean v) { stopWanted = v; }
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setRunning(boolean v) { running = v; }
     private static MediaService sSelf;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setSSelf(MediaService v) { sSelf = v; }
     private MediaSession session;
     private boolean started;
 
     /** Show / update the player for what's playing now. */
     static void show(Context c) {
-        stopWanted = false;
+        setStopWanted(false);
         if (running) { refresh(); return; }
         Intent i = new Intent(c, MediaService.class);
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
-            running = true;
+            setRunning(true);
         } catch (Exception ignored) { } // Android may refuse while in the background; nothing to show then
     }
 
@@ -59,18 +65,18 @@ public class MediaService extends Service {
 
     static void stop(Context c) {
         if (!running) return;
-        stopWanted = true;
+        setStopWanted(true);
         if (sSelf != null && sSelf.started) sSelf.finish();
     }
 
     private void finish() {
-        try { stopForeground(true); } catch (Exception ignored) { }
+        try { stopForeground(true); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         stopSelf();
     }
 
     @Override public void onCreate() {
         super.onCreate();
-        sSelf = this;
+        setSSelf(this);
         session = new MediaSession(this, "canopy-web");
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { send("play", 0); }
@@ -86,9 +92,9 @@ public class MediaService extends Service {
     }
 
     @Override public void onDestroy() {
-        running = false;
-        stopWanted = false;
-        if (sSelf == this) sSelf = null;
+        setRunning(false);
+        setStopWanted(false);
+        if (sSelf == this) setSSelf(null);
         if (session != null) { session.setActive(false); session.release(); session = null; }
         super.onDestroy();
     }
@@ -100,16 +106,16 @@ public class MediaService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        sSelf = this;
-        running = true;
+        setSSelf(this);
+        setRunning(true);
         // Always go (back) to the foreground first — required when started with startForegroundService().
         Notification n = build();
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(ID, n);
             started = true;
-        } catch (Exception e) {
-            running = false;
+        } catch (RuntimeException e) {
+            setRunning(false);
             stopSelf();
             return START_NOT_STICKY;
         }

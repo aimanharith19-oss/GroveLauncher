@@ -16,6 +16,17 @@ import java.nio.charset.StandardCharsets;
 
 /** Saves the last crash to a local file (never sent anywhere) so it can be shown in Settings. */
 public final class CrashLog {
+    /** An error the launcher deliberately rides over (an optional feature, another app, a missing file): logged, never shown. */
+    /** A best-effort file step (make a folder, delete or rename a temp file): a failure is logged, never fatal. */
+    public static boolean fileStep(boolean ok, String what) {
+        if (!ok) android.util.Log.d("Grove", "file step failed: " + what);
+        return ok;
+    }
+
+    public static void quiet(Throwable t) {
+        if (t != null) android.util.Log.d("Grove", "handled: " + t);
+    }
+
     private CrashLog() {}
 
     private static File file(Context c) { return new File(c.getFilesDir(), "last_crash.txt"); }
@@ -62,5 +73,5 @@ public final class CrashLog {
         try { return HomeStore.readAll(new FileInputStream(f)); } catch (Exception e) { return null; }
     }
 
-    public static void clear(Context c) { file(c).delete(); }
+    public static void clear(Context c) { fileStep(file(c).delete(), "clear crash log"); }
 }

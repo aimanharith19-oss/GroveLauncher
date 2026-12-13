@@ -22,7 +22,7 @@ public class AddShortcutActivity extends Activity {
 
     public static File iconFile(Context c, HomeItem it) {
         File dir = new File(c.getFilesDir(), "shortcut_icons");
-        dir.mkdirs();
+        CrashLog.fileStep(dir.mkdirs(), "mkdirs");
         String name = (it.pkg + "_" + it.shortcutId).replaceAll("[^A-Za-z0-9._-]", "_");
         return new File(dir, name + ".png");
     }
@@ -37,7 +37,7 @@ public class AddShortcutActivity extends Activity {
             req = la.getPinItemRequest(getIntent());
             if (req == null || !req.isValid() || req.getRequestType() != LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT
                     || (si = req.getShortcutInfo()) == null) { finish(); return; }
-        } catch (Exception e) { finish(); return; }
+        } catch (RuntimeException e) { finish(); return; }
         String where = Prefs.sp(this).getString("pinned_target", "ask");
         if (!"ask".equals(where)) { place(where); finish(); return; }
         CharSequence label = si.getShortLabel() != null ? si.getShortLabel() : si.getLongLabel();
@@ -53,17 +53,17 @@ public class AddShortcutActivity extends Activity {
     private void place(String where) {
         try {
             HomeItem it = prepare(this, si);
-            if (!req.accept()) return;
+            if (req == null || !req.accept()) return;
             if (!"drawer".equals(where)) addToHome(this, it);
             if (!"home".equals(where)) DrawerShortcuts.add(this, it);
             Ui.toast(this, "Added \u201C" + it.title + "\u201D");
-        } catch (Exception e) {
+        } catch (java.io.IOException | RuntimeException e) {
             Ui.toast(this, "Couldn't add shortcut");
         }
     }
 
     /** Builds the home item for a shortcut and saves its icon (we may not be allowed to ask for it later). */
-    static HomeItem prepare(Context c, ShortcutInfo si) throws Exception {
+    static HomeItem prepare(Context c, ShortcutInfo si) throws java.io.IOException {
         LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
         UserManager um = (UserManager) c.getSystemService(Context.USER_SERVICE);
         HomeItem it = new HomeItem();
@@ -74,16 +74,14 @@ public class AddShortcutActivity extends Activity {
         CharSequence label = si.getShortLabel() != null ? si.getShortLabel() : si.getLongLabel();
         it.title = label != null ? label.toString() : "Shortcut";
         Drawable d = null;
-        try { d = la.getShortcutIconDrawable(si, c.getResources().getDisplayMetrics().densityDpi); } catch (Exception ignored) { }
+        try { d = la.getShortcutIconDrawable(si, c.getResources().getDisplayMetrics().densityDpi); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         if (d != null) {
             int s = 192;
             Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(bm);
             d.setBounds(0, 0, s, s);
             d.draw(cv);
-            FileOutputStream out = new FileOutputStream(iconFile(c, it));
-            bm.compress(Bitmap.CompressFormat.PNG, 100, out);
-            out.close();
+            try (FileOutputStream out = new FileOutputStream(iconFile(c, it))) { bm.compress(Bitmap.CompressFormat.PNG, 100, out); }
         }
         return it;
     }
@@ -95,7 +93,7 @@ public class AddShortcutActivity extends Activity {
         int[] spot = null;
         int page = 0;
         for (int p = 0; p < store.pageCount() && spot == null; p++) {
-            spot = store.findFirstFree(HomeItem.DESKTOP, p, 1, 1, cols, rows);
+            spot = store.findFirstFree(HomeItem.DESKTOP, p, 1, 1, cols, rows); if (spot.length == 0) spot = null;
             if (spot != null) page = p;
         }
         if (spot == null) {

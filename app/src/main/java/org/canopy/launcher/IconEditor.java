@@ -51,7 +51,7 @@ public final class IconEditor {
 
     private static File file(Context c, String key) {
         File d = new File(c.getFilesDir(), "custom_icons");
-        d.mkdirs();
+        CrashLog.fileStep(d.mkdirs(), "mkdirs");
         return new File(d, Integer.toHexString(key.hashCode()) + "_" + key.length() + ".png");
     }
 
@@ -79,7 +79,7 @@ public final class IconEditor {
                 if (id == 0) id = res.getIdentifier(p[1], "mipmap", p[0]);
                 return id == 0 ? null : res.getDrawable(id, null);
             }
-        } catch (Exception ignored) { }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { }
         return null;
     }
 
@@ -94,7 +94,7 @@ public final class IconEditor {
 
     static void resetIcon(Context c, String key) {
         sp(c).edit().remove("i:" + key).apply();
-        file(c, key).delete();
+        CrashLog.fileStep(file(c, key).delete(), "delete");
     }
 
     /** Centre-crops the chosen image to a square icon. */
@@ -123,7 +123,7 @@ public final class IconEditor {
             fo.close();
             sp(c).edit().putString("i:" + key, "file").apply();
             return true;
-        } catch (Exception e) {
+        } catch (java.io.IOException | RuntimeException e) {
             return false;
         }
     }

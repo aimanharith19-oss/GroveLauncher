@@ -13,7 +13,7 @@ import android.widget.TextView;
 
 /** "Remove / App info / Uninstall" targets shown at the top while dragging (as in Nova). */
 public class DropTargetBar extends LinearLayout {
-    public static final int REMOVE = 0, INFO = 1, UNINSTALL = 2;
+    static final int REMOVE = 0, INFO = 1, UNINSTALL = 2;
 
     public interface Callback { void onDropTarget(int which, LauncherActivity.DragInfo info); }
 

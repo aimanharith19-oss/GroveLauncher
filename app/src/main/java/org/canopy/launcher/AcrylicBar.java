@@ -47,7 +47,7 @@ public class AcrylicBar extends LinearLayout {
     }
 
     /** The view that scrolls underneath (switch it when another list is shown). */
-    public void setSource(View v) {
+    void setSource(View v) {
         source = v;
         invalidate();
     }
@@ -62,7 +62,7 @@ public class AcrylicBar extends LinearLayout {
 
     /** Visually trims this many pixels off the bottom (used while the search bar folds away, without relayout). */
     public void setCut(float px) {
-        if (px == cut) return;
+        if (Float.compare(px, cut) == 0) return;
         cut = px;
         invalidate();
     }

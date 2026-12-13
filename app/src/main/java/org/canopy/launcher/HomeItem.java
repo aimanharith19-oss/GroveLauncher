@@ -13,30 +13,30 @@ import java.util.List;
 
 /** Something placed on the home screen or dock: an app, folder, widget or pinned shortcut. */
 public class HomeItem {
-    public static final int APP = 0, FOLDER = 1, WIDGET = 2, LIBRARY = 3, SHORTCUT = 4, WEB = 5;
-    public static final int DESKTOP = -100, DOCK = -101;
+    static final int APP = 0, FOLDER = 1, WIDGET = 2, LIBRARY = 3, SHORTCUT = 4, WEB = 5;
+    static final int DESKTOP = -100, DOCK = -101;
 
-    public long id;
-    public int type;
-    public int container = DESKTOP;
-    public int page, x, y, spanX = 1, spanY = 1;
-    public String component;   // APP: flattened ComponentName
-    public long serial;        // APP / SHORTCUT: user profile serial
-    public String title;       // custom label / folder name
-    public int widgetId = -1;  // WIDGET
+    long id;
+    int type;
+    int container = DESKTOP;
+    int page, x, y, spanX = 1, spanY = 1;
+    String component;   // APP: flattened ComponentName
+    long serial;        // APP / SHORTCUT: user profile serial
+    String title;       // custom label / folder name
+    int widgetId = -1;  // WIDGET
     /** WIDGET with free placement: position and size in cell units (may be fractional or past the grid edge). NaN = snapped to cells. */
-    public float fx = Float.NaN, fy = Float.NaN, fw = Float.NaN, fh = Float.NaN;
+    float fx = Float.NaN, fy = Float.NaN, fw = Float.NaN, fh = Float.NaN;
     /** WIDGET that lets touches pass through to whatever is behind it (icons, KLWP…). */
-    public boolean clickThrough;
+    boolean clickThrough;
     /** Widget stretches out to the screen edge when it touches the left / right column. */
-    public boolean edge;
+    boolean edge;
     /** WIDGET crop: share hidden on the left, top, right and bottom (0..0.8). */
-    public float cropL, cropT, cropR, cropB;
+    float cropL, cropT, cropR, cropB;
     public boolean isFree() { return !Float.isNaN(fx) && !Float.isNaN(fw); }
     /** WEB: a website shortcut (address in {@code component}, name in {@code title}), shown with the site's icon. */
-    public String pkg, shortcutId; // SHORTCUT
-    public String swipe;       // Nova-style swipe-up action: "component#serial" of an app to open
-    public final List<HomeItem> children = new ArrayList<>(); // FOLDER
+    String pkg, shortcutId; // SHORTCUT
+    String swipe;       // Nova-style swipe-up action: "component#serial" of an app to open
+    final List<HomeItem> children = new ArrayList<>(); // FOLDER
 
     public boolean isAppLike() { return type == APP || type == SHORTCUT || type == LIBRARY || type == WEB; }
 

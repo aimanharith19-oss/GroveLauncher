@@ -13,6 +13,8 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class CanopyAccessibility extends AccessibilityService {
     private static CanopyAccessibility sInstance;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setSInstance(CanopyAccessibility v) { sInstance = v; }
 
     public static boolean perform(int action) {
         CanopyAccessibility s = sInstance;
@@ -21,9 +23,9 @@ public class CanopyAccessibility extends AccessibilityService {
 
     public static boolean enabled() { return sInstance != null; }
 
-    @Override protected void onServiceConnected() { sInstance = this; }
-    @Override public boolean onUnbind(android.content.Intent i) { sInstance = null; return super.onUnbind(i); }
-    @Override public void onDestroy() { sInstance = null; super.onDestroy(); }
+    @Override protected void onServiceConnected() { setSInstance(this); }
+    @Override public boolean onUnbind(android.content.Intent i) { setSInstance(null); return super.onUnbind(i); }
+    @Override public void onDestroy() { setSInstance(null); super.onDestroy(); }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }
     @Override public void onInterrupt() { }
 }

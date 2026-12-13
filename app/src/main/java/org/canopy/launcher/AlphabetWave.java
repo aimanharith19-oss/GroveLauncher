@@ -39,7 +39,7 @@ public class AlphabetWave extends View {
         bubble.setColor(accent);
     }
 
-    public void setLetters(String[] l) { letters = l; invalidate(); }
+    void setLetters(String[] l) { letters = l; invalidate(); }
     public void setListener(Listener l) { listener = l; }
 
     public boolean isActive() { return touchY >= 0; }
@@ -71,31 +71,36 @@ public class AlphabetWave extends View {
         }
     }
 
+    /** Down and move both follow the finger to a letter. */
+    private boolean track(MotionEvent e) {
+        touchY = e.getY();
+        int idx = (int) ((touchY - getPaddingTop()) / Math.max(1f, slot()));
+        idx = Math.max(0, Math.min(letters.length - 1, idx));
+        if (idx != current) {
+            current = idx;
+            if (Anim.haptics(getContext())) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            if (listener != null) listener.onLetter(idx);
+        }
+        invalidate();
+        return true;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (letters.length == 0) return false;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 if (e.getX() < getWidth() - Ui.dp(getContext(), 32)) return false;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                // fall through
-            case MotionEvent.ACTION_MOVE: {
-                touchY = e.getY();
-                int idx = (int) ((touchY - getPaddingTop()) / Math.max(1f, slot()));
-                idx = Math.max(0, Math.min(letters.length - 1, idx));
-                if (idx != current) {
-                    current = idx;
-                    if (Anim.haptics(getContext())) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                    if (listener != null) listener.onLetter(idx);
-                }
-                invalidate();
-                return true;
-            }
+                return track(e);
+            case MotionEvent.ACTION_MOVE:
+                return track(e);
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 touchY = -1;
                 current = -1;
                 invalidate();
                 return true;
+            default: break;
         }
         return true;
     }

@@ -13,11 +13,11 @@ import android.view.ViewGroup;
 
 /** A grid of cells (one home screen page, or the dock). Items may span several cells (widgets). */
 public class CellLayout extends ViewGroup {
-    public final int container;
-    public int page;
-    public int cols, rows;
+    final int container;
+    int page;
+    int cols, rows;
     /** Row offset for the second dock row (Microsoft-style expandable dock). */
-    public int yOffset;
+    int yOffset;
     private int cellW, cellH;
     private final Paint hl = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF hlRect = new RectF();
@@ -25,11 +25,11 @@ public class CellLayout extends ViewGroup {
     private final int accent;
 
     public static class LP extends ViewGroup.LayoutParams {
-        public int x, y, sx, sy;
+        int x, y, sx, sy;
         /** Free placement in cell units (NaN = use the cell position above). */
-        public float fx = Float.NaN, fy, fw, fh;
+        float fx = Float.NaN, fy, fw, fh;
         /** Reach the screen edge on the side(s) where it touches the first / last column. */
-        public boolean edge;
+        boolean edge;
         public boolean free() { return !Float.isNaN(fx); }
         public LP(int x, int y, int sx, int sy) {
             super(MATCH_PARENT, MATCH_PARENT);
@@ -89,7 +89,9 @@ public class CellLayout extends ViewGroup {
         cellH = Math.max(1, (h - getPaddingTop() - getPaddingBottom()) / rows);
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            LP lp = (LP) v.getLayoutParams();
+            Object lpRaw = v.getLayoutParams();
+            if (!(lpRaw instanceof LP)) continue; // (checked, not assumed)
+            LP lp = (LP) lpRaw;
             int mw = lp.free() ? Math.max(1, Math.round(lp.fw * cellW)) : lp.sx * cellW;
             if (lp.edge && lp.free()) mw += (lp.fx < 0.05f ? edgeL() : 0) + (lp.fx + lp.fw > cols - 0.05f ? edgeR() : 0);
             if (lp.edge && !lp.free()) mw += (lp.x == 0 ? edgeL() : 0) + (lp.x + lp.sx >= cols ? edgeR() : 0);
@@ -102,7 +104,9 @@ public class CellLayout extends ViewGroup {
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            LP lp = (LP) v.getLayoutParams();
+            Object lpRaw = v.getLayoutParams();
+            if (!(lpRaw instanceof LP)) continue; // (checked, not assumed)
+            LP lp = (LP) lpRaw;
             if (lp.free()) {
                 int left = getPaddingLeft() + Math.round(lp.fx * cellW), top = getPaddingTop() + Math.round(lp.fy * cellH);
                 if (lp.edge && lp.fx < 0.05f) left -= edgeL();

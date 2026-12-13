@@ -44,10 +44,10 @@ public final class Guard {
             if (cl == null) client = cl = c.getContentResolver().acquireUnstableContentProviderClient(URI);
             if (cl == null) { failedAt = System.currentTimeMillis(); return null; }
             return cl.call(method, arg, extras);
-        } catch (Exception e) {
+        } catch (android.os.RemoteException | RuntimeException e) {
             ContentProviderClient cl = client;
             client = null;
-            if (cl != null) try { cl.close(); } catch (Exception ignored) { }
+            if (cl != null) try { cl.close(); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             failedAt = System.currentTimeMillis();
             return null;
         }

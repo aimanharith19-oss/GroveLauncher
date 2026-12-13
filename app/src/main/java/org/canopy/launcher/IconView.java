@@ -32,10 +32,10 @@ public class IconView extends View {
         void onIconDragStart(IconView v);
     }
 
-    public static final int STYLE_HOME = 0, STYLE_DOCK = 1, STYLE_DRAWER = 2, STYLE_FOLDER = 3, STYLE_GLANCE = 4;
+    static final int STYLE_HOME = 0, STYLE_DOCK = 1, STYLE_DRAWER = 2, STYLE_FOLDER = 3, STYLE_GLANCE = 4;
 
     private final Host host;
-    public final int style;
+    final int style;
     private Drawable icon;
     private String label;
     private CharSequence shown;
@@ -52,7 +52,7 @@ public class IconView extends View {
     private int folderChosen;
     private String folderPreview = "grid";
     /** Free-placed icons grow and shrink with their frame instead of stopping at the normal icon size. */
-    public boolean freeSized;
+    boolean freeSized;
     private final boolean showLabel;
     private final int slop;
 
@@ -62,7 +62,7 @@ public class IconView extends View {
     private final boolean haptics, fluid;
 
     /** For items shown inside an open folder: the folder they belong to. */
-    public HomeItem folderParent;
+    HomeItem folderParent;
 
     private final List<String> badgePkgs = new ArrayList<>();
     private final String badgeMode;
@@ -137,7 +137,7 @@ public class IconView extends View {
         setFocusable(true);
     }
 
-    public void bind(Drawable icon, String label) {
+    void bind(Drawable icon, String label) {
         this.icon = icon;
         this.label = label;
         this.folder = false;
@@ -247,7 +247,7 @@ public class IconView extends View {
                     Drawable d = previews.get(i);
                     if (d == null) continue;
                     float px = left + pad + (i % 2) * (cell + inner) + (is - 2 * pad - 2 * cell - inner) / 2f;
-                    float py = top + pad + (i / 2) * (cell + inner) + (is - 2 * pad - 2 * cell - inner) / 2f;
+                    float py = top + pad + (i >> 1) * (cell + inner) + (is - 2 * pad - 2 * cell - inner) / 2f;
                     d.setBounds((int) px, (int) py, (int) (px + cell), (int) (py + cell));
                     d.draw(c);
                 }

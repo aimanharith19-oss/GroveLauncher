@@ -192,11 +192,7 @@ final class PageEditor extends FrameLayout {
         final AppWidgetManager awm = AppWidgetManager.getInstance(a);
         final List<AppWidgetProviderInfo> list = new ArrayList<>(awm.getInstalledProviders());
         final android.content.pm.PackageManager pm = a.getPackageManager();
-        Collections.sort(list, new Comparator<AppWidgetProviderInfo>() {
-            @Override public int compare(AppWidgetProviderInfo x, AppWidgetProviderInfo y) {
-                return String.valueOf(x.loadLabel(pm)).compareToIgnoreCase(String.valueOf(y.loadLabel(pm)));
-            }
-        });
+        Collections.sort(list, detached1(pm));
         for (final AppWidgetProviderInfo info : list) {
             LinearLayout tile = new LinearLayout(a);
             tile.setOrientation(LinearLayout.VERTICAL);
@@ -217,14 +213,28 @@ final class PageEditor extends FrameLayout {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
             lp.rightMargin = Ui.dp(a, 8);
             widgetRow.addView(tile, lp);
-            App.IO.execute(new Runnable() {
-                @Override public void run() {
-                    Drawable d = null;
-                    try { d = info.loadPreviewImage(a, 0); if (d == null) d = info.loadIcon(a, 0); } catch (Throwable ignored) { }
-                    final Drawable fd = d;
-                    if (fd != null) App.MAIN.post(new Runnable() { @Override public void run() { pv.setImageDrawable(fd); } });
-                }
-            });
+            App.IO.execute(detached2(info, a, pv));
         }
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<AppWidgetProviderInfo> detached1(final android.content.pm.PackageManager pm) {
+        return new Comparator<AppWidgetProviderInfo>() {
+            @Override public int compare(AppWidgetProviderInfo x, AppWidgetProviderInfo y) {
+                return String.valueOf(x.loadLabel(pm)).compareToIgnoreCase(String.valueOf(y.loadLabel(pm)));
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached2(final AppWidgetProviderInfo info, final Context a, final ImageView pv) {
+        return new Runnable() {
+            @Override public void run() {
+                Drawable d = null;
+                try { d = info.loadPreviewImage(a, 0); if (d == null) d = info.loadIcon(a, 0); } catch (Throwable ignored) { }
+                final Drawable fd = d;
+                if (fd != null) App.MAIN.post(new Runnable() { @Override public void run() { pv.setImageDrawable(fd); } });
+            }
+        };
     }
 }

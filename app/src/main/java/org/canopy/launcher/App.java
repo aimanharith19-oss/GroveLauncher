@@ -14,7 +14,7 @@ import java.util.concurrent.ThreadFactory;
 
 /** Application singleton: shared background executor and main-thread handler. */
 public class App extends Application {
-    public static final Handler MAIN = new Handler(Looper.getMainLooper());
+    static final Handler MAIN = new Handler(Looper.getMainLooper());
     public static final ExecutorService IO = Executors.newFixedThreadPool(3, new ThreadFactory() {
         private int n;
         @Override public synchronized Thread newThread(Runnable r) {
@@ -25,8 +25,10 @@ public class App extends Application {
     });
 
     private static App sInstance;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setSInstance(App v) { sInstance = v; }
 
-    public static App get() { return sInstance; }
+    static App get() { return sInstance; }
 
     // a strong reference: SharedPreferences only holds its listeners weakly
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
@@ -36,7 +38,7 @@ public class App extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
-        sInstance = this;
+        setSInstance(this);
         if (CrashLog.isCrashProcess(this)) return; // the crash screen runs on its own, bare
         CrashLog.install(this);
         Prefs.sp(this).registerOnSharedPreferenceChangeListener(prefListener);
@@ -44,9 +46,7 @@ public class App extends Application {
         LagMonitor.sync(this);
         // once a week, empty the launcher's cache (a little after start-up, so it never slows opening)
         MAIN.postDelayed(new Runnable() { @Override public void run() { weeklyCacheClear(App.this); } }, 30000);
-        registerReceiver(new android.content.BroadcastReceiver() {
-            @Override public void onReceive(android.content.Context c, android.content.Intent i) { AppLock.relock(); }
-        }, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
+        registerReceiver(detached1(), new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
     }
 
     /** Clears the cache folders once every 7 days; files touched in the last hour are left alone as they may be in use. */
@@ -68,9 +68,16 @@ public class App extends Application {
         if (kids != null) for (java.io.File f : kids) {
             if (f.isDirectory()) wipe(f, before, true);
             else if (f.lastModified() < before) //noinspection ResultOfMethodCallIgnored
-                f.delete();
+                CrashLog.fileStep(f.delete(), "clear cache");
         }
         if (self) //noinspection ResultOfMethodCallIgnored
-            dir.delete(); // only succeeds if it ended up empty
+            CrashLog.fileStep(dir.delete(), "delete"); // only succeeds if it ended up empty
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static android.content.BroadcastReceiver detached1() {
+        return new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context c, android.content.Intent i) { AppLock.relock(); }
+        };
     }
 }

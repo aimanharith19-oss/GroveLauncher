@@ -20,12 +20,12 @@ public class LauncherWidgetView extends AppWidgetHostView {
         void onWidgetDragStart(LauncherWidgetView v);
     }
 
-    public Host host;
+    Host host;
     /** Click-through: the widget only shows; taps and swipes go to what's behind it. */
-    public boolean clickThrough;
+    boolean clickThrough;
 
     /** Crop: the share of the widget (0..0.8) hidden on each side, so one part of a big widget can be used on its own. */
-    public float cropL, cropT, cropR, cropB;
+    float cropL, cropT, cropR, cropB;
 
     public void setCrop(float l, float t, float r, float b) {
         cropL = l; cropT = t; cropR = Math.min(r, 0.97f - l); cropB = Math.min(b, 0.97f - t);
@@ -101,6 +101,7 @@ public class LauncherWidgetView extends AppWidgetHostView {
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(longPress);
                 break;
+            default: break;
         }
     }
 
@@ -121,7 +122,7 @@ public class LauncherWidgetView extends AppWidgetHostView {
             float d = getResources().getDisplayMetrics().density;
             int wd = (int) (getWidth() / (1f - cropL - cropR) / d), hd = (int) (getHeight() / (1f - cropT - cropB) / d);
             if (wd <= 0 || hd <= 0) return;
-            try { updateAppWidgetSize(null, wd, hd, wd, hd); } catch (Exception ignored) { }
+            try { updateAppWidgetSize(null, wd, hd, wd, hd); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
     };
 

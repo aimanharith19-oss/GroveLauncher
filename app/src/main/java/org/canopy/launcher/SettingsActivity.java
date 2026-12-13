@@ -130,14 +130,7 @@ public class SettingsActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         scroll.setClipToPadding(false);
         final ScrollView fScroll = scroll;
-        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
-                // top: below the status bar; bottom: the list scrolls on under the navigation bar
-                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), 0);
-                fScroll.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
-                return in;
-            }
-        });
+        root.setOnApplyWindowInsetsListener(detached1(fScroll));
         setContentView(root);
         build();
     }
@@ -332,9 +325,9 @@ public class SettingsActivity extends Activity {
             }
             for (String p : new String[]{"com.dv.adm", "com.dv.adm.pay", "idm.internet.download.manager", "idm.internet.download.manager.plus", "org.freedownloadmanager.fdm"}) {
                 if (dv.contains(p)) continue;
-                try { pm.getPackageInfo(p, 0); dv.add(p); dl.add(String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)))); } catch (Exception ignored) { }
+                try { pm.getPackageInfo(p, 0); dv.add(p); dl.add(String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)))); } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { CrashLog.quiet(ignored); }
             }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         choice("Open websites in", "web_open", bv.toArray(new String[0]), bl.toArray(new String[0]), "app");
         choice("Downloads go to", "web_downloader", dv.toArray(new String[0]), dl.toArray(new String[0]), "system");
     }
@@ -552,7 +545,7 @@ public class SettingsActivity extends Activity {
         if (sp.getBoolean("keep_alive", false)) action("Allow unrestricted battery use", "Stops Android from closing Grove to save power", new Runnable() {
             @Override public void run() {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
-                catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+                catch (RuntimeException e) { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
             }
         });
         toggle("Block ads & trackers (needs Grove Guard)", "web_adblock", true);
@@ -661,7 +654,7 @@ public class SettingsActivity extends Activity {
         try {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName;
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { CrashLog.quiet(ignored); }
         action("Grove Launcher " + ver, "Inspired by Nova Launcher and Microsoft Launcher", null);
     }
 
@@ -699,7 +692,7 @@ public class SettingsActivity extends Activity {
             android.net.Uri ref = getReferrer();
             String host = ref != null ? ref.getHost() : null;
             return host != null && host.toLowerCase(java.util.Locale.ROOT).contains("installer");
-        } catch (Exception e) { return false; }
+        } catch (RuntimeException e) { return false; }
     }
 
     private void info(String text) { row("Tip", text); }
@@ -750,9 +743,18 @@ public class SettingsActivity extends Activity {
         });
     }
 
+    /** The title text of a settings row (its second child holds the title, then the summary). */
+    private static CharSequence rowTitle(LinearLayout r) {
+        View col = r.getChildAt(1);
+        View t = col instanceof ViewGroup ? ((ViewGroup) col).getChildAt(0) : null;
+        return t instanceof TextView ? ((TextView) t).getText() : "";
+    }
+
     private void slider(String title, final String key, final int min, int max, int def, final String unit) {
         LinearLayout r = row(title, null);
-        ViewGroup col = (ViewGroup) r.getChildAt(1); // child 0 is the icon
+        Object colRaw = r.getChildAt(1);
+        if (!(colRaw instanceof ViewGroup)) return; // (checked, not assumed)
+        ViewGroup col = (ViewGroup) colRaw; // child 0 is the icon
         final TextView value = Ui.text(this, sp.getInt(key, def) + unit, 13, pal.subtext);
         col.addView(value);
         SeekBar sb = new SeekBar(this);
@@ -777,7 +779,7 @@ public class SettingsActivity extends Activity {
         final int selected = idx;
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Ui.dialog(SettingsActivity.this).setTitle(((TextView) ((ViewGroup) r.getChildAt(1)).getChildAt(0)).getText())
+                Ui.dialog(SettingsActivity.this).setTitle(rowTitle(r))
                         .setSingleChoiceItems(labels, selected, new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int which) {
                                 sp.edit().putString(key, values[which]).apply();
@@ -816,9 +818,7 @@ public class SettingsActivity extends Activity {
 
     private void action(String title, String summary, final Runnable r) {
         LinearLayout row = row(title, summary);
-        if (r != null) row.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { r.run(); }
-        });
+        if (r != null) row.setOnClickListener(detached2(r));
     }
 
     private void intChoice(String title, final String key, final String[] labels, int def) {
@@ -905,9 +905,7 @@ public class SettingsActivity extends Activity {
         final boolean[] checked = new boolean[apps.size()];
         for (int i = 0; i < apps.size(); i++) { labels[i] = apps.get(i).label; checked[i] = g.apps.contains(apps.get(i).key); }
         Ui.dialog(this).setTitle("Apps in \u201C" + g.name + "\u201D")
-                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
-                    @Override public void onClick(DialogInterface d, int which, boolean on) { checked[which] = on; }
-                })
+                .setMultiChoiceItems(labels, checked, detached4(checked))
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         g.apps.clear();
@@ -953,9 +951,7 @@ public class SettingsActivity extends Activity {
             checked[i] = hidden.contains(apps.get(i).key);
         }
         Ui.dialog(this).setTitle("Hide apps from the drawer")
-                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
-                    @Override public void onClick(DialogInterface d, int which, boolean isChecked) { checked[which] = isChecked; }
-                })
+                .setMultiChoiceItems(labels, checked, detached5(checked))
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         hidden.clear();
@@ -1111,9 +1107,7 @@ public class SettingsActivity extends Activity {
                 in.close();
                 Ui.toast(this, full ? "Backup restored. Restarting\u2026 (widgets need to be re-added)" : "Backup restored (widgets need to be re-added)");
                 // the song / notification history and other data are held in memory: a restart makes the launcher read them again
-                if (full) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() {
-                    @Override public void run() { android.os.Process.killProcess(android.os.Process.myPid()); }
-                }, 1500);
+                if (full) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(detached3(), 1500);
                 else build();
             }
         } catch (Exception e) {
@@ -1121,4 +1115,44 @@ public class SettingsActivity extends Activity {
         }
     }
 
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static View.OnApplyWindowInsetsListener detached1(final ScrollView fScroll) {
+        return new View.OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+                // top: below the status bar; bottom: the list scrolls on under the navigation bar
+                v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), 0);
+                fScroll.setPadding(0, 0, 0, in.getSystemWindowInsetBottom());
+                return in;
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static View.OnClickListener detached2(final Runnable r) {
+        return new View.OnClickListener() {
+            @Override public void onClick(View v) { r.run(); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached3() {
+        return new Runnable() {
+            @Override public void run() { android.os.Process.killProcess(android.os.Process.myPid()); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnMultiChoiceClickListener detached4(final boolean[] checked) {
+        return new DialogInterface.OnMultiChoiceClickListener() {
+            @Override public void onClick(DialogInterface d, int which, boolean on) { checked[which] = on; }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnMultiChoiceClickListener detached5(final boolean[] checked) {
+        return new DialogInterface.OnMultiChoiceClickListener() {
+            @Override public void onClick(DialogInterface d, int which, boolean isChecked) { checked[which] = isChecked; }
+        };
+    }
 }

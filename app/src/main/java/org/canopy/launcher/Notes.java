@@ -22,18 +22,20 @@ import java.util.List;
  */
 public final class Notes {
     public static final class Note {
-        public long id;
-        public String text = "";
-        public boolean notify = true; // shown as a notification
-        public String key;            // its id in Grove Notes, when linked
-        public boolean list;          // a Grove Notes checklist: edited in Grove Notes
+        long id;
+        String text = "";
+        boolean notify = true; // shown as a notification
+        String key;            // its id in Grove Notes, when linked
+        boolean list;          // a Grove Notes checklist: edited in Grove Notes
     }
 
     static final String CHANNEL = "notes";
     static final String ACTION_DELETE = "org.canopy.launcher.NOTE_DELETE";
     private static final int BASE = 7000;
     /** Called when notes change outside the feed (notification, tile), so the feed card redraws. */
-    public static Runnable onExternalChange;
+    static Runnable onExternalChange;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setOnExternalChange(Runnable v) { onExternalChange = v; }
 
     private Notes() {}
 
@@ -70,13 +72,13 @@ public final class Notes {
                 n.notify = o.optBoolean("n", true);
                 out.add(n);
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
     private static void write(Context c, List<Note> l) {
         JSONArray a = new JSONArray();
-        try { for (Note n : l) a.put(new JSONObject().put("id", n.id).put("t", n.text).put("n", n.notify)); } catch (Exception ignored) { }
+        try { for (Note n : l) a.put(new JSONObject().put("id", n.id).put("t", n.text).put("n", n.notify)); } catch (org.json.JSONException | RuntimeException ignored) { }
         sp(c).edit().putString("list", a.toString()).apply();
     }
 
@@ -140,7 +142,7 @@ public final class Notes {
         try {
             for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
                 if (CHANNEL.equals(s.getNotification().getChannelId())) nm.cancel(s.getId());
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
     }
 
     public static void sync(Context c, List<Note> l) {
@@ -160,7 +162,7 @@ public final class Notes {
                     for (Note n : l) if (n.notify && nid(n.id) == s.getId()) keep = true;
                     if (!keep) nm.cancel(s.getId());
                 }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         int accent = Prefs.accent(c);
         for (Note n : l) {
             if (!n.notify) { nm.cancel(nid(n.id)); continue; }
@@ -187,7 +189,7 @@ public final class Notes {
                     .addAction(new Notification.Action.Builder(null, "Edit", edit).build())
                     .addAction(new Notification.Action.Builder(null, "New note", add).build()); // Delete lives in Edit and asks first
             if (!rest.isEmpty()) b.setStyle(new Notification.BigTextStyle().bigText(rest)); // a one-line note shows once, not twice
-            try { nm.notify(nid(n.id), b.build()); } catch (Exception ignored) { }
+            try { nm.notify(nid(n.id), b.build()); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
     }
 

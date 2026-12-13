@@ -192,13 +192,13 @@ final class FeedWeb {
                 org.json.JSONObject o = a.getJSONObject(i);
                 out.add(new String[]{o.optString("url"), o.optString("title")});
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
     static void saveBookmarks(Context c, java.util.List<String[]> l) {
         org.json.JSONArray a = new org.json.JSONArray();
-        try { for (String[] b : l) a.put(new org.json.JSONObject().put("url", b[0]).put("title", b[1])); } catch (Exception ignored) { }
+        try { for (String[] b : l) a.put(new org.json.JSONObject().put("url", b[0]).put("title", b[1])); } catch (org.json.JSONException | RuntimeException ignored) { }
         prefs(c).edit().putString("bookmarks", a.toString()).apply();
     }
 
@@ -256,7 +256,7 @@ final class FeedWeb {
                             .setPackage(d).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     c.startActivity(send);
                     return;
-                } catch (Exception ignored) { }
+                } catch (RuntimeException ignored) { }
                 Ui.toast(c, "The chosen downloader couldn't open this \u2014 using Android's");
             }
         }
@@ -271,7 +271,7 @@ final class FeedWeb {
             r.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, android.webkit.URLUtil.guessFileName(url, disposition, mime));
             ((android.app.DownloadManager) c.getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
             Ui.toast(c, "Downloading\u2026");
-        } catch (Exception e) { Ui.toast(c, "Couldn't start the download"); }
+        } catch (RuntimeException e) { Ui.toast(c, "Couldn't start the download"); }
     }
 
     static boolean autoplay(Context c) { return Prefs.sp(c).getBoolean("web_autoplay", true); }
@@ -303,7 +303,7 @@ final class FeedWeb {
         try {
             android.content.pm.PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
             ver = pi.lastUpdateTime;
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { CrashLog.quiet(ignored); }
         long lastBoot = Prefs.getLong(p, "boot_min", -1), lastVer = Prefs.getLong(p, "installed_at", -1);
         fresh = Math.abs(boot - lastBoot) > 1 || ver != lastVer;
         p.edit().putLong("boot_min", boot).putLong("installed_at", ver).apply();
@@ -530,7 +530,7 @@ final class FeedWeb {
                             | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION));
                     if (i.getData() != null && "file".equals(i.getData().getScheme())) return true;
                     cur(a).safeStart(i);
-                } catch (Exception ignored) { }
+                } catch (java.net.URISyntaxException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                 return true;
             }
 

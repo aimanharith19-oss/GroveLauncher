@@ -16,8 +16,8 @@ import android.graphics.drawable.Drawable;
 
 /** Nova-style icon shapes: reshape adaptive icons and optionally wrap legacy (square) icons. */
 public final class IconShapes {
-    public static final String[] KEYS = {"system", "circle", "squircle", "rounded", "teardrop", "square"};
-    public static final String[] LABELS = {"System default", "Circle", "Squircle", "Rounded square", "Teardrop", "Square"};
+    static final String[] KEYS = {"system", "circle", "squircle", "rounded", "teardrop", "square"};
+    static final String[] LABELS = {"System default", "Circle", "Squircle", "Rounded square", "Teardrop", "Square"};
 
     private IconShapes() {}
 

@@ -68,10 +68,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** Travels with a drag as its local state. */
     public static class DragInfo {
         public HomeItem item;     // existing home item (null when dragging from the drawer)
-        public AppInfo app;       // app dragged from the drawer / glance
-        public HomeItem folder;   // folder the item is being dragged out of
-        public AppWidgetProviderInfo widgetInfo; // a new widget pulled from the widget page or an app's menu
-        public View source;
+        AppInfo app;       // app dragged from the drawer / glance
+        HomeItem folder;   // folder the item is being dragged out of
+        AppWidgetProviderInfo widgetInfo; // a new widget pulled from the widget page or an app's menu
+        View source;
     }
 
     private FrameLayout root;
@@ -142,7 +142,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         store = HomeStore.get(this);
         awm = AppWidgetManager.getInstance(this);
         widgetHost = new LauncherWidgetView.WidgetHost(this, WIDGET_HOST_ID);
-        sInstance = new java.lang.ref.WeakReference<>(this);
+        setSInstance(new java.lang.ref.WeakReference<>(this));
         adoptWebViews();
         // after an install/update or a restart, open the current web tab right away so it's already fresh
         if (FeedWeb.freshStart(this)) {
@@ -192,11 +192,13 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private boolean shown;
 
     private static java.lang.ref.WeakReference<LauncherActivity> sInstance;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setSInstance(java.lang.ref.WeakReference<LauncherActivity> v) { sInstance = v; }
     private android.app.WallpaperManager.OnColorsChangedListener wallListener;
     static LauncherActivity instance() { return sInstance == null ? null : sInstance.get(); }
 
     @Override protected void onStart() {
-        LagMonitor.foreground = true;
+        LagMonitor.setForeground(true);
         super.onStart();
         stopped = false;
         iconsDark = null; // reapplied below: the system may have reset it while another app was on top
@@ -244,7 +246,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     void showingWeb(final android.webkit.WebView wv) {
         if (webAsleep) wakeWeb();
         try { wv.onResume(); } catch (Throwable ignored) { }
-        wv.post(new Runnable() { @Override public void run() { wv.invalidate(); wv.requestLayout(); } });
+        wv.post(detached1(wv));
     }
 
     private void wakeWeb() {
@@ -309,17 +311,17 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     @Override protected void onStop() {
-        LagMonitor.foreground = false;
+        LagMonitor.setForeground(false);
         finishPendingRemove(); // leaving the home screen makes a removal final
         super.onStop();
         stopped = true;
         shown = false;
-        try { widgetHost.stopListening(); } catch (Exception ignored) { }
+        try { widgetHost.stopListening(); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         // Web tabs stay loaded while you're in other apps; after a short while (Settings) their scripts are
         // frozen to save battery — except one playing video/audio, or the pop-up player.
         scheduleWebSleep();
         // saving cookies took ~230 ms on the main thread when leaving the home screen
-        App.IO.execute(new Runnable() { @Override public void run() { try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) { } } });
+        App.IO.execute(detached2());
     }
 
     private boolean isPlaying(String id) { return WebMedia.isPlaying(id); }
@@ -453,7 +455,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                         : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
                 android.webkit.WebChromeClient.CustomViewCallback c = videoCallback;
                 videoCallback = null;
-                if (c != null) { try { c.onCustomViewHidden(); } catch (Exception ignored) { } }
+                if (c != null) { try { c.onCustomViewHidden(); } catch (Exception ignored) { CrashLog.quiet(ignored); } }
             }
         });
         videoDialog = d;
@@ -647,7 +649,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (widgetPicker != null) { widgetPicker.close(); return; }
         if (searchOverlay != null) { searchOverlay.close(); return; }
         if (drawer.isOpen() && drawer.isSelecting()) { drawer.endSelection(); return; }
-        if (popup != null) { dismissPopup(); return; }
         if (folderView != null) { closeFolder(); return; }
         if (pageEditor != null) { closePageEditor(currentHomePage()); return; }
         if (drawer.isOpen()) { drawer.close(true); return; }
@@ -855,20 +856,27 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int bottomPill = "bottom".equals(sb) ? pillH : 0, topPill = "top".equals(sb) ? pillH : 0;
         // big screens: the search bar and dock stay a comfortable width, centred (like Pixel Tablet / One UI)
         int sideSearch = Ui.sideFor(this, 640), sideDock = Ui.sideFor(this, Math.max(560, Prefs.dockCount(this) * 96 + 40));
-        FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) searchPill.getLayoutParams();
+        ViewGroup.LayoutParams plRaw = searchPill.getLayoutParams();
+        if (!(plRaw instanceof FrameLayout.LayoutParams)) return; // (checked, not assumed)
+        FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) plRaw;
         pl.leftMargin = insetLeft + gap * 2 + sideSearch;
         pl.rightMargin = insetRight + gap * 2 + sideSearch;
         pl.topMargin = insetTop + gap;
         pl.bottomMargin = insetBottom + gap;
         searchPill.setLayoutParams(pl);
-        FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) dock.getLayoutParams();
+        Object dlRaw = dock.getLayoutParams();
+        if (!(dlRaw instanceof FrameLayout.LayoutParams)) return; // (checked, not assumed)
+        FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) dlRaw;
         dl.bottomMargin = insetBottom + gap + bottomPill;
         dl.leftMargin = insetLeft + gap + sideDock;
         dl.rightMargin = insetRight + gap + sideDock;
         dock.setLayoutParams(dl);
-        FrameLayout.LayoutParams il = (FrameLayout.LayoutParams) indicator.getLayoutParams();
-        il.bottomMargin = insetBottom + gap + bottomPill + dockH + Ui.dp(this, 4);
-        indicator.setLayoutParams(il);
+        ViewGroup.LayoutParams ilRaw = indicator.getLayoutParams();
+        if (ilRaw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams il = (FrameLayout.LayoutParams) ilRaw;
+            il.bottomMargin = insetBottom + gap + bottomPill + dockH + Ui.dp(this, 4);
+            indicator.setLayoutParams(il);
+        }
         int ws = Ui.wide(this) ? Ui.dp(this, 20) : Ui.dp(this, 4); // a little more breathing room at the sides on big screens
         workspace.setPadding(insetLeft + ws, insetTop + Ui.dp(this, 6) + topPill, insetRight + ws,
                 insetBottom + gap + bottomPill + dockH + Ui.dp(this, 22));
@@ -988,12 +996,16 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (it.container == HomeItem.DOCK && (it.x >= target.cols || it.y > 1)) continue;
             target.addItem(v, it.x, it.y, Math.min(it.spanX, target.cols), Math.min(it.spanY, target.rows));
             if (it.edge && it.container == HomeItem.DESKTOP && it.type == HomeItem.WIDGET) {
-                ((CellLayout.LP) v.getLayoutParams()).edge = true;
+                ViewGroup.LayoutParams elp = v.getLayoutParams();
+                if (elp instanceof CellLayout.LP) ((CellLayout.LP) elp).edge = true;
                 v.setPadding(0, 0, 0, 0);
             }
             if (it.isFree() && it.container == HomeItem.DESKTOP) {
-                CellLayout.LP lp = (CellLayout.LP) v.getLayoutParams();
-                lp.fx = it.fx; lp.fy = it.fy; lp.fw = it.fw; lp.fh = it.fh;
+                ViewGroup.LayoutParams vlp = v.getLayoutParams();
+                if (vlp instanceof CellLayout.LP) {
+                    CellLayout.LP lp = (CellLayout.LP) vlp;
+                    lp.fx = it.fx; lp.fy = it.fy; lp.fw = it.fw; lp.fh = it.fh;
+                }
                 if (v instanceof IconView) ((IconView) v).freeSized = true;
             }
         }
@@ -1036,7 +1048,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 if (info == null) return null;
                 LauncherWidgetView wv = widgetViews.get(it.widgetId);
                 if (wv == null) {
-                    wv = (LauncherWidgetView) widgetHost.createView(this, it.widgetId, info);
+                    android.appwidget.AppWidgetHostView made = widgetHost.createView(this, it.widgetId, info);
+                    if (!(made instanceof LauncherWidgetView)) return null; // (our host always makes these; checked, not assumed)
+                    wv = (LauncherWidgetView) made;
                     widgetViews.put(it.widgetId, wv);
                 }
                 if (wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
@@ -1084,22 +1098,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private Drawable letterDrawable(String label) {
         final String l = label == null || label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase(java.util.Locale.getDefault());
         final int bg = Ui.palette(this).accent, fg = Ui.palette(this).onAccent;
-        return new Drawable() {
-            final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            @Override public void draw(android.graphics.Canvas cv) {
-                Rect r = getBounds();
-                p.setColor(bg);
-                cv.drawCircle(r.exactCenterX(), r.exactCenterY(), r.width() / 2f, p);
-                p.setColor(fg);
-                p.setTextSize(r.height() * 0.5f);
-                p.setTextAlign(android.graphics.Paint.Align.CENTER);
-                p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-                cv.drawText(l, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
-            }
-            @Override public void setAlpha(int a) { }
-            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
-            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-        };
+        return detached3(bg, fg, l);
     }
 
     /** A website on the home screen (from the feed browser); it can go in folders like any app. */
@@ -1157,6 +1156,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
                 return d;
             }
+            default: break;
         }
         return null;
     }
@@ -1198,6 +1198,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 return a != null ? a.label : "";
             }
             case HomeItem.FOLDER: return it.title == null ? "Folder" : it.title;
+            default: break;
         }
         return "";
     }
@@ -1237,6 +1238,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             case HomeItem.FOLDER: openFolder(it); if (folderView != null) folderView.setAnchor(v); return;
             case HomeItem.SHORTCUT: startShortcut(it, v); break;
             case HomeItem.WEB: openBookmark(it.component); if (workspace.getCurrentPage() != 0 && feed != null) workspace.snapToPage(0); break;
+            default: break;
         }
         if (v.folderParent != null) closeFolder();
     }
@@ -1247,7 +1249,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             v.getLocationOnScreen(loc);
             Rect r = new Rect(loc[0], loc[1], loc[0] + v.getWidth(), loc[1] + v.getHeight());
             repo.launcherApps().startShortcut(it.pkg, it.shortcutId, r, null, repo.userFor(it.serial));
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             Ui.toast(this, "Shortcut isn't available. Make Grove your default home app.");
         }
     }
@@ -1280,7 +1282,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             int page = -1;
             for (int i = 0; i < store.pageCount() && f == null; i++) {
                 int p = (currentHomePage() + i) % store.pageCount();
-                f = store.findFirstFree(HomeItem.DESKTOP, p, 1, 1, cols, rows);
+                f = store.findFirstFree(HomeItem.DESKTOP, p, 1, 1, cols, rows); if (f.length == 0) f = null;
                 if (f != null) page = p;
             }
             if (f == null) { store.addPage(); page = store.pageCount() - 1; f = new int[]{0, 0}; }
@@ -1631,8 +1633,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             // fading a group every frame made an off-screen copy each frame: fade one cached picture instead
             int lt = fading ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
             if (v.getLayerType() != lt) v.setLayerType(lt, null);
-            if (v.getAlpha() != chrome) v.setAlpha(chrome);
-            if (v.getTranslationY() != drop) v.setTranslationY(drop);
+            if (Float.compare(v.getAlpha(), chrome) != 0) v.setAlpha(chrome);
+            if (Float.compare(v.getTranslationY(), drop) != 0) v.setTranslationY(drop);
             int vis = chrome <= 0.001f ? View.INVISIBLE : View.VISIBLE;
             if (v.getVisibility() != vis && v.getVisibility() != View.GONE && v != indicator) v.setVisibility(vis); // (a dock you switched off stays off)
         }
@@ -1696,9 +1698,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 @Override public int compare(HomeItem a, HomeItem b) { return String.valueOf(labelFor(a)).compareToIgnoreCase(String.valueOf(labelFor(b))); }
             });
         } else {
-            java.util.Collections.sort(move, new java.util.Comparator<HomeItem>() {
-                @Override public int compare(HomeItem a, HomeItem b) { return a.y != b.y ? a.y - b.y : a.x - b.x; }
-            });
+            java.util.Collections.sort(move, detached4());
         }
         int i = 0;
         for (int y = 0; y < rows && i < move.size(); y++)
@@ -1841,14 +1841,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             // Options: kept to one small pill. The 4 you use most are shown; "More" opens the rest in place.
             final List<MenuEntry> opts = new ArrayList<>(iconOnly);
             final String[] top = {"Edit", "App info", "Uninstall", "Remove"};
-            java.util.Collections.sort(opts, new java.util.Comparator<MenuEntry>() {
-                int rank(MenuEntry e) {
-                    String l = e.label == null ? "" : e.label;
-                    for (int i = 0; i < top.length; i++) if (l.startsWith(top[i])) return i;
-                    return top.length;
-                }
-                @Override public int compare(MenuEntry a, MenuEntry b) { return rank(a) - rank(b); }
-            });
+            java.util.Collections.sort(opts, detached5(top));
             addOptionPills(box, pal, opts, opts.size() > 4 && !expandOptions);
         }
         return box;
@@ -2127,18 +2120,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     void folderColours() {
         final Context c = this;
         Ui.dialog(c).setTitle("Folder colours").setItems(new String[]{"Folder icon colour\u2026", "Open folder background\u2026", "Back to default colours"},
-                new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        if (w == 0) FeedBackground.pickColor(c, "Folder icon colour", "folder_icon_color",
-                                Prefs.folderIconColor(c) == 0 ? Ui.palette(c).accent : Prefs.folderIconColor(c), null);
-                        else if (w == 1) FeedBackground.pickColor(c, "Open folder background", "folder_bg_color",
-                                Prefs.folderBgColor(c) == 0 ? Ui.palette(c).surface : Prefs.folderBgColor(c), null);
-                        else Prefs.sp(c).edit().remove("folder_icon_color").remove("folder_bg_color").remove("folder_bg_alpha").apply();
-                    }
-                }).show();
+                detached6(c)).show();
     }
 
     private String swipeLabel(HomeItem it) {
+        if (it.swipe == null) return "app";
         String[] sw = it.swipe.split("#");
         AppInfo a = sw.length == 2 ? repo.find(sw[0], parseSerial(sw[1])) : null;
         return a != null ? a.label : "app";
@@ -2247,7 +2233,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                                 o.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
                                 n.open.send(LauncherActivity.this, 0, null, null, null, null, o.toBundle());
                             } else n.open.send();
-                        } catch (Exception e) { Ui.toast(LauncherActivity.this, "Couldn't open that notification"); }
+                        } catch (android.app.PendingIntent.CanceledException | RuntimeException e) { Ui.toast(LauncherActivity.this, "Couldn't open that notification"); }
                     }
                     if (n.autoCancel) BadgeService.dismiss(n.key);
                 }
@@ -2279,7 +2265,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             for (final ShortcutInfo si : list) {
                 if (n++ >= 4) break;
                 Drawable d = null;
-                try { d = la.getShortcutIconDrawable(si, density); } catch (Exception ignored) { }
+                try { d = la.getShortcutIconDrawable(si, density); } catch (Exception ignored) { CrashLog.quiet(ignored); }
                 if (d == null) d = Ui.tinted(this, R.drawable.ic_shortcut, Ui.palette(this).text);
                 CharSequence label = si.getShortLabel() != null ? si.getShortLabel() : si.getLongLabel();
                 final UserHandle user = app.user;
@@ -2292,7 +2278,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 me.secondary = new Runnable() { @Override public void run() { pinShortcutToHome(si, user); } };
                 out.add(me);
             }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
     }
 
     /** Puts an app shortcut (e.g. "New message") on the home screen and/or in the app drawer. */
@@ -2315,9 +2301,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (pinned != null) for (ShortcutInfo p : pinned) ids.add(p.getId());
             if (!ids.contains(si.getId())) ids.add(si.getId());
             la.pinShortcuts(si.getPackage(), ids, user);
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         HomeItem it;
-        try { it = AddShortcutActivity.prepare(this, si); } catch (Exception e) { Ui.toast(this, "Couldn't add shortcut"); return; }
+        try { it = AddShortcutActivity.prepare(this, si); } catch (java.io.IOException | RuntimeException e) { Ui.toast(this, "Couldn't add shortcut"); return; }
         shortcutIcons.remove(it.pkg + "/" + it.shortcutId);
         if (drawerToo) DrawerShortcuts.add(this, it);
         if (home) {
@@ -2398,7 +2384,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST);
                 List<ShortcutInfo> l = la.getShortcuts(q, a.user);
                 if (l != null && !l.isEmpty()) { withShortcuts.add(a); lists.add(l); }
-            } catch (Exception ignored) { }
+            } catch (RuntimeException ignored) { }
         }
         if (withShortcuts.isEmpty()) { Ui.toast(this, "None of your apps offer shortcuts"); return; }
         String[] names = new String[withShortcuts.size()];
@@ -2423,7 +2409,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         try {
             ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
             return (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0;
-        } catch (Exception e) {
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
             return false;
         }
     }
@@ -2477,7 +2463,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         HomeItem it = pendingRemoved;
         pendingRemoved = null;
         if (it != null && it.type == HomeItem.WIDGET) {
-            try { widgetHost.deleteAppWidgetId(it.widgetId); } catch (Exception ignored) { }
+            try { widgetHost.deleteAppWidgetId(it.widgetId); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
     }
 
@@ -2521,7 +2507,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int cols = Prefs.gridCols(this), rows = Prefs.gridRows(this);
         for (int i = 0; i < store.pageCount(); i++) {
             int page = (currentHomePage() + i) % store.pageCount();
-            int[] f = store.findFirstFree(HomeItem.DESKTOP, page, 1, 1, cols, rows);
+            int[] f = store.findFirstFree(HomeItem.DESKTOP, page, 1, 1, cols, rows); if (f.length == 0) f = null;
             if (f == null) continue;
             HomeItem it = HomeItem.app(store.newId(), a);
             it.page = page;
@@ -2628,11 +2614,16 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private void cropWidget(final HomeItem item, final LauncherWidgetView v) {
         finishWidgetResize();
         if (!(v.getParent() instanceof CellLayout)) return;
-        CellLayout cl = (CellLayout) v.getParent();
+        Object clRaw = v.getParent();
+        if (!(clRaw instanceof CellLayout)) return; // (checked, not assumed)
+        CellLayout cl = (CellLayout) clRaw;
         if (!item.isFree()) {
             applyFree(item, cl, v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
-            CellLayout.LP lp = (CellLayout.LP) v.getLayoutParams();
-            lp.fx = item.fx; lp.fy = item.fy; lp.fw = item.fw; lp.fh = item.fh;
+            ViewGroup.LayoutParams vlp = v.getLayoutParams();
+            if (vlp instanceof CellLayout.LP) {
+                CellLayout.LP lp = (CellLayout.LP) vlp;
+                lp.fx = item.fx; lp.fy = item.fy; lp.fw = item.fw; lp.fh = item.fh;
+            }
             v.requestLayout();
         }
         resizeFrame = new WidgetResizeFrame(this, item, v, cl, true);
@@ -2726,7 +2717,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private final View.OnDragListener cellDrag = new View.OnDragListener() {
         @Override public boolean onDrag(View v, DragEvent e) {
-            if (!(e.getLocalState() instanceof DragInfo)) return false;
+            if (!(e.getLocalState() instanceof DragInfo) || !(v instanceof CellLayout)) return false;
             CellLayout cl = (CellLayout) v;
             DragInfo di = (DragInfo) e.getLocalState();
             int[] span = spanOf(di);
@@ -2772,6 +2763,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     cl.clearHighlight();
                     onDragEnded();
                     return true;
+                default: break;
             }
             return false;
         }
@@ -2811,9 +2803,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         } else if (di.source != null && di.source.getWidth() > 0) {
             w = di.source.getWidth();
             h = di.source.getHeight();
-        } else {
+        } else if (di.item != null) {
             w = di.item.spanX * cw;
             h = di.item.spanY * ch;
+        } else {
+            w = cw;
+            h = ch;
         }
         int[] loc = new int[2], rl = new int[2];
         cl.getLocationInWindow(loc);
@@ -2967,6 +2962,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             case DropTargetBar.UNINSTALL:
                 if (pkg != null) uninstall(pkg, user);
                 break;
+            default: break;
         }
     }
 
@@ -3035,7 +3031,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         pendingPage = currentHomePage();
         boolean bound = false;
         try { bound = awm.bindAppWidgetIdIfAllowed(pendingWidgetId, info.getProfile(), info.provider, null); }
-        catch (Exception ignored) { }
+        catch (Exception ignored) { CrashLog.quiet(ignored); }
         if (bound) {
             configureOrPlace();
         } else {
@@ -3060,7 +3056,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private void cancelPendingWidget() {
         if (pendingWidgetId != -1) {
-            try { widgetHost.deleteAppWidgetId(pendingWidgetId); } catch (Exception ignored) { }
+            try { widgetHost.deleteAppWidgetId(pendingWidgetId); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
         pendingWidgetId = -1;
         pendingWidget = null;
@@ -3072,12 +3068,14 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         try {
             LauncherWidgetView wv = widgetViews.get(id);
             if (wv == null) {
-                wv = (LauncherWidgetView) widgetHost.createView(this, id, info);
+                android.appwidget.AppWidgetHostView made = widgetHost.createView(this, id, info);
+                if (!(made instanceof LauncherWidgetView)) return null;
+                wv = (LauncherWidgetView) made;
                 widgetViews.put(id, wv);
             }
             if (wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
             return wv;
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return null;
         }
     }
@@ -3117,11 +3115,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         android.webkit.WebView wv = webViews.remove(id);
         if (wv == null) return;
         if (wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
-        try { wv.destroy(); } catch (Exception ignored) { }
+        try { wv.destroy(); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
     public void deleteFeedWidget(int id) {
-        try { widgetHost.deleteAppWidgetId(id); } catch (Exception ignored) { }
+        try { widgetHost.deleteAppWidgetId(id); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         widgetViews.remove(id);
     }
 
@@ -3177,7 +3175,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         for (int i = 0; i < store.pageCount() && spot == null; i++) {
             int p = (pendingPage + i) % store.pageCount();
-            spot = store.findFirstFree(HomeItem.DESKTOP, p, s[0], s[1], cols, rows);
+            spot = store.findFirstFree(HomeItem.DESKTOP, p, s[0], s[1], cols, rows); if (spot.length == 0) spot = null;
             if (spot != null) page = p;
         }
         if (spot == null) {
@@ -3210,8 +3208,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         CellLayout cl = (CellLayout) v.getParent();
         if (!item.isFree()) {
             applyFree(item, cl, v.getLeft(), v.getTop(), v.getRight(), v.getBottom());
-            CellLayout.LP lp = (CellLayout.LP) v.getLayoutParams();
-            lp.fx = item.fx; lp.fy = item.fy; lp.fw = item.fw; lp.fh = item.fh;
+            ViewGroup.LayoutParams vlp = v.getLayoutParams();
+            if (vlp instanceof CellLayout.LP) {
+                CellLayout.LP lp = (CellLayout.LP) vlp;
+                lp.fx = item.fx; lp.fy = item.fy; lp.fw = item.fw; lp.fh = item.fh;
+            }
             if (v instanceof IconView) ((IconView) v).freeSized = true;
             v.requestLayout();
         }
@@ -3259,7 +3260,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 repo.launcherApps().startShortcut(p[0], p[2], null, null, repo.userFor(Long.parseLong(p[1])));
                 return;
             }
-        } catch (Exception e) { Ui.toast(this, "Couldn't open it — hold the button to choose again"); return; }
+        } catch (RuntimeException e) { Ui.toast(this, "Couldn't open it — hold the button to choose again"); return; }
         openGemini();
     }
 
@@ -3281,7 +3282,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 List<ShortcutInfo> l = repo.launcherApps().getShortcuts(q, repo.userFor(Long.parseLong(p[1])));
                 if (l != null && !l.isEmpty()) return repo.launcherApps().getShortcutIconDrawable(l.get(0), getResources().getDisplayMetrics().densityDpi);
             }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         return null;
     }
 
@@ -3416,4 +3417,66 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
     }
 
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached1(final android.webkit.WebView wv) {
+        return new Runnable() { @Override public void run() { wv.invalidate(); wv.requestLayout(); } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached2() {
+        return new Runnable() { @Override public void run() { try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) { } } };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Drawable detached3(final int bg, final int fg, final String l) {
+        return new Drawable() {
+            final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(android.graphics.Canvas cv) {
+                Rect r = getBounds();
+                p.setColor(bg);
+                cv.drawCircle(r.exactCenterX(), r.exactCenterY(), r.width() / 2f, p);
+                p.setColor(fg);
+                p.setTextSize(r.height() * 0.5f);
+                p.setTextAlign(android.graphics.Paint.Align.CENTER);
+                p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                cv.drawText(l, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static java.util.Comparator<HomeItem> detached4() {
+        return new java.util.Comparator<HomeItem>() {
+            @Override public int compare(HomeItem a, HomeItem b) { return a.y != b.y ? a.y - b.y : a.x - b.x; }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static java.util.Comparator<MenuEntry> detached5(final String[] top) {
+        return new java.util.Comparator<MenuEntry>() {
+            int rank(MenuEntry e) {
+                String l = e.label == null ? "" : e.label;
+                for (int i = 0; i < top.length; i++) if (l.startsWith(top[i])) return i;
+                return top.length;
+            }
+            @Override public int compare(MenuEntry a, MenuEntry b) { return rank(a) - rank(b); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached6(final Context c) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                if (w == 0) FeedBackground.pickColor(c, "Folder icon colour", "folder_icon_color",
+                        Prefs.folderIconColor(c) == 0 ? Ui.palette(c).accent : Prefs.folderIconColor(c), null);
+                else if (w == 1) FeedBackground.pickColor(c, "Open folder background", "folder_bg_color",
+                        Prefs.folderBgColor(c) == 0 ? Ui.palette(c).surface : Prefs.folderBgColor(c), null);
+                else Prefs.sp(c).edit().remove("folder_icon_color").remove("folder_bg_color").remove("folder_bg_alpha").apply();
+            }
+        };
+    }
 }

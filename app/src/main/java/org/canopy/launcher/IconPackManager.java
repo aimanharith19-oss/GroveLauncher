@@ -40,8 +40,7 @@ public final class IconPackManager {
     private IconPackManager() {}
 
     public static final class PackInfo {
-        public String pkg, label;
-        public Drawable icon;
+        String pkg = "", label = "";
     }
 
     public static List<PackInfo> listPacks(Context c) {
@@ -55,7 +54,6 @@ public final class IconPackManager {
                 PackInfo p = new PackInfo();
                 p.pkg = pkg;
                 p.label = String.valueOf(ri.loadLabel(pm));
-                try { p.icon = ri.loadIcon(pm); } catch (Exception ignored) { }
                 out.put(pkg, p);
             }
         }
@@ -84,7 +82,7 @@ public final class IconPackManager {
                 if (id == 0) id = res.getIdentifier(name, "mipmap", pkg);
                 if (id == 0) return null;
                 return res.getDrawable(id, null);
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 return null;
             }
         }
@@ -148,7 +146,7 @@ public final class IconPackManager {
                     XmlPullParserFactory f = XmlPullParserFactory.newInstance();
                     parser = f.newPullParser();
                     parser.setInput(in, "UTF-8");
-                } catch (Exception ignored) { }
+                } catch (java.io.IOException | org.xmlpull.v1.XmlPullParserException | RuntimeException ignored) { CrashLog.quiet(ignored); }
             }
             if (parser == null) return null;
             List<String> backNames = new ArrayList<>();
@@ -171,7 +169,7 @@ public final class IconPackManager {
                     } else if ("iconupon".equals(tag)) {
                         uponName = parser.getAttributeValue(null, "img1");
                     } else if ("scale".equals(tag)) {
-                        try { pack.scale = Float.parseFloat(parser.getAttributeValue(null, "factor")); } catch (Exception ignored) { }
+                        try { pack.scale = Float.parseFloat(parser.getAttributeValue(null, "factor")); } catch (RuntimeException e) { CrashLog.quiet(e); }
                     }
                 }
                 ev = parser.next();
@@ -185,7 +183,8 @@ public final class IconPackManager {
             if (uponName != null) pack.upon = pack.bitmap(uponName);
             if (pack.scale <= 0f || pack.scale > 1.5f) pack.scale = 1f;
             return pack;
-        } catch (Exception e) {
+        } catch (android.content.pm.PackageManager.NameNotFoundException | java.io.IOException | org.xmlpull.v1.XmlPullParserException | RuntimeException e) {
+            CrashLog.quiet(e);
             return null;
         }
     }
@@ -221,7 +220,7 @@ public final class IconPackManager {
                 }
                 names.addAll(extra);
             }
-        } catch (Exception ignored) { }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | org.xmlpull.v1.XmlPullParserException | java.io.IOException | RuntimeException ignored) { }
         return new ArrayList<>(names);
     }
 

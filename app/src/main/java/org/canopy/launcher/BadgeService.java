@@ -19,19 +19,21 @@ import java.util.Map;
  */
 public class BadgeService extends NotificationListenerService {
     private static BadgeService instance;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setInstance(BadgeService v) { instance = v; }
 
-    @Override public void onListenerConnected() { instance = this; recount(); MusicHistory.start(this); }
+    @Override public void onListenerConnected() { setInstance(this); recount(); MusicHistory.start(this); }
 
     /** Opened from an app menu: dismiss it like the notification shade does. */
     static void dismiss(String key) {
-        try { if (instance != null && key != null) instance.cancelNotification(key); } catch (Exception ignored) { }
+        try { if (instance != null && key != null) instance.cancelNotification(key); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         try { NotifHistory.record(this, sbn); } catch (Throwable ignored) { }
         recount();
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn) { recount(); }
-    @Override public void onListenerDisconnected() { instance = null; MusicHistory.stop(); post(new HashMap<String, Integer>()); }
+    @Override public void onListenerDisconnected() { setInstance(null); MusicHistory.stop(); post(new HashMap<String, Integer>()); }
 
     private void recount() {
         final Map<String, Integer> m = new HashMap<>();
@@ -57,15 +59,25 @@ public class BadgeService extends NotificationListenerService {
                     }
                 }
             }
-        } catch (Exception ignored) { }
-        for (java.util.List<Badges.Note> l : notes.values()) java.util.Collections.sort(l, new java.util.Comparator<Badges.Note>() {
-            @Override public int compare(Badges.Note a, Badges.Note b) { return Long.compare(b.when, a.when); }
-        });
-        App.MAIN.post(new Runnable() { @Override public void run() { Badges.setNotes(notes); Badges.setOngoing(ongoing); } });
+        } catch (RuntimeException ignored) { }
+        for (java.util.List<Badges.Note> l : notes.values()) java.util.Collections.sort(l, detached1());
+        App.MAIN.post(detached2(notes, ongoing));
         post(m);
     }
 
     private static void post(final Map<String, Integer> m) {
         App.MAIN.post(new Runnable() { @Override public void run() { Badges.set(m); } });
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static java.util.Comparator<Badges.Note> detached1() {
+        return new java.util.Comparator<Badges.Note>() {
+            @Override public int compare(Badges.Note a, Badges.Note b) { return Long.compare(b.when, a.when); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached2(final Map<String, java.util.List<Badges.Note>> notes, final java.util.Set<String> ongoing) {
+        return new Runnable() { @Override public void run() { Badges.setNotes(notes); Badges.setOngoing(ongoing); } };
     }
 }

@@ -53,12 +53,12 @@ public class CrashActivity extends Activity {
             Toast.makeText(CrashActivity.this, "Copied", Toast.LENGTH_SHORT).show();
         } }));
         root.addView(btn("Reset settings and open", new Runnable() { @Override public void run() {
-            new File(getApplicationInfo().dataDir, "shared_prefs/" + Prefs.NAME + ".xml").delete();
+            CrashLog.fileStep(new File(getApplicationInfo().dataDir, "shared_prefs/" + Prefs.NAME + ".xml").delete(), "delete");
             relaunch();
         } }));
         root.addView(btn("Reset settings and home layout", new Runnable() { @Override public void run() {
-            new File(getApplicationInfo().dataDir, "shared_prefs/" + Prefs.NAME + ".xml").delete();
-            new File(getFilesDir(), "home.json").delete();
+            CrashLog.fileStep(new File(getApplicationInfo().dataDir, "shared_prefs/" + Prefs.NAME + ".xml").delete(), "reset settings");
+            CrashLog.fileStep(new File(getFilesDir(), "home.json").delete(), "delete");
             relaunch();
         } }));
         root.addView(btn("Open Grove", new Runnable() { @Override public void run() { relaunch(); } }));
@@ -68,7 +68,7 @@ public class CrashActivity extends Activity {
     private Button btn(String s, final Runnable r) {
         Button b = new Button(this);
         b.setText(s);
-        b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } });
+        b.setOnClickListener(detached1(r));
         return b;
     }
 
@@ -79,5 +79,10 @@ public class CrashActivity extends Activity {
         startActivity(i);
         finish();
         android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static View.OnClickListener detached1(final Runnable r) {
+        return new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } };
     }
 }

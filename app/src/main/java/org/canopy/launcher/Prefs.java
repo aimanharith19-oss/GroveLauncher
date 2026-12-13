@@ -12,17 +12,17 @@ import java.util.Set;
 
 /** All user settings live here, in one local SharedPreferences file. Nothing is synced anywhere. */
 public final class Prefs {
-    public static final String NAME = "canopy_prefs";
+    static final String NAME = "canopy_prefs";
 
     /** Gesture actions, shared by every gesture slot. */
-    public static final String[] ACTIONS = {"none", "drawer", "search", "notifications", "quick_settings",
+    static final String[] ACTIONS = {"none", "drawer", "search", "notifications", "quick_settings",
             "glance", "lock", "recents", "power", "settings", "pages"};
-    public static final String[] ACTION_LABELS = {"Do nothing", "Open app drawer", "Search apps", "Notifications",
+    static final String[] ACTION_LABELS = {"Do nothing", "Open app drawer", "Search apps", "Notifications",
             "Quick settings", "Open feed", "Lock screen", "Recent apps", "Power menu", "Grove settings", "Edit home screens"};
-    public static final String[] TRANSITIONS = {"slide", "cube", "stack", "zoom", "rotate", "flip"};
-    public static final String[] TRANSITION_LABELS = {"Simple slide", "Cube", "Card stack", "Zoom", "Rotate down", "Flip"};
+    static final String[] TRANSITIONS = {"slide", "cube", "stack", "zoom", "rotate", "flip"};
+    static final String[] TRANSITION_LABELS = {"Simple slide", "Cube", "Card stack", "Zoom", "Rotate down", "Flip"};
 
-    public static final int[] ACCENTS = {0xFF4CAF7D, 0xFF2E9E6B, 0xFF26A69A, 0xFF1E88E5, 0xFF5C6BC0, 0xFF8E24AA,
+    static final int[] ACCENTS = {0xFF4CAF7D, 0xFF2E9E6B, 0xFF26A69A, 0xFF1E88E5, 0xFF5C6BC0, 0xFF8E24AA,
             0xFFEC407A, 0xFFE53935, 0xFFFB8C00, 0xFFFFB300, 0xFF8D6E63, 0xFF78909C};
 
     private Prefs() {}

@@ -41,7 +41,7 @@ final class SiteIcons {
     private static File dir(Context c) {
         File d = new File(c.getFilesDir(), "siteicons");
         //noinspection ResultOfMethodCallIgnored
-        d.mkdirs();
+        CrashLog.fileStep(d.mkdirs(), "mkdirs");
         return d;
     }
 

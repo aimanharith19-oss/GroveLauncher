@@ -20,7 +20,7 @@ public class WidgetResizeFrame extends FrameLayout {
     private static final int NONE = 0, LEFT = 1, TOP = 2, RIGHT = 3, BOTTOM = 4, MOVE = 5;
 
     private final LauncherActivity launcher;
-    public final HomeItem item;
+    final HomeItem item;
     private final View widget;
     private final CellLayout cl;
     private final RectF rect = new RectF();
@@ -36,9 +36,9 @@ public class WidgetResizeFrame extends FrameLayout {
     private final RectF full = new RectF();
     private final Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    public WidgetResizeFrame(LauncherActivity c, HomeItem item, View widget, CellLayout cl) { this(c, item, widget, cl, false); }
+    WidgetResizeFrame(LauncherActivity c, HomeItem item, View widget, CellLayout cl) { this(c, item, widget, cl, false); }
 
-    public WidgetResizeFrame(LauncherActivity c, HomeItem item, View widget, CellLayout cl, boolean crop) {
+    WidgetResizeFrame(LauncherActivity c, HomeItem item, View widget, CellLayout cl, boolean crop) {
         super(c);
         this.crop = crop && widget instanceof LauncherWidgetView;
         launcher = c;
@@ -73,7 +73,7 @@ public class WidgetResizeFrame extends FrameLayout {
         gridLeft = g[0] - me[0] + cl.getPaddingLeft();
         gridTop = g[1] - me[1] + cl.getPaddingTop();
         rect.set(w[0] - me[0], w[1] - me[1], w[0] - me[0] + widget.getWidth(), w[1] - me[1] + widget.getHeight());
-        if (crop) { // the whole widget, as it would be without any crop
+        if (crop && widget instanceof LauncherWidgetView) { // the whole widget, as it would be without any crop
             LauncherWidgetView lw = (LauncherWidgetView) widget;
             float fw = rect.width() / (1f - lw.cropL - lw.cropR), fh = rect.height() / (1f - lw.cropT - lw.cropB);
             full.set(rect.left - lw.cropL * fw, rect.top - lw.cropT * fh, rect.left - lw.cropL * fw + fw, rect.top - lw.cropT * fh + fh);
@@ -131,6 +131,7 @@ public class WidgetResizeFrame extends FrameLayout {
                     case RIGHT: rect.right = clamp(x, rect.left + cw * 0.6f, gridRight); break;
                     case TOP: rect.top = clamp(y, gridTop, rect.bottom - ch * 0.6f); break;
                     case BOTTOM: rect.bottom = clamp(y, rect.top + ch * 0.6f, gridBottom); break;
+                    default: break;
                 }
                 int nx = Math.round((rect.left - gridLeft) / cw), nr = Math.round((rect.right - gridLeft) / cw);
                 int ny = Math.round((rect.top - gridTop) / ch), nb = Math.round((rect.bottom - gridTop) / ch);
@@ -142,7 +143,9 @@ public class WidgetResizeFrame extends FrameLayout {
                     item.y = ny;
                     item.spanX = sx;
                     item.spanY = sy;
-                    CellLayout.LP lp = (CellLayout.LP) widget.getLayoutParams();
+                    Object lpRaw = widget.getLayoutParams();
+                    if (!(lpRaw instanceof CellLayout.LP)) return false; // (checked, not assumed)
+                    CellLayout.LP lp = (CellLayout.LP) lpRaw;
                     lp.x = nx;
                     lp.y = ny;
                     lp.sx = sx;
@@ -158,6 +161,7 @@ public class WidgetResizeFrame extends FrameLayout {
                 edge = NONE;
                 postDelayed(new Runnable() { @Override public void run() { syncToWidget(); } }, 60);
                 return true;
+            default: break;
         }
         return true;
     }
@@ -165,7 +169,7 @@ public class WidgetResizeFrame extends FrameLayout {
     /** Free mode: no grid, no limits — the widget follows your finger anywhere on screen, edges included. */
     private void moveFree(float x, float y, int cw, int ch) {
         float min = Ui.dp(getContext(), 40), W = getWidth(), H = getHeight();
-        if (crop) { // stay inside the whole widget, and keep at least a tenth of it
+        if (crop && widget instanceof LauncherWidgetView) { // stay inside the whole widget, and keep at least a tenth of it
             min = Math.max(Ui.dp(getContext(), 16), 0.04f * Math.max(full.width(), full.height()));
             float fx = x + grabX, fy = y + grabY, o = off();
             x = edge == LEFT ? fx + o : edge == RIGHT ? fx - o : x;
@@ -175,6 +179,7 @@ public class WidgetResizeFrame extends FrameLayout {
                 case RIGHT: rect.right = clamp(x, rect.left + min, full.right); break;
                 case TOP: rect.top = clamp(y, full.top, rect.bottom - min); break;
                 case BOTTOM: rect.bottom = clamp(y, rect.top + min, full.bottom); break;
+                default: break;
             }
             LauncherWidgetView lw = (LauncherWidgetView) widget;
             float fw = full.width(), fh = full.height();
@@ -198,7 +203,9 @@ public class WidgetResizeFrame extends FrameLayout {
         }
         float ox = gridLeft - cl.getPaddingLeft(), oy = gridTop - cl.getPaddingTop();
         launcher.applyFree(item, cl, rect.left - ox, rect.top - oy, rect.right - ox, rect.bottom - oy);
-        CellLayout.LP lp = (CellLayout.LP) widget.getLayoutParams();
+        Object lpRaw = widget.getLayoutParams();
+        if (!(lpRaw instanceof CellLayout.LP)) return; // (checked, not assumed)
+        CellLayout.LP lp = (CellLayout.LP) lpRaw;
         lp.x = item.x; lp.y = item.y; lp.sx = item.spanX; lp.sy = item.spanY;
         lp.fx = item.fx; lp.fy = item.fy; lp.fw = item.fw; lp.fh = item.fh;
         widget.requestLayout();

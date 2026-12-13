@@ -44,11 +44,11 @@ public final class Anim {
     }
 
     /** M3 Expressive "default spatial" spring (damping 0.8, stiffness 380): lively, a small overshoot. */
-    public static final Interpolator SPRING = new Spring(0.8, 380, 0.55);
+    static final Interpolator SPRING = new Spring(0.8, 380, 0.55);
     /** M3 Expressive "slow spatial" spring (damping 0.8, stiffness 200): big surfaces (drawer, pages, sheets). */
-    public static final Interpolator SOFT = new Spring(0.8, 200, 0.7);
+    static final Interpolator SOFT = new Spring(0.8, 200, 0.7);
     /** M3 "fast spatial" spring (damping 0.6, stiffness 800): small things that pop (press, chips). */
-    public static final Interpolator FAST = new Spring(0.6, 800, 0.45);
+    static final Interpolator FAST = new Spring(0.6, 800, 0.45);
 
     /** Scales a base duration by the user's speed setting (100% = normal). */
     public static long dur(Context c, long base) {

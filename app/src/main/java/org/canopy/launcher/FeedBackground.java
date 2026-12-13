@@ -87,7 +87,7 @@ final class FeedBackground {
                             int col = android.graphics.Color.parseColor(h.startsWith("#") ? h : "#" + h);
                             Prefs.sp(c).edit().putInt(key, col | 0xFF000000).apply();
                             if (after != null) after.run();
-                        } catch (Exception e) { Ui.toast(c, "Use a colour like #1E1E2E"); }
+                        } catch (RuntimeException e) { Ui.toast(c, "Use a colour like #1E1E2E"); }
                     }
                 }).setNegativeButton("Cancel", null).show();
     }
@@ -98,7 +98,7 @@ final class FeedBackground {
     private static int cachedId = Integer.MIN_VALUE;
 
     /** A soft, blurred copy of your wallpaper, or null if it can't be read (live wallpaper, no permission). */
-    static Bitmap blurredWallpaper(Context c) {
+    static synchronized Bitmap blurredWallpaper(Context c) {
         int id = Integer.MIN_VALUE + 1;
         try { id = android.app.WallpaperManager.getInstance(c).getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM); } catch (Throwable ignored) { }
         if (cached != null && id == cachedId) return cached;

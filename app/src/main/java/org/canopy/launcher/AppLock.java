@@ -48,7 +48,9 @@ final class AppLock {
 
     /** Shows an opaque cover over the activity until the person unlocks; closes a settings page if they give up. */
     static void guard(final Activity a, final boolean settings) {
-        final ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
+        Object decorRaw = a.getWindow().getDecorView();
+        if (!(decorRaw instanceof ViewGroup)) return; // (checked, not assumed)
+        final ViewGroup decor = (ViewGroup) decorRaw;
         View old = decor.findViewWithTag("grove:lock");
         if (!wanted(a, settings) || System.currentTimeMillis() - unlockedAt < GRACE) {
             if (old != null) decor.removeView(old);

@@ -65,7 +65,7 @@ final class MusicArt {
         if (b == null) return;
         try {
             //noinspection ResultOfMethodCallIgnored
-            f.getParentFile().mkdirs();
+            CrashLog.fileStep(f.getParentFile().mkdirs(), "mkdirs");
             FileOutputStream o = new FileOutputStream(f);
             b.compress(Bitmap.CompressFormat.JPEG, 85, o);
             o.close();
@@ -96,11 +96,11 @@ final class MusicArt {
         } catch (Throwable ignored) { }
         try {
             //noinspection ResultOfMethodCallIgnored
-            f.getParentFile().mkdirs();
+            CrashLog.fileStep(f.getParentFile().mkdirs(), "mkdirs");
             File miss = new File(f.getPath() + ".none");
             if (b == null) { new FileOutputStream(miss).close(); return null; }
             //noinspection ResultOfMethodCallIgnored
-            miss.delete();
+            CrashLog.fileStep(miss.delete(), "delete");
         } catch (Throwable ignored) { }
         keep(f, b);
         return b;

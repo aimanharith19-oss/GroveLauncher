@@ -33,10 +33,10 @@ public final class NotifHistory {
     private NotifHistory() { }
 
     public static final class Entry {
-        public String pkg, title, text, key;
-        public long when;
+        String pkg = "", title = "", text = "", key = "";
+        long when;
         /** Only while Canopy is running and the app hasn't cancelled it; otherwise the app is opened. */
-        public PendingIntent open;
+        PendingIntent open;
     }
 
     public interface Listener { void onHistoryChanged(); }
@@ -62,7 +62,7 @@ public final class NotifHistory {
         loaded = true;
         File f = file(app);
         if (!f.exists()) return;
-        if (f.length() > 8L * 1024 * 1024) { f.delete(); return; } // runaway file from older versions: start fresh
+        if (f.length() > 8L * 1024 * 1024) { CrashLog.fileStep(f.delete(), "reset history"); return; } // runaway file from older versions: start fresh
         try {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) { // closed even when something fails
             String line;
@@ -79,7 +79,7 @@ public final class NotifHistory {
                 entries.add(e);
             }
             }
-        } catch (Throwable ignored) { entries.clear(); f.delete(); }
+        } catch (Throwable ignored) { entries.clear(); CrashLog.fileStep(f.delete(), "delete"); }
         prune();
         NotifArchive.ensure(app);
     }
@@ -122,7 +122,7 @@ public final class NotifHistory {
         if (text == null) text = x.getCharSequence(Notification.EXTRA_TEXT);
         // chats: use the newest message
         Object[] msgs = null;
-        try { msgs = (Object[]) x.getParcelableArray(Notification.EXTRA_MESSAGES); } catch (Exception ignored) { }
+        try { msgs = (Object[]) x.getParcelableArray(Notification.EXTRA_MESSAGES); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         if (msgs != null && msgs.length > 0 && msgs[msgs.length - 1] instanceof Bundle) {
             Bundle m = (Bundle) msgs[msgs.length - 1];
             CharSequence mt = m.getCharSequence("text"), who = m.getCharSequence("sender");
@@ -200,7 +200,7 @@ public final class NotifHistory {
                         for (Entry e : copy) { w.write(e.when + "\t" + e.pkg + "\t"); w.write(esc(e.key)); w.write("\t"); w.write(esc(e.title)); w.write("\t"); w.write(esc(e.text)); w.write("\n"); }
                         }
                         //noinspection ResultOfMethodCallIgnored
-                        tmp.renameTo(f);
+                        CrashLog.fileStep(tmp.renameTo(f), "renameTo");
                     } catch (Throwable ignored) { }
                 }
             });

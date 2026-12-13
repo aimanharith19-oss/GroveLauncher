@@ -48,7 +48,7 @@ import java.util.Set;
  * Full-screen app drawer: search, your own tabs, drawer folders, app/web shortcuts, widgets placed
  * between apps, multi-select, frequent apps, wave A–Z scrubber, pinch to resize, swipe down to close.
  */
-public class DrawerView extends FrameLayout {
+public final class DrawerView extends FrameLayout {
     private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     private final LauncherActivity launcher;
     private final LinearLayout content;
@@ -143,7 +143,7 @@ public class DrawerView extends FrameLayout {
     private boolean selecting;
     private List<Object> flat = new ArrayList<>();
 
-    public DrawerView(LauncherActivity c) {
+    DrawerView(LauncherActivity c) {
         super(c);
         launcher = c;
         pal = Ui.drawerPalette(c);
@@ -373,7 +373,7 @@ public class DrawerView extends FrameLayout {
                 if (rowTopOpen < 0) return true;
                 float vis = foldDistance() * collapse, lost = rowTopOpen - tabRow.getTop();
                 float off = Math.max(0f, vis - lost);
-                if (tabRow.getTranslationY() != -off) tabRow.setTranslationY(-off);
+                if (Float.compare(tabRow.getTranslationY(), -off) != 0) tabRow.setTranslationY(-off);
                 acrylic.setCut(off);
                 return true;
             }
@@ -460,7 +460,8 @@ public class DrawerView extends FrameLayout {
         scrollContent.setPadding(hg, 0, hg, 0);
         grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), bottom + Ui.dp(getContext(), 8));
         applyListPadding();
-        ((LayoutParams) selectBar.getLayoutParams()).bottomMargin = bottom + Ui.dp(getContext(), 16);
+        ViewGroup.LayoutParams sbl = selectBar.getLayoutParams();
+        if (sbl instanceof LayoutParams) ((LayoutParams) sbl).bottomMargin = bottom + Ui.dp(getContext(), 16);
         inline.setBottomInset(bottom);
     }
 
@@ -497,9 +498,9 @@ public class DrawerView extends FrameLayout {
      * one layout when it starts, one when it ends.
      */
     private void animateCollapse(final float target) {
-        if (collapseAnim != null && animTarget == target) return; // already heading there: don't restart on every scroll tick
+        if (collapseAnim != null && Float.compare(animTarget, target) == 0) return; // already heading there: don't restart on every scroll tick
         if (collapseAnim != null) { collapseAnim.cancel(); collapseAnim = null; }
-        if (collapse == target) return;
+        if (Float.compare(collapse, target) == 0) return;
         animTarget = target;
         if (target == 1f && search.hasFocus()) { search.clearFocus(); hideIme(); }
         if (target == 1f && collapse == 0f) {
@@ -733,13 +734,9 @@ public class DrawerView extends FrameLayout {
         }
         String sort = Prefs.drawerSort(c);
         if ("usage".equals(sort)) {
-            Collections.sort(apps, new Comparator<AppInfo>() {
-                @Override public int compare(AppInfo a, AppInfo b) { return repo.usage(b.key) - repo.usage(a.key); }
-            });
+            Collections.sort(apps, detached1(repo));
         } else if ("installed".equals(sort)) {
-            Collections.sort(apps, new Comparator<AppInfo>() {
-                @Override public int compare(AppInfo a, AppInfo b) { return Long.compare(b.installTime, a.installTime); }
-            });
+            Collections.sort(apps, detached2());
         }
 
         List<Object> items = new ArrayList<>();
@@ -764,9 +761,7 @@ public class DrawerView extends FrameLayout {
             hiddenHere.addAll(inAnyTab(c, tabs)); // an app moved to a tab lives only there, never twice
             final java.text.Collator col = java.text.Collator.getInstance();
             col.setStrength(java.text.Collator.PRIMARY);
-            Comparator<Object> byName = new Comparator<Object>() {
-                @Override public int compare(Object a, Object b) { return col.compare(labelOf(a), labelOf(b)); }
-            };
+            Comparator<Object> byName = detached3(col);
             // 1) folders, at the very top
             List<Object> top = new ArrayList<>();
             for (DrawerGroups.Group f : folders) if (!f.apps.isEmpty()) top.add(f);
@@ -775,9 +770,7 @@ public class DrawerView extends FrameLayout {
             long since = System.currentTimeMillis() - 3L * 24 * 3600 * 1000;
             List<AppInfo> fresh = new ArrayList<>();
             for (AppInfo a : apps) if (!hiddenHere.contains(a.key) && a.installTime >= since && repo.usage(a.key) == 0) fresh.add(a);
-            Collections.sort(fresh, new Comparator<AppInfo>() {
-                @Override public int compare(AppInfo a, AppInfo b) { return Long.compare(b.installTime, a.installTime); }
-            });
+            Collections.sort(fresh, detached4());
             // 2) favourites next to the folders (in the order you added them)
             Set<String> favKeys = new HashSet<>();
             java.util.Map<String, AppInfo> byKey = new java.util.HashMap<>();
@@ -806,9 +799,7 @@ public class DrawerView extends FrameLayout {
             Set<String> inFolders = new HashSet<>();
             List<Object> top = new ArrayList<>();
             for (DrawerGroups.Group f : folders) if (!f.apps.isEmpty()) { top.add(f); inFolders.addAll(f.apps); }
-            Collections.sort(top, new Comparator<Object>() {
-                @Override public int compare(Object a, Object b) { return col.compare(labelOf(a), labelOf(b)); }
-            });
+            Collections.sort(top, detached5(col));
             // then your favourites that are in this tab, as in All
             Set<String> favKeys = new HashSet<>();
             java.util.Map<String, AppInfo> byKey = new java.util.HashMap<>();
@@ -941,7 +932,9 @@ public class DrawerView extends FrameLayout {
             if (v.getPaddingLeft() == pad) continue;
             ((TextView) v).setMinWidth(Ui.dp(getContext(), 36 * k));
             v.setPadding(pad, v.getPaddingTop(), pad, v.getPaddingBottom());
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+            Object lpRaw = v.getLayoutParams();
+            if (!(lpRaw instanceof LinearLayout.LayoutParams)) continue; // (checked, not assumed)
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) lpRaw;
             lp.leftMargin = lp.rightMargin = Ui.dp(getContext(), 2);
             v.setLayoutParams(lp);
         }
@@ -952,7 +945,9 @@ public class DrawerView extends FrameLayout {
         for (int i = 0; i < tabBar.getChildCount(); i++) {
             View v = tabBar.getChildAt(i);
             if (!(v instanceof TextView) || v.getVisibility() != VISIBLE) continue;
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+            Object lpRaw = v.getLayoutParams();
+            if (!(lpRaw instanceof LinearLayout.LayoutParams)) continue; // (checked, not assumed)
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) lpRaw;
             v.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
             natural += v.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
         }
@@ -990,12 +985,7 @@ public class DrawerView extends FrameLayout {
         final android.app.AlertDialog dlg = b.create();
         dlg.show();
         name.requestFocus();
-        name.postDelayed(new Runnable() {
-            @Override public void run() {
-                InputMethodManager imm = (InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
-                imm.showSoftInput(name, InputMethodManager.SHOW_IMPLICIT);
-            }
-        }, 150);
+        name.postDelayed(detached6(c, name), 150);
     }
 
     private void buildFrequent() { fillFrequent(frequent, tab); }
@@ -1184,7 +1174,7 @@ public class DrawerView extends FrameLayout {
                 }
                 out.add(w);
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         if (migrated) saveAll(out);
         return out;
     }
@@ -1208,7 +1198,7 @@ public class DrawerView extends FrameLayout {
         JSONArray a = new JSONArray();
         try {
             for (DrawerGrid.W w : l) a.put(new JSONObject().put("id", w.id).put("tab", w.tab).put("col", w.col).put("row", w.row).put("sx", w.sx).put("sy", w.sy));
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         Prefs.sp(getContext()).edit().putString("drawer_widgets", a.toString()).apply();
     }
 
@@ -1355,9 +1345,7 @@ public class DrawerView extends FrameLayout {
             checked[i] = g.apps.contains(apps.get(i).key);
         }
         Ui.dialog(c).setTitle("Apps in “" + g.name + "”")
-                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
-                    @Override public void onClick(DialogInterface d, int which, boolean on) { checked[which] = on; }
-                })
+                .setMultiChoiceItems(labels, checked, detached7(checked))
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         List<DrawerGroups.Group> all = isTab ? DrawerGroups.tabs(c) : DrawerGroups.folders(c);
@@ -1865,5 +1853,57 @@ public class DrawerView extends FrameLayout {
                 return true;
         }
         return true;
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<AppInfo> detached1(final AppRepository repo) {
+        return new Comparator<AppInfo>() {
+            @Override public int compare(AppInfo a, AppInfo b) { return repo.usage(b.key) - repo.usage(a.key); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<AppInfo> detached2() {
+        return new Comparator<AppInfo>() {
+            @Override public int compare(AppInfo a, AppInfo b) { return Long.compare(b.installTime, a.installTime); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<Object> detached3(final java.text.Collator col) {
+        return new Comparator<Object>() {
+            @Override public int compare(Object a, Object b) { return col.compare(labelOf(a), labelOf(b)); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<AppInfo> detached4() {
+        return new Comparator<AppInfo>() {
+            @Override public int compare(AppInfo a, AppInfo b) { return Long.compare(b.installTime, a.installTime); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Comparator<Object> detached5(final java.text.Collator col) {
+        return new Comparator<Object>() {
+            @Override public int compare(Object a, Object b) { return col.compare(labelOf(a), labelOf(b)); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static Runnable detached6(final Context c, final EditText name) {
+        return new Runnable() {
+            @Override public void run() {
+                InputMethodManager imm = (InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+                imm.showSoftInput(name, InputMethodManager.SHOW_IMPLICIT);
+            }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnMultiChoiceClickListener detached7(final boolean[] checked) {
+        return new DialogInterface.OnMultiChoiceClickListener() {
+            @Override public void onClick(DialogInterface d, int which, boolean on) { checked[which] = on; }
+        };
     }
 }

@@ -83,7 +83,7 @@ public class Workspace extends ViewGroup {
                 if (mode == NONE && !cb.isGlancePage(current) && getWindowToken() != null) {
                     try {
                         wm.sendWallpaperCommand(getWindowToken(), WallpaperManager.COMMAND_TAP, (int) e.getRawX(), (int) e.getRawY(), 0, null);
-                    } catch (Exception ignored) { }
+                    } catch (RuntimeException ignored) { }
                 }
                 return false;
             }
@@ -191,7 +191,7 @@ public class Workspace extends ViewGroup {
             try {
                 wm.setWallpaperOffsetSteps(pages > 1 ? 1f / (pages - 1) : 1f, 1f);
                 wm.setWallpaperOffsets(getWindowToken(), off, 0.5f);
-            } catch (Exception ignored) { }
+            } catch (RuntimeException ignored) { }
         }
     }
 
@@ -308,6 +308,7 @@ public class Workspace extends ViewGroup {
                     v.setRotationY(-180f * off);
                     v.setAlpha(Math.abs(off) < 0.5f ? 1f : 0f);
                     break;
+                default: break;
             }
         }
     }
@@ -481,6 +482,7 @@ public class Workspace extends ViewGroup {
                 if (mode == HORIZ) snapToPage(current);
                 resetTracking();
                 break;
+            default: break;
         }
         return true;
     }

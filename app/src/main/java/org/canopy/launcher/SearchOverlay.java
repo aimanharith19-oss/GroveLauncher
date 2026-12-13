@@ -48,7 +48,7 @@ import java.util.Locale;
  * shortcuts, a calculator, and one-tap searches in your browser, YouTube, YouTube Music, Play Store
  * and Maps. Canopy itself never connects to the internet — web searches open in the app you choose.
  */
-public class SearchOverlay extends FrameLayout {
+public final class SearchOverlay extends FrameLayout {
     private final LauncherActivity launcher;
     private final Ui.Palette pal;
     private final EditText field;
@@ -94,7 +94,7 @@ public class SearchOverlay extends FrameLayout {
     };
 
     /** Results only, shown directly under someone else's search field (the app drawer). */
-    public SearchOverlay(LauncherActivity c, EditText external, Runnable onClose) {
+    SearchOverlay(LauncherActivity c, EditText external, Runnable onClose) {
         super(c);
         launcher = c;
         pal = Ui.palette(c);
@@ -136,7 +136,7 @@ public class SearchOverlay extends FrameLayout {
 
     public void scrollToTop() { resultsScroll.scrollTo(0, 0); }
 
-    public SearchOverlay(LauncherActivity c, String initial) {
+    SearchOverlay(LauncherActivity c, String initial) {
         super(c);
         launcher = c;
         embedded = false;
@@ -317,7 +317,7 @@ public class SearchOverlay extends FrameLayout {
         try {
             JSONArray a = new JSONArray(Prefs.sp(getContext()).getString("recent_searches", "[]"));
             for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
@@ -440,13 +440,7 @@ public class SearchOverlay extends FrameLayout {
         if (val != null) {
             final String out = Calc.format(val);
             LinearLayout card = section("Calculator");
-            card.addView(resultRow(R.drawable.ic_check, null, "= " + out, "Tap to copy", new OnClickListener() {
-                @Override public void onClick(View v) {
-                    android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("result", out));
-                    Ui.toast(c, "Copied " + out);
-                }
-            }));
+            card.addView(resultRow(R.drawable.ic_check, null, "= " + out, "Tap to copy", detached1(c, out)));
         }
 
         List<AppInfo> apps = matchApps(q, embedded ? Math.max(3, Prefs.drawerCols(c)) * 2 : 8);
@@ -511,11 +505,13 @@ public class SearchOverlay extends FrameLayout {
     private static volatile List<Object[]> appShortcuts; // {ShortcutInfo, UserHandle, appLabel}
     private static long appShortcutsAt;
     private static boolean appShortcutsLoading;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setAppShortcutsLoading(boolean v) { appShortcutsLoading = v; }
 
     /** Loads every app's shortcuts in the background (cached for a minute) so they can be searched as you type. */
     private void loadAppShortcuts() {
         if (appShortcutsLoading || (appShortcuts != null && System.currentTimeMillis() - appShortcutsAt < 60000)) return;
-        appShortcutsLoading = true;
+        setAppShortcutsLoading(true);
         final Context app = getContext().getApplicationContext();
         App.IO.execute(new Runnable() {
             @Override public void run() {
@@ -545,12 +541,12 @@ public class SearchOverlay extends FrameLayout {
                             }
                         }
                     }
-                } catch (Exception ignored) { }
+                } catch (RuntimeException ignored) { }
                 App.MAIN.post(new Runnable() {
                     @Override public void run() {
                         appShortcuts = out;
                         appShortcutsAt = System.currentTimeMillis();
-                        appShortcutsLoading = false;
+                        setAppShortcutsLoading(false);
                         if (isAttachedToWindow() && !query().isEmpty()) render();
                     }
                 });
@@ -582,7 +578,7 @@ public class SearchOverlay extends FrameLayout {
             final ShortcutInfo si = (ShortcutInfo) o[0];
             final UserHandle user = (UserHandle) o[1];
             android.graphics.drawable.Drawable d = null;
-            try { d = la.getShortcutIconDrawable(si, density); } catch (Exception ignored) { }
+            try { d = la.getShortcutIconDrawable(si, density); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             CharSequence label = si.getLongLabel() != null && si.getLongLabel().length() <= 40 ? si.getLongLabel() : si.getShortLabel();
             View row = resultRow(R.drawable.ic_shortcut, d, String.valueOf(label), (String) o[2], new OnClickListener() {
                 @Override public void onClick(View v) {
@@ -631,7 +627,7 @@ public class SearchOverlay extends FrameLayout {
                         android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in);
                         if (in != null) in.close();
                         if (bm != null) d = new android.graphics.drawable.BitmapDrawable(c.getResources(), bm);
-                    } catch (Exception ignored) { }
+                    } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                 }
                 final String number = phoneOf(id);
                 View row = resultRow(R.drawable.ic_info, d, name, number != null ? number : "Contact", new OnClickListener() {
@@ -650,7 +646,7 @@ public class SearchOverlay extends FrameLayout {
                 }
                 rows.add(row);
             }
-        } catch (Exception ignored) {
+        } catch (RuntimeException ignored) {
         } finally {
             if (cur != null) cur.close();
         }
@@ -664,7 +660,7 @@ public class SearchOverlay extends FrameLayout {
                     new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?", new String[]{String.valueOf(contactId)}, null);
             if (p != null && p.moveToFirst()) return p.getString(0);
-        } catch (Exception ignored) {
+        } catch (RuntimeException ignored) {
         } finally {
             if (p != null) p.close();
         }
@@ -696,7 +692,7 @@ public class SearchOverlay extends FrameLayout {
                     }
                 }));
             }
-        } catch (Exception ignored) {
+        } catch (RuntimeException ignored) {
         } finally {
             if (cur != null) cur.close();
         }
@@ -732,13 +728,13 @@ public class SearchOverlay extends FrameLayout {
                 double v = c.expr();
                 if (c.i != t.length() || Double.isNaN(v) || Double.isInfinite(v)) return null;
                 return v;
-            } catch (Exception e) {
+            } catch (RuntimeException e) {
                 return null;
             }
         }
 
         static String format(double v) {
-            if (v == Math.rint(v) && Math.abs(v) < 1e15) return String.valueOf((long) v);
+            if (Double.compare(v, Math.rint(v)) == 0 && Math.abs(v) < 1e15) return String.valueOf((long) v);
             return String.format(Locale.ROOT, "%.10f", v).replaceAll("0+$", "").replaceAll("\\.$", "");
         }
 
@@ -784,5 +780,16 @@ public class SearchOverlay extends FrameLayout {
             if (st == i) throw new IllegalArgumentException();
             return Double.parseDouble(s.substring(st, i));
         }
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached1(final Context c, final String out) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("result", out));
+                Ui.toast(c, "Copied " + out);
+            }
+        };
     }
 }

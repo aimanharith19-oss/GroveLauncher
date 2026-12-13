@@ -21,10 +21,10 @@ public final class Badges {
 
     /** One notification, for the app's long-press menu (memory only). */
     public static final class Note {
-        public final String key, title, text;
-        public final android.app.PendingIntent open;
-        public final boolean autoCancel;
-        public final long when;
+        final String key, title, text;
+        final android.app.PendingIntent open;
+        final boolean autoCancel;
+        final long when;
         Note(String key, String title, String text, android.app.PendingIntent open, boolean autoCancel, long when) {
             this.key = key; this.title = title; this.text = text; this.open = open; this.autoCancel = autoCancel; this.when = when;
         }

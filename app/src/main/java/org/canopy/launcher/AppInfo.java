@@ -10,16 +10,16 @@ import android.os.UserHandle;
 
 /** One launchable activity (an "app" in the drawer). Work-profile apps carry their own user handle. */
 public class AppInfo {
-    public final ComponentName component;
-    public final UserHandle user;
-    public final long serial;
-    public final String key;
-    public String label;
-    public Drawable icon;
-    public long installTime;
-    public boolean work;
+    final ComponentName component;
+    final UserHandle user;
+    final long serial;
+    final String key;
+    String label;
+    Drawable icon;
+    long installTime;
+    boolean work;
 
-    public AppInfo(ComponentName cn, UserHandle user, long serial) {
+    AppInfo(ComponentName cn, UserHandle user, long serial) {
         this.component = cn;
         this.user = user;
         this.serial = serial;

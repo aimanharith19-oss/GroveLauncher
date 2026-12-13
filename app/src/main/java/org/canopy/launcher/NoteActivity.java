@@ -81,6 +81,7 @@ public class NoteActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         if (deleted) return;
+        if (field == null) return;
         String text = field.getText().toString();
         List<Notes.Note> l = Notes.all(this);
         Notes.Note n = id != 0 ? Notes.find(l, id) : null;

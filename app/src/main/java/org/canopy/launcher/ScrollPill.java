@@ -40,14 +40,14 @@ public class ScrollPill extends View implements AbsListView.OnScrollListener {
         track.setColor(Ui.alpha(trackColor, 0x22));
     }
 
-    public void attach(AbsListView l) {
+    void attach(AbsListView l) {
         list = l;
         l.setOnScrollListener(this);
         l.setVerticalScrollBarEnabled(false);
     }
 
     /** Pixel-based tracking for a ScrollView. */
-    public void attachScroll(final android.widget.ScrollView s) {
+    void attachScroll(final android.widget.ScrollView s) {
         sv = s;
         s.setVerticalScrollBarEnabled(false);
         s.setOnScrollChangeListener(new View.OnScrollChangeListener() {

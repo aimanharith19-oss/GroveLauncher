@@ -43,13 +43,13 @@ final class PrivateDns {
                 org.json.JSONObject o = a.getJSONObject(i);
                 out.add(new String[]{o.optString("name"), o.optString("host")});
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
     private static void saveCustom(Context c, java.util.List<String[]> l) {
         org.json.JSONArray a = new org.json.JSONArray();
-        try { for (String[] p : l) a.put(new org.json.JSONObject().put("name", p[0]).put("host", p[1])); } catch (Exception ignored) { }
+        try { for (String[] p : l) a.put(new org.json.JSONObject().put("name", p[0]).put("host", p[1])); } catch (org.json.JSONException | RuntimeException ignored) { }
         Prefs.sp(c).edit().putString("pdns_providers", a.toString()).apply();
     }
 

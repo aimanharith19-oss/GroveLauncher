@@ -32,7 +32,7 @@ import android.widget.TextView;
 public class DockView extends LinearLayout {
     private final LauncherActivity launcher;
     private final Ui.Palette pal;
-    public final CellLayout row1, row2;
+    final CellLayout row1, row2;
     private final LinearLayout expanded;
     private final View handle;
     private final boolean expandable, background;
@@ -45,7 +45,7 @@ public class DockView extends LinearLayout {
     private String torchId;
     private CameraManager.TorchCallback torchCb;
 
-    public DockView(LauncherActivity c, int cols, int cellHeight, OnDragListener drag) {
+    DockView(LauncherActivity c, int cols, int cellHeight, OnDragListener drag) {
         super(c);
         launcher = c;
         pal = Ui.palette(c);
@@ -90,7 +90,8 @@ public class DockView extends LinearLayout {
         int label = isExpanded ? pal.text : Ui.onWallpaper(getContext());
         if (toggles != null) for (int i = 0; i < toggles.getChildCount(); i++) {
             View t = toggles.getChildAt(i);
-            if (t instanceof LinearLayout && ((LinearLayout) t).getChildCount() > 1) ((TextView) ((LinearLayout) t).getChildAt(1)).setTextColor(label);
+            View lab = t instanceof LinearLayout && ((LinearLayout) t).getChildCount() > 1 ? ((LinearLayout) t).getChildAt(1) : null;
+            if (lab instanceof TextView) ((TextView) lab).setTextColor(label);
         }
     }
 
@@ -180,7 +181,7 @@ public class DockView extends LinearLayout {
                 try {
                     Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
                     Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, Math.max(1, p));
-                } catch (Exception ignored) { }
+                } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
             }
             @Override public void onStartTrackingTouch(SeekBar s) { if (!Settings.System.canWrite(c)) askWriteSettings(); }
             @Override public void onStopTrackingTouch(SeekBar s) { }
@@ -217,7 +218,7 @@ public class DockView extends LinearLayout {
         try {
             WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             wifi = wm != null && wm.isWifiEnabled();
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
         addToggle(R.drawable.ic_wifi, "Wi‑Fi", wifi, new OnClickListener() {
             @Override public void onClick(View v) {
                 launcher.safeStart(new Intent(Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_WIFI : Settings.ACTION_WIFI_SETTINGS));
@@ -269,7 +270,7 @@ public class DockView extends LinearLayout {
         updateBackground();
         try {
             brightness.setProgress(Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS));
-        } catch (Exception ignored) { }
+        } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
     private void askWriteSettings() {
@@ -296,7 +297,7 @@ public class DockView extends LinearLayout {
             }
             if (torchId == null) { Ui.toast(getContext(), "No flashlight found"); return; }
             cm.setTorchMode(torchId, !torchOn);
-        } catch (Exception e) {
+        } catch (android.hardware.camera2.CameraAccessException | RuntimeException e) {
             Ui.toast(getContext(), "Flashlight is busy");
         }
     }
@@ -304,7 +305,7 @@ public class DockView extends LinearLayout {
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (torchCb != null) {
-            try { ((CameraManager) getContext().getSystemService(Context.CAMERA_SERVICE)).unregisterTorchCallback(torchCb); } catch (Exception ignored) { }
+            try { ((CameraManager) getContext().getSystemService(Context.CAMERA_SERVICE)).unregisterTorchCallback(torchCb); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             torchCb = null;
         }
     }

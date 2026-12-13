@@ -19,9 +19,9 @@ import java.util.List;
 /** App shortcuts and browser/web shortcuts placed in the app drawer (alongside apps). */
 public final class DrawerShortcuts {
     public static final class Entry {
-        public String pkg, id, title;
-        public long serial;
-        public Drawable icon;
+        String pkg = "", id = "", title = "";
+        long serial;
+        Drawable icon;
 
         public HomeItem asHomeItem() {
             HomeItem it = new HomeItem();
@@ -56,7 +56,7 @@ public final class DrawerShortcuts {
                 if (IconEditor.label(c, k) != null) e.title = IconEditor.label(c, k);
                 out.add(e);
             }
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
         return out;
     }
 
@@ -65,7 +65,7 @@ public final class DrawerShortcuts {
             JSONArray a = new JSONArray();
             for (Entry e : l) a.put(new JSONObject().put("pkg", e.pkg).put("id", e.id).put("title", e.title).put("serial", e.serial));
             Prefs.sp(c).edit().putString("drawer_shortcuts", a.toString()).apply();
-        } catch (Exception ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { }
     }
 
     public static void add(Context c, HomeItem shortcut) {

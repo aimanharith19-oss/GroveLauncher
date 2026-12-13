@@ -28,6 +28,15 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.77.0 — SpotBugs clean with no filter
+- The exclusion list is gone: all ~380 reports it hid are now fixed in the code. Scan at max effort, lowest threshold: 0 reports.
+- Errors are caught by their exact type instead of a blanket catch, and every handled error is logged (debug log) instead of silently dropped.
+- Every file delete, rename and folder create is checked and logged if it fails.
+- Shared state (current activity, media service, notes, lag monitor, picture-in-picture) is changed only through synchronized setters.
+- Layout and view casts are checked before use, so an unexpected view can no longer crash the launcher.
+- 58 listeners, sorters and drawables no longer hold a hidden reference to their screen (less memory kept alive).
+- Fields and methods are no more visible than they need to be; float comparisons and integer divisions corrected.
+
 ### What's new in 1.76.3 — SpotBugs clean
 - Removed ~150 lines of dead code (unused methods, fields and variables, and the old flyout menu branch).
 - Every file the launcher writes or reads (crash log, music, notification and web history, notification spreadsheet) is now always closed, even when something fails.

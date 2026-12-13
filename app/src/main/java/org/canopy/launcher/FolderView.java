@@ -19,9 +19,9 @@ import android.widget.LinearLayout;
 
 /** An open folder, drawn in the launcher window so its icons can be dragged straight out. */
 public class FolderView extends FrameLayout {
-    public final HomeItem folder;
+    final HomeItem folder;
     /** Set when this is an app-drawer folder rather than a home-screen folder. */
-    public final DrawerGroups.Group drawerGroup;
+    final DrawerGroups.Group drawerGroup;
     private final java.util.List<Object> entries = new java.util.ArrayList<>();
     private final EditText title;
     private final LinearLayout card;
@@ -43,9 +43,7 @@ public class FolderView extends FrameLayout {
         Ui.Palette pal = Ui.palette(launcher);
         setBackgroundColor(0x55000000);
         setClickable(true);
-        setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { launcher.closeFolder(); }
-        });
+        setOnClickListener(detached1(launcher));
 
         card = new LinearLayout(launcher);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -122,7 +120,7 @@ public class FolderView extends FrameLayout {
     private View anchor;
 
     /** The icon it opened from: the folder pops out of it like a chat bubble, its tail pointing at the icon. */
-    public void setAnchor(View v) { anchor = v; }
+    void setAnchor(View v) { anchor = v; }
 
     private void placeBubble() {
         int[] me = new int[2];
@@ -146,7 +144,9 @@ public class FolderView extends FrameLayout {
         float x = Math.max(margin, Math.min(w - cw - margin, ax - cw / 2f));
         float y = below ? Math.min(h - ch - margin, ayBottom - Ui.dp(getContext(), 4))
                 : Math.max(margin, ayTop - ch + Ui.dp(getContext(), 4));
-        LayoutParams lp = (LayoutParams) card.getLayoutParams();
+        Object lpRaw = card.getLayoutParams();
+        if (!(lpRaw instanceof LayoutParams)) return; // (checked, not assumed)
+        LayoutParams lp = (LayoutParams) lpRaw;
         lp.gravity = Gravity.TOP | Gravity.START;
         card.setLayoutParams(lp);
         card.setTranslationX(x);
@@ -214,10 +214,17 @@ public class FolderView extends FrameLayout {
     }
 
     /** Marks icons that live in an app-drawer folder. */
-    public static final HomeItem DRAWER_MARK = new HomeItem();
+    static final HomeItem DRAWER_MARK = new HomeItem();
 
     public String currentTitle() {
         String t = title.getText().toString().trim();
         return t.isEmpty() ? "Folder" : t;
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static OnClickListener detached1(final LauncherActivity launcher) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) { launcher.closeFolder(); }
+        };
     }
 }

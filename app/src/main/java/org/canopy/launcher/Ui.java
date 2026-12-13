@@ -47,10 +47,10 @@ public final class Ui {
     }
 
     public static final class Palette {
-        public int bg, surface, surfaceAlt, text, subtext, divider, accent, onAccent;
+        int bg, surface, surfaceAlt, text, subtext, divider, accent, onAccent;
         /** Material You extras: press tint, pop-up surface, and the tonal accent container (selected tabs, chips). */
-        public int stroke, subtle, ctrlStroke, press, thick, accentBox, onAccentBox;
-        public boolean night;
+        int press, thick, accentBox, onAccentBox;
+        boolean night;
     }
 
     private static Palette cached;
@@ -158,15 +158,14 @@ public final class Ui {
         if (night) {
             p.bg = n1_0; p.surface = mix(n1_0, n2_800, 0.55f); p.surfaceAlt = n2_800; p.thick = mix(n1_0, n2_800, 0.75f);
             p.text = n1_50; p.subtext = n2_200; p.divider = 0x1FFFFFFF;
-            p.subtle = n2_800; p.press = 0x1FFFFFFF;
+            p.press = 0x1FFFFFFF;
             p.accent = a1_200; p.accentBox = a2_700; p.onAccentBox = a2_100;
         } else {
             p.bg = n1_10; p.surface = n2_50; p.surfaceAlt = n2_100; p.thick = n2_50;
             p.text = n1_0; p.subtext = n2_600; p.divider = 0x1F000000;
-            p.subtle = n2_100; p.press = 0x14000000;
+            p.press = 0x14000000;
             p.accent = a1_600; p.accentBox = a2_100; p.onAccentBox = a2_900;
         }
-        p.stroke = 0; p.ctrlStroke = 0;
         if (Prefs.sp(c).getBoolean("accent_fixed", false)) { // your own accent instead of the wallpaper's
             int ac = Prefs.accent(c);
             p.accent = night ? mix(ac, 0xFFFFFFFF, 0.25f) : ac;
@@ -214,7 +213,7 @@ public final class Ui {
     private static Boolean wallLight;
 
     /** Is the home wallpaper light (so text drawn straight on it should be dark)? Cached; call resetWallpaper() on change. */
-    public static boolean wallpaperIsLight(Context c) {
+    public static synchronized boolean wallpaperIsLight(Context c) {
         if (wallLight != null) return wallLight;
         boolean light = false;
         try {
@@ -454,14 +453,16 @@ public final class Ui {
             content.animate().scaleX(1f).scaleY(1f).setDuration(Anim.dur(c, 500)).setInterpolator(Anim.SPRING).start();
             content.animate().alpha(1f).setDuration(Anim.dur(c, 160)).start();
             int tid = c.getResources().getIdentifier("alertTitle", "id", "android");
-            TextView title = tid != 0 ? (TextView) d.findViewById(tid) : null;
+            View titleRaw = tid != 0 ? d.findViewById(tid) : null;
+            TextView title = titleRaw instanceof TextView ? (TextView) titleRaw : null;
             if (title != null) {
                 title.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
                 title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
                 title.setTextColor(p.text);
                 title.setSingleLine(false);
             }
-            TextView msg = (TextView) d.findViewById(android.R.id.message);
+            View msgRaw = d.findViewById(android.R.id.message);
+            TextView msg = msgRaw instanceof TextView ? (TextView) msgRaw : null;
             if (msg != null) { msg.setTextColor(p.text); msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15); msg.setLineSpacing(0, 1.15f); }
             android.widget.ListView lv = d.getListView();
             if (lv != null) { lv.setDivider(null); lv.setSelector(round(p.press, dp(c, 16))); }
@@ -481,9 +482,11 @@ public final class Ui {
                 bar.addView(ours, blp);
             }
             if (bar.getChildCount() > 0 && nativeBar != null) {
-                View panel = (View) nativeBar.getParent();
+                Object panelRaw = nativeBar.getParent();
+                View panel = panelRaw instanceof View ? (View) panelRaw : null; // (checked, not assumed)
                 int pid = c.getResources().getIdentifier("parentPanel", "id", "android");
-                android.view.ViewGroup parent = pid != 0 ? (android.view.ViewGroup) d.findViewById(pid) : null;
+                View parentRaw = pid != 0 ? d.findViewById(pid) : null;
+                android.view.ViewGroup parent = parentRaw instanceof android.view.ViewGroup ? (android.view.ViewGroup) parentRaw : null;
                 if (parent != null) {
                     (panel != null && panel.getParent() == parent ? panel : nativeBar).setVisibility(View.GONE);
                     android.widget.LinearLayout.LayoutParams bl = new android.widget.LinearLayout.LayoutParams(-1, -2);
@@ -491,7 +494,7 @@ public final class Ui {
                     parent.addView(bar, bl);
                 }
             }
-        } catch (Exception ignored) { }
+        } catch (RuntimeException ignored) { }
     }
 
     /** Pill button: filled accent (primary) or tonal (secondary). */
@@ -568,7 +571,7 @@ public final class Ui {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int n;
-        while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); if (out.size() > max) return null; }
+        while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); if (out.size() > max) return new byte[0]; } // too big: nothing
         return out.toByteArray();
     }
 
@@ -581,6 +584,6 @@ public final class Ui {
         try {
             android.content.pm.ProviderInfo pi = c.getPackageManager().resolveContentProvider(authority, 0);
             return pi != null && pkg.equals(pi.packageName);
-        } catch (Exception e) { return false; }
+        } catch (RuntimeException e) { return false; }
     }
 }

@@ -36,7 +36,7 @@ public final class HomeStore {
     private int version;
 
     /** The classic and the Windows Phone home screens each keep their own icons and widgets. */
-    public static synchronized HomeStore get(Context c) {
+    static synchronized HomeStore get(Context c) {
         String name = "home.json";
         if (sInstance == null || !sInstance.file.getName().equals(name)) sInstance = new HomeStore(c.getApplicationContext(), name);
         return sInstance;
@@ -46,12 +46,12 @@ public final class HomeStore {
         ctx = c;
         file = new File(c.getFilesDir(), name);
         if (file.exists()) {
-            try { parse(readFile(file)); } catch (Exception ignored) { }
+            try { parse(readFile(file)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
     }
 
     public boolean initialized() { return file.exists(); }
-    public List<HomeItem> items() { return items; }
+    List<HomeItem> items() { return items; }
     public int pageCount() { return pageCount; }
     public int version() { return version; }
     public long newId() { return nextId++; }
@@ -83,7 +83,7 @@ public final class HomeStore {
             for (HomeItem it : items) a.put(it.toJson());
             o.put("items", a);
             return o.toString();
-        } catch (Exception e) {
+        } catch (org.json.JSONException | RuntimeException e) {
             return "{}";
         }
     }
@@ -98,8 +98,8 @@ public final class HomeStore {
                     try {
                         File tmp = new File(file.getPath() + ".tmp");
                         try (OutputStream out = new FileOutputStream(tmp)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
-                        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file); }
-                    } catch (Exception ignored) { }
+                        if (!tmp.renameTo(file)) { CrashLog.fileStep(file.delete(), "replace layout"); CrashLog.fileStep(tmp.renameTo(file), "save layout"); }
+                    } catch (java.io.IOException | RuntimeException ignored) { }
                 }
             }
         });
@@ -114,7 +114,7 @@ public final class HomeStore {
     }
 
     /** When true, widgets may overlap each other (and apps may sit on top of widgets). */
-    public boolean overlapWidgets;
+    boolean overlapWidgets;
 
     /** The item covering a cell; icons win over widgets underneath them. */
     public HomeItem itemAt(int container, int page, int x, int y) {
@@ -162,7 +162,7 @@ public final class HomeStore {
         for (int y = 0; y <= rows - sy; y++) for (int x = 0; x <= cols - sx; x++) {
             if (isFree(container, page, x, y, sx, sy, null, cols, rows)) return new int[]{x, y};
         }
-        return null;
+        return new int[0]; // no room (an empty answer, never null)
     }
 
     public void addTop(HomeItem it) {

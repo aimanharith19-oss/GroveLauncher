@@ -102,7 +102,7 @@ final class WebMedia {
             i.next = o.optBoolean("next");
             i.prev = o.optBoolean("prev");
             i.at = android.os.SystemClock.elapsedRealtime();
-        } catch (Exception e) { return; }
+        } catch (org.json.JSONException | RuntimeException e) { return; }
         if (i.playing) { playingTabs.add(tab); current = i; }
         else playingTabs.remove(tab);
         if (!i.has && current == i) current = null;
@@ -133,7 +133,7 @@ final class WebMedia {
                         float k = 512f / Math.max(b.getWidth(), b.getHeight());
                         b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
                     }
-                } catch (Exception ignored) {
+                } catch (java.io.IOException | RuntimeException ignored) {
                 } finally {
                     if (con != null) con.disconnect();
                 }

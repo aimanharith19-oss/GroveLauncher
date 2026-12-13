@@ -121,7 +121,7 @@ public class PipActivity extends Activity {
         cover = new android.view.View(this);
         cover.setBackgroundColor(0xFF000000);
         box.addView(cover, new FrameLayout.LayoutParams(-1, -1)); // hide the page while we pick out the video
-        sWaiting = this;
+        setSWaiting(this);
         // wait until the page has its size in this window before tapping on the video
         box.postDelayed(new Runnable() { @Override public void run() { pickVideo(); } }, 350);
     }
@@ -131,6 +131,8 @@ public class PipActivity extends Activity {
     private android.view.View cover, fsView;
     private android.webkit.WebChromeClient.CustomViewCallback fsCb;
     private static PipActivity sWaiting;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setSWaiting(PipActivity v) { sWaiting = v; }
 
     /** The launcher asks: is a pop-up waiting for the page's full-screen video? */
     static PipActivity waitingForVideo() { return sWaiting; }
@@ -141,6 +143,7 @@ public class PipActivity extends Activity {
      * pages only allow full screen after a tap; our script swallows that tap so nothing else on the page reacts.
      */
     private void pickVideo() {
+        if (wv == null) return;
         wv.evaluateJavascript(PREP_JS, new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) {
                 String s = v == null ? "" : v.replace("\"", "");
@@ -163,12 +166,13 @@ public class PipActivity extends Activity {
                     box.postDelayed(new Runnable() {
                         @Override public void run() { if (sWaiting == PipActivity.this) fallback(); }
                     }, 1600);
-                } catch (Exception e) { fallback(); }
+                } catch (RuntimeException e) { fallback(); }
             }
         });
     }
 
     private void tap(float fx, float fy) {
+        if (wv == null) return;
         float x = Math.max(1, Math.min(wv.getWidth() - 2, fx * wv.getWidth()));
         float y = Math.max(1, Math.min(wv.getHeight() - 2, fy * wv.getHeight()));
         long t = android.os.SystemClock.uptimeMillis();
@@ -184,10 +188,11 @@ public class PipActivity extends Activity {
 
     /** The page's video went full screen: show only that. */
     void onVideoView(android.view.View view, android.webkit.WebChromeClient.CustomViewCallback cb) {
-        sWaiting = null;
+        setSWaiting(null);
         fsView = view;
         fsCb = cb;
-        if (view.getParent() != null) ((ViewGroup) view.getParent()).removeView(view);
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        if (box == null) return; // (the window closed first)
         box.addView(view, new FrameLayout.LayoutParams(-1, -1));
         enter();
     }
@@ -203,7 +208,8 @@ public class PipActivity extends Activity {
 
     /** Couldn't get the video on its own: show the page with everything but the video hidden. */
     private void fallback() {
-        if (sWaiting == this) sWaiting = null;
+        if (sWaiting == this) setSWaiting(null);
+        if (wv == null) return;
         wv.evaluateJavascript(FOCUS_JS, new ValueCallback<String>() {
             @Override public void onReceiveValue(String v) {
                 if (v == null || v.replace("\"", "").isEmpty()) {
@@ -219,7 +225,7 @@ public class PipActivity extends Activity {
                         float r = Math.max(1 / 2.39f, Math.min(2.39f, w / (float) h));
                         aspect = new Rational(Math.round(r * 1000), 1000);
                     }
-                } catch (Exception ignored) { }
+                } catch (RuntimeException ignored) { }
                 if (cover != null) box.removeView(cover);
                 enter();
             }
@@ -233,7 +239,7 @@ public class PipActivity extends Activity {
 
     private PictureInPictureParams params() {
         WebMedia.Info i = WebMedia.current();
-        boolean playing = i != null && tab.equals(i.tab) && i.playing;
+        boolean playing = i != null && tab != null && tab.equals(i.tab) && i.playing;
         List<RemoteAction> acts = new ArrayList<>();
         acts.add(new RemoteAction(Icon.createWithResource(this, R.drawable.ic_skip_prev), "Back", "Back 10 seconds / previous", cmd("prev", 1)));
         acts.add(playing
@@ -255,15 +261,17 @@ public class PipActivity extends Activity {
     }
 
     void updateParams() {
-        try { setPictureInPictureParams(params()); } catch (Exception ignored) { }
+        try { setPictureInPictureParams(params()); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
     /** The player buttons follow play / pause. */
     static void onMediaChanged() { if (sCurrent != null) sCurrent.updateParams(); }
     private static PipActivity sCurrent;
+    /** The one place that changes it (instance code calls this instead of writing the shared field). */
+    static synchronized void setSCurrent(PipActivity v) { sCurrent = v; }
     static PipActivity current() { return sCurrent; }
 
-    @Override protected void onResume() { super.onResume(); sCurrent = this; }
+    @Override protected void onResume() { super.onResume(); setSCurrent(this); }
 
     @Override public void onPictureInPictureModeChanged(boolean inPip, Configuration c) {
         super.onPictureInPictureModeChanged(inPip, c);
@@ -286,15 +294,15 @@ public class PipActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (registered) { try { unregisterReceiver(receiver); } catch (Exception ignored) { } }
-        if (sCurrent == this) sCurrent = null;
-        if (sWaiting == this) sWaiting = null;
+        if (registered) { try { unregisterReceiver(receiver); } catch (Exception ignored) { CrashLog.quiet(ignored); } }
+        if (sCurrent == this) setSCurrent(null);
+        if (sWaiting == this) setSWaiting(null);
         if (fsView != null) {
             if (fsView.getParent() != null) ((ViewGroup) fsView.getParent()).removeView(fsView);
             android.webkit.WebChromeClient.CustomViewCallback cb = fsCb;
             fsView = null;
             fsCb = null;
-            if (cb != null) { try { cb.onCustomViewHidden(); } catch (Exception ignored) { } }
+            if (cb != null) { try { cb.onCustomViewHidden(); } catch (RuntimeException e) { CrashLog.quiet(e); } }
         }
         if (wv != null) {
             wv.evaluateJavascript(UNFOCUS_JS, null);
