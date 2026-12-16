@@ -30,6 +30,7 @@ import java.util.concurrent.Executors;
  */
 final class MediaTab {
     static final String TAB = "media";
+    private static final String OLD = "old Mosaic";
     private static final String PKG = MusicHistory.MOSAIC;
     private static final Uri NOW = Uri.parse("content://com.grove.music.mediastats/now");
     private static final Uri LIBRARY = Uri.parse("content://com.grove.music.mediastats/library");
@@ -48,6 +49,7 @@ final class MediaTab {
     private static final class Item { String kind, title, key, sub; int year, episodes, seasons; long id; String art; int playing; }
 
     private final Context c;
+    private final FeedPage host;
     private final Ui.Palette pal;
     private final int surf;
     private final LinearLayout root, nowBox;
@@ -57,8 +59,12 @@ final class MediaTab {
 
     private final Runnable sessionsChanged = new Runnable() { @Override public void run() { if (shown) loadNow(); } };
 
-    MediaTab(Context c, Ui.Palette pal, int surf) {
-        this.c = c;
+    /** the last Mosaic video frame shown, for the tab's chip when no song is playing */
+    private Bitmap videoArt;
+
+    MediaTab(FeedPage host, Ui.Palette pal, int surf) {
+        this.host = host;
+        this.c = host.getContext();
         this.pal = pal;
         this.surf = surf;
         scroll = new ScrollView(c);
@@ -68,14 +74,31 @@ final class MediaTab {
         root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), Ui.dp(c, 24));
-        scroll.addView(root);
         nowBox = new LinearLayout(c);
         nowBox.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(root);
     }
 
     View view() { return scroll; }
 
     static boolean available(Context c) { return Ui.groveProvider(c, NOW.getAuthority(), PKG); }
+
+    /** Cover of the song playing (any app), else the frame of Mosaic's video, else null. */
+    Bitmap nowArt() {
+        Bitmap b = art(MusicHistory.metaOf(MusicHistory.current()));
+        return b != null ? b : videoArt;
+    }
+
+    private static Bitmap art(android.media.MediaMetadata md) {
+        if (md == null) return null;
+        Bitmap b = md.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART);
+        if (b == null) b = md.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART);
+        if (b == null) b = md.getBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+        return b;
+    }
+
+    /** A song started, changed or paused in any app. */
+    void musicChanged() { if (shown) loadNow(); }
 
     /** The tab became visible: fill it and follow Mosaic's players while it stays visible. */
     void show() {
@@ -95,13 +118,11 @@ final class MediaTab {
     private void build() {
         final int gen = ++generation;
         root.removeAllViews();
-        if (!available(c)) {
-            root.addView(note("Mosaic isn't installed. Install it to see what's playing and your TV shows and movies here."));
-            return;
-        }
         root.addView(header("Now playing", null));
         root.addView(nowBox);
         loadNow();
+        addMusic();
+        if (!available(c)) return;
         final LinearLayout libBox = new LinearLayout(c);
         libBox.setOrientation(LinearLayout.VERTICAL);
         root.addView(libBox);
@@ -115,7 +136,12 @@ final class MediaTab {
                     @Override public void run() {
                         if (gen != generation) return;
                         libBox.removeAllViews();
-                        if (items == null) { libBox.addView(note("Couldn't read Mosaic's library (" + err[0] + "). Open Mosaic once, then come back.")); return; }
+                        if (items == null) {
+                            libBox.addView(header("TV shows and movies", null));
+                            libBox.addView(note(OLD.equals(err[0]) ? "Update Mosaic to see your TV shows and movies here."
+                                    : "Couldn't read Mosaic's library (" + err[0] + "). Open Mosaic once, then come back."));
+                            return;
+                        }
                         library = items;
                         libraryAt = System.currentTimeMillis();
                         fillLibrary(libBox, items, gen);
@@ -129,28 +155,65 @@ final class MediaTab {
 
     private void loadNow() {
         final int gen = generation;
+        if (!available(c)) { fillNow(new ArrayList<Item>()); return; }
         App.IO.execute(new Runnable() {
             @Override public void run() {
                 final String[] err = {null};
-                final List<Item> items = query(NOW, err);
-                if (items != null) for (Item it : items) pic(it.art);
-                App.MAIN.post(new Runnable() { @Override public void run() { if (gen == generation) fillNow(items, err[0]); } });
+                List<Item> got = query(NOW, err);
+                final List<Item> items = got != null ? got : new ArrayList<Item>(); // an older Mosaic: just the players' own info
+                for (Item it : items) pic(it.art);
+                App.MAIN.post(new Runnable() { @Override public void run() { if (gen == generation) fillNow(items); } });
             }
         });
     }
 
-    private void fillNow(List<Item> items, String err) {
+    private void fillNow(List<Item> mosaic) {
         nowBox.removeAllViews();
-        if (items == null) { nowBox.addView(note("Couldn't ask Mosaic what's playing (" + err + ").")); return; }
-        if (items.isEmpty()) {
-            nowBox.addView(note("Nothing is playing in Mosaic right now."));
-            return;
+        if (!host.notificationAccess()) {
+            TextView n = note("Allow notification access so Canopy can show what's playing in your music apps (it stays on this phone). Tap here.");
+            n.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { c.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                    catch (RuntimeException e) { CrashLog.quiet(e); Ui.toast(c, "Open Settings → Notifications → Device & app notifications"); }
+                }
+            });
+            nowBox.addView(n);
         }
-        for (Item it : items) nowBox.addView(nowCard(it));
+        videoArt = null;
+        // the song playing in any app (Spotify, YouTube Music, Mosaic…)
+        final MediaController mc = MusicHistory.current();
+        android.media.MediaMetadata md = MusicHistory.metaOf(mc);
+        String songTitle = md != null ? MusicHistory.title(md) : null;
+        if (songTitle != null) {
+            final String pkg = mc.getPackageName();
+            String a = MusicHistory.artist(md);
+            String sub = (a == null || a.isEmpty() ? "" : a + " · ") + host.appLabel(pkg);
+            android.graphics.drawable.Drawable fallback = null;
+            Bitmap b = art(md);
+            if (b == null) try { fallback = c.getPackageManager().getApplicationIcon(pkg); } catch (android.content.pm.PackageManager.NameNotFoundException e) { CrashLog.quiet(e); }
+            nowBox.addView(nowCard("Music", songTitle, sub, b, fallback, mc, true, MusicHistory.isPlaying(mc), new Runnable() {
+                @Override public void run() { if (PKG.equals(pkg)) open("openPlaying", Boolean.TRUE); else host.openApp(pkg); }
+            }));
+        }
+        // Mosaic: its video (and its song, if the player above isn't it)
+        for (final Item it : mosaic) {
+            boolean video = "video".equals(it.kind);
+            if (!video && (songTitle != null || !"music".equals(it.kind))) continue;
+            Bitmap b = it.art != null ? PICS.get(it.art) : null;
+            if (video && b != null) videoArt = b;
+            MediaController vc = MusicHistory.mosaicPlayer(it.title);
+            nowBox.addView(nowCard(video ? "Video · Mosaic" : "Music · Mosaic", it.title, it.sub, b, null, vc, !video,
+                    vc != null ? MusicHistory.isPlaying(vc) : it.playing == 1, new Runnable() {
+                @Override public void run() { if ("video".equals(it.kind)) open(null, null); else open("openPlaying", Boolean.TRUE); }
+            }));
+        }
+        if (nowBox.getChildCount() == 0 || (nowBox.getChildCount() == 1 && !host.notificationAccess())) nowBox.addView(note("Nothing is playing right now."));
+        host.updateMediaChip();
     }
 
-    private View nowCard(final Item it) {
-        final boolean video = "video".equals(it.kind);
+    private View nowCard(String label, String title, String sub, Bitmap b, android.graphics.drawable.Drawable fallback,
+                         MediaController mc, boolean prevNext, boolean playing, final Runnable tap) {
+        final boolean video = label.startsWith("Video");
         LinearLayout card = new LinearLayout(c);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackground(Ui.layer(c, surf, 22));
@@ -160,33 +223,108 @@ final class MediaTab {
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         clip(art, Ui.dp(c, 12));
         art.setBackground(Ui.round(pal.surfaceAlt, Ui.dp(c, 12)));
-        Bitmap b = PICS.get(String.valueOf(it.art));
         if (b != null) art.setImageBitmap(b);
+        else if (fallback != null) { art.setImageDrawable(fallback); art.setScaleType(ImageView.ScaleType.FIT_CENTER); int q = Ui.dp(c, 10); art.setPadding(q, q, q, q); }
         else { art.setImageDrawable(Ui.tinted(c, video ? R.drawable.ic_play : R.drawable.ic_music, pal.subtext)); art.setScaleType(ImageView.ScaleType.CENTER_INSIDE); }
         card.addView(art, new LinearLayout.LayoutParams(Ui.dp(c, video ? 104 : 64), Ui.dp(c, video ? 58 : 64)));
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 4), 0);
-        TextView kind = Ui.text(c, video ? "Video" : "Music", 11, pal.accent);
+        TextView kind = Ui.text(c, label, 11, pal.accent);
         kind.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         col.addView(kind);
-        col.addView(line(it.title, 15, pal.text, true));
-        if (it.sub != null && !it.sub.isEmpty()) col.addView(line(it.sub, 13, pal.subtext, false));
+        col.addView(line(title, 15, pal.text, true));
+        if (sub != null && !sub.isEmpty()) col.addView(line(sub, 13, pal.subtext, false));
         card.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        final MediaController mc = MusicHistory.mosaicPlayer(it.title);
         if (mc != null) {
-            if (!video) card.addView(control(R.drawable.ic_skip_prev, "Previous", new Transport(mc, Transport.PREV, false)));
-            boolean playing = MusicHistory.isPlaying(mc) || (it.playing == 1 && !video);
+            if (prevNext) card.addView(control(R.drawable.ic_skip_prev, "Previous", new Transport(mc, Transport.PREV, false)));
             card.addView(control(playing ? R.drawable.ic_pause : R.drawable.ic_play, playing ? "Pause" : "Play", new Transport(mc, Transport.PLAY_PAUSE, playing)));
             card.addView(control(R.drawable.ic_skip_next, "Next", new Transport(mc, Transport.NEXT, false)));
         }
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (video) open(null, null); else open("openPlaying", Boolean.TRUE); }
-        });
+        card.setOnClickListener(onTap(tap));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(c, 8);
         card.setLayoutParams(lp);
         return card;
+    }
+
+    // ------------------------------------------------------------------ your music (all apps)
+
+    private void addMusic() {
+        MusicHistory.ensureLoaded(c);
+        List<MusicHistory.Track> top = MusicHistory.topTracks(12);
+        if (!top.isEmpty()) {
+            LinearLayout h = header("On repeat", "last 30 days");
+            h.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
+            AppRepository repo = AppRepository.get(c);
+            for (final String pkg : MusicHistory.topApps(3)) { // the apps you play in most, as small icons
+                AppInfo a = repo.findByPackage(pkg);
+                if (a == null || a.icon == null) continue;
+                ImageView ai = new ImageView(c);
+                ai.setImageDrawable(host.monoIcon(a.icon));
+                ai.setColorFilter(Ui.feedFg(c));
+                ai.setContentDescription(String.valueOf(a.label));
+                ai.setTooltipText(a.label);
+                ai.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { host.openApp(pkg); } });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18));
+                lp.leftMargin = Ui.dp(c, 10);
+                h.addView(ai, lp);
+            }
+            root.addView(h);
+            LinearLayout row = new LinearLayout(c);
+            for (final MusicHistory.Track tr : top) {
+                String sub = (tr.artist.isEmpty() ? "" : tr.artist + " · ") + tr.plays + (tr.plays == 1 ? " play" : " plays");
+                row.addView(musicTile(host.musicPic(tr, null, false, Ui.dp(c, 108)), tr.title, sub, false, new Runnable() {
+                    @Override public void run() { host.playFromSearch(tr.pkg, tr.title, tr.artist, false); }
+                }), tileLp());
+            }
+            root.addView(hscroll(row));
+        }
+        List<String[]> artists = MusicHistory.topArtists(12);
+        if (!artists.isEmpty()) {
+            root.addView(header("Top artists", null));
+            LinearLayout row = new LinearLayout(c);
+            for (final String[] ar : artists) {
+                row.addView(musicTile(host.musicPic(null, ar[0], true, Ui.dp(c, 108)), ar[0], ar[1] + ("1".equals(ar[1]) ? " play" : " plays"), true, new Runnable() {
+                    @Override public void run() { host.playFromSearch(ar[2], null, ar[0], true); }
+                }), tileLp());
+            }
+            root.addView(hscroll(row));
+        }
+    }
+
+    private LinearLayout.LayoutParams tileLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(c, 108), -2);
+        lp.rightMargin = Ui.dp(c, 10);
+        return lp;
+    }
+
+    private View hscroll(View row) {
+        HorizontalScrollView hs = new HorizontalScrollView(c);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        hs.addView(row);
+        return hs;
+    }
+
+    /** A square cover (or round artist photo) with two lines under it, like the TV show tiles. */
+    private View musicTile(View pic, String title, String sub, boolean round, final Runnable tap) {
+        LinearLayout t = new LinearLayout(c);
+        t.setOrientation(LinearLayout.VERTICAL);
+        if (!round) clip(pic, Ui.dp(c, 14));
+        t.addView(pic, new LinearLayout.LayoutParams(Ui.dp(c, 108), Ui.dp(c, 108)));
+        TextView name = line(title, 13, Ui.feedFg(c), true);
+        name.setPadding(Ui.dp(c, 2), Ui.dp(c, 6), Ui.dp(c, 2), 0);
+        if (round) name.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        TextView s = line(sub, 11, Ui.alpha(Ui.feedFg(c), 0xAA), false);
+        s.setPadding(Ui.dp(c, 2), 0, Ui.dp(c, 2), 0);
+        if (round) s.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.addView(s, new LinearLayout.LayoutParams(-1, -2));
+        t.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 14)));
+        t.setContentDescription(title);
+        t.setOnClickListener(onTap(tap));
+        return t;
     }
 
     private View control(int res, String desc, final Runnable r) {
@@ -326,6 +464,7 @@ final class MediaTab {
         List<Item> out = new ArrayList<>();
         try (Cursor cur = c.getContentResolver().query(u, null, null, null, null)) {
             if (cur == null) { err[0] = "no answer"; return null; }
+            if (cur.getColumnIndex("kind") < 0) { err[0] = OLD; return null; } // a Mosaic from before the Media tab
             while (cur.moveToNext()) {
                 Item it = new Item();
                 it.kind = str(cur, "kind");
@@ -381,7 +520,7 @@ final class MediaTab {
 
     // ------------------------------------------------------------------ small pieces
 
-    private View header(String title, String count) {
+    private LinearLayout header(String title, String count) {
         LinearLayout h = new LinearLayout(c);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(Ui.dp(c, 4), Ui.dp(c, 14), Ui.dp(c, 4), Ui.dp(c, 8));
@@ -437,6 +576,10 @@ final class MediaTab {
             int pw = MeasureSpec.getSize(w);
             super.onMeasure(w, MeasureSpec.makeMeasureSpec(pw * 3 / 2, MeasureSpec.EXACTLY));
         }
+    }
+
+    private static View.OnClickListener onTap(final Runnable r) {
+        return new View.OnClickListener() { @Override public void onClick(View v) { r.run(); } };
     }
 
     private static void clip(View v, final int r) {

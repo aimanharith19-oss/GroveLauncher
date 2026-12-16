@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.78.1
+- Media tab: the chip is just a round picture of what's playing (song cover or video frame), with no name.
+- Your music moved from the feed into the Media tab, in the same style: now playing from any app (Spotify, YouTube Music, Mosaic…) with controls, then On repeat (covers) and Top artists (photos) as rows of tiles. The Media tab is always there, Mosaic or not.
+- With a Mosaic from before the Media tab, the tab says to update Mosaic instead of showing empty cards.
+- Screen time card: app icons show at full size again.
+
 ### What's new in 1.78.0 — Media tab, and the name Canopy
 - **Media tab** in the feed, right after Feed (shown when Mosaic is installed):
   - **Now playing**: the song and the video playing in Mosaic, with cover / video frame and play, pause, next and previous. Tap the song to open Mosaic's player.
