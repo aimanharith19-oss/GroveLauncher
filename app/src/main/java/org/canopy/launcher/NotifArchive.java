@@ -38,7 +38,9 @@ import java.util.zip.ZipOutputStream;
 final class NotifArchive {
     private NotifArchive() { }
 
-    static final String NAME = "Notification history.xlsx", DIR = "Documents/Grove";
+    static final String NAME = "Notification history.xlsx", DIR = "Documents/Canopy";
+    /** where the spreadsheet was kept before the launcher was renamed Canopy; moved over on the next save */
+    private static final String OLD_DIR = "Documents/Canopy";
     private static final Object LOCK = new Object();
     private static final int MAX_ROWS = 1_000_000;
 
@@ -83,7 +85,8 @@ final class NotifArchive {
     private static boolean exists(Context c) {
         try {
             Cursor q = c.getContentResolver().query(MediaStore.Files.getContentUri("external"), new String[]{MediaStore.MediaColumns._ID},
-                    MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", new String[]{NAME, DIR + "%"}, null);
+                    MediaStore.MediaColumns.DISPLAY_NAME + "=? AND (" + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ? OR " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?)",
+                    new String[]{NAME, DIR + "%", OLD_DIR + "%"}, null);
             if (q == null) return false;
             try { return q.moveToFirst(); } finally { q.close(); }
         } catch (Throwable t) { return false; }
@@ -306,15 +309,22 @@ final class NotifArchive {
             Uri target = null;
             Cursor q = null;
             try {
-                q = cr.query(tbl, new String[]{MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND " + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
-                        new String[]{"Notification history%.xlsx", DIR + "%"}, MediaStore.MediaColumns._ID + " ASC");
+                q = cr.query(tbl, new String[]{MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND (" + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ? OR "
+                        + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?)",
+                        new String[]{"Notification history%.xlsx", DIR + "%", OLD_DIR + "%"}, MediaStore.MediaColumns._ID + " ASC");
                 while (q != null && q.moveToNext()) {
                     Uri u = android.content.ContentUris.withAppendedId(tbl, q.getLong(0));
                     if (target == null) target = u;
                     else try { cr.delete(u, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); } // an extra copy of ours
                 }
-            } catch (RuntimeException ignored) {
+            } catch (RuntimeException e) {
+                CrashLog.quiet(e);
             } finally { if (q != null) q.close(); }
+            if (target != null) try { // an older one in Documents/Grove: moved to Documents/Canopy
+                ContentValues mv = new ContentValues();
+                mv.put(MediaStore.MediaColumns.RELATIVE_PATH, DIR);
+                cr.update(target, mv, null, null);
+            } catch (RuntimeException e) { CrashLog.quiet(e); }
             try {
                 if (target == null) {
                     ContentValues v = new ContentValues();

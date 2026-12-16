@@ -253,7 +253,7 @@ public class PipActivity extends Activity {
 
     private void enter() {
         try {
-            if (!enterPictureInPictureMode(params())) { Ui.toast(this, "Pop-up player is turned off for Grove in Android settings"); finish(); }
+            if (!enterPictureInPictureMode(params())) { Ui.toast(this, "Pop-up player is turned off for Canopy in Android settings"); finish(); }
         } catch (Exception e) {
             Ui.toast(this, "Pop-up player isn't available here");
             finish();

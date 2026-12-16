@@ -71,7 +71,7 @@ public final class FeedPage extends LinearLayout {
     private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     static final String[] BUILTIN = {"bookmarks", "music", "calendar", "tasks", "screentime", "apps", "notes", "device", "guard", "notifs", "dns", "media"};
     static final String[] BUILTIN_LABELS = {"Bookmarks", "Your music", "Agenda", "To-do", "Screen time today", "Most used", "Notes", "Device",
-            "Grove Guard", "Notification history", "Private DNS", "GroveMedia stats"};
+            "Grove Guard", "Notification history", "Private DNS", "Mosaic stats"};
     private static final String[] SIZES = {"Small", "Medium", "Large", "Extra large"};
     private static final int[] SIZE_DP = {110, 180, 280, 400};
 
@@ -86,6 +86,7 @@ public final class FeedPage extends LinearLayout {
     private final android.widget.HorizontalScrollView tabScroll;
     private final ScrollView cardsScroll;
     private final LinearLayout webPane;
+    private final MediaTab mediaTab;
     private String current = "feed";
     private final SharedPreferences gp, sp;
 
@@ -126,10 +127,13 @@ public final class FeedPage extends LinearLayout {
         webPane.setOrientation(VERTICAL);
         webPane.setVisibility(GONE);
         content.addView(webPane, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        mediaTab = new MediaTab(c, pal, surf);
+        mediaTab.view().setVisibility(GONE);
+        content.addView(mediaTab.view(), new android.widget.FrameLayout.LayoutParams(-1, -1));
         migrateWebCards();
         dropAppTabs();
         String saved = FeedWeb.prefs(c).getString("current", "feed");
-        current = FeedWeb.tabs(c).contains(saved) ? saved : "feed";
+        current = FeedWeb.tabs(c).contains(saved) || (MediaTab.TAB.equals(saved) && MediaTab.available(c)) ? saved : "feed";
         refresh();
     }
 
@@ -318,6 +322,7 @@ public final class FeedPage extends LinearLayout {
     public void setBottomInset(int px) {
         cardsScroll.setPadding(0, 0, 0, px);
         webPane.setPadding(0, 0, 0, px);
+        mediaTab.setBottomPadding(px);
     }
 
     // ------------------------------------------------------------------ browser tabs
@@ -366,6 +371,7 @@ public final class FeedPage extends LinearLayout {
     /** Back on the feed: go back inside the open web page, if it can. */
     public boolean onBack() {
         if ("feed".equals(current)) return false;
+        if (MediaTab.TAB.equals(current)) { showTab("feed"); return true; }
         android.webkit.WebView wv = launcher.peekFeedWebView(current);
         if (wv != null && wv.canGoBack()) { wv.goBack(); return true; }
         showTab("feed");
@@ -394,6 +400,11 @@ public final class FeedPage extends LinearLayout {
         View fc = tabChip("feed", FeedWeb.prefs(c).getString("feed_tab_name", "Feed"), null, R.drawable.ic_feed);
         fc.setTag(R.id.tab_id, "feed");
         tabBar.addView(fc);
+        if (MediaTab.available(c)) { // Mosaic's media: always the second tab
+            View mc = tabChip(MediaTab.TAB, "Media", null, R.drawable.ic_music);
+            mc.setTag(R.id.tab_id, MediaTab.TAB);
+            tabBar.addView(mc);
+        }
         List<String> tabs = FeedWeb.tabs(c);
         java.util.Set<String> shownGroups = new java.util.HashSet<>();
         for (String id : tabs) {
@@ -547,7 +558,7 @@ public final class FeedPage extends LinearLayout {
         LinearLayout chip = new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
-        boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
+        boolean closable = !"feed".equals(id) && !MediaTab.TAB.equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
         chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         if (on) selChip = chip;
@@ -579,7 +590,8 @@ public final class FeedPage extends LinearLayout {
         }
         chip.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
-                if (id.equals(current) && !"feed".equals(id)) {
+                if (id.equals(current) && MediaTab.TAB.equals(id)) mediaTab.view().scrollTo(0, 0);
+                else if (id.equals(current) && !"feed".equals(id)) {
                     // tapping the open tab again scrolls/returns its page to the top, like a browser
                     android.webkit.WebView wv = launcher.peekFeedWebView(id);
                     if (wv != null) wv.pageUp(true);
@@ -589,7 +601,8 @@ public final class FeedPage extends LinearLayout {
         // hold a tab to rename it (website tabs also get their other options)
         chip.setOnLongClickListener(new OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                if ("feed".equals(id)) renameFeedTab(); else tabMenu(id);
+                if ("feed".equals(id)) renameFeedTab();
+                else if (!MediaTab.TAB.equals(id)) tabMenu(id);
                 return true;
             }
         });
@@ -605,7 +618,7 @@ public final class FeedPage extends LinearLayout {
         return detached3(bg, fg, l);
     }
 
-    private int tabOrder(String id) { return "feed".equals(id) ? -1 : FeedWeb.tabs(getContext()).indexOf(id); }
+    private int tabOrder(String id) { return "feed".equals(id) ? -1 : MediaTab.TAB.equals(id) ? 0 : FeedWeb.tabs(getContext()).indexOf(id) + 1; }
 
     /** Switch tab: the feed cards, or one website filling the page. */
     public void showTab(String id) {
@@ -615,7 +628,9 @@ public final class FeedPage extends LinearLayout {
         // "Open its website in the feed" for that tab
         if (FeedWeb.isAppTab(id) && !FeedWeb.webMode(c, id)) { openAppTab(id); return; }
         if (FeedWeb.isAppTab(id)) FeedWeb.ensureAppWeb(c, id);
-        if (!"feed".equals(id) && !FeedWeb.tabs(c).contains(id)) id = "feed";
+        boolean media = MediaTab.TAB.equals(id) && MediaTab.available(c);
+        if (!"feed".equals(id) && !media && !FeedWeb.tabs(c).contains(id)) id = "feed";
+        if (!media) mediaTab.hide();
         current = id;
         FeedWeb.prefs(c).edit().putString("current", id).apply();
         buildTabs();
@@ -626,16 +641,25 @@ public final class FeedPage extends LinearLayout {
         if ("feed".equals(id)) {
             webPane.removeAllViews();
             webPane.setVisibility(GONE);
+            mediaTab.view().setVisibility(GONE);
             cardsScroll.setVisibility(VISIBLE);
             in = cardsScroll;
+        } else if (media) {
+            webPane.removeAllViews();
+            webPane.setVisibility(GONE);
+            cardsScroll.setVisibility(GONE);
+            mediaTab.view().setVisibility(VISIBLE);
+            if (!now.equals(before)) mediaTab.show();
+            in = mediaTab.view();
         } else {
             buildWebPane(id);
             cardsScroll.setVisibility(GONE);
+            mediaTab.view().setVisibility(GONE);
             webPane.setVisibility(VISIBLE);
             in = webPane;
         }
         float w = Math.max(1, getWidth());
-        if (in == cardsScroll) {
+        if (in == cardsScroll || in == mediaTab.view()) {
             in.setTranslationX(dir * w * 0.35f);
             in.setAlpha(0f);
             in.animate().translationX(0).alpha(1f).setDuration(Anim.dur(c, 240)).setInterpolator(Anim.SOFT).withLayer().start();
@@ -646,7 +670,7 @@ public final class FeedPage extends LinearLayout {
             in.setAlpha(1f);
         }
         // keep the selected tab in view
-        final View sel = tabBar.getChildAt(Math.max(0, "feed".equals(id) ? 0 : FeedWeb.tabs(c).indexOf(id) + 1));
+        final View sel = selChip != null && selChip.getParent() != tabBar && selChip.getParent() instanceof View ? (View) selChip.getParent() : selChip;
         if (sel != null) post(new Runnable() { @Override public void run() { tabScroll.smoothScrollTo(Math.max(0, sel.getLeft() - Ui.dp(getContext(), 40)), 0); } });
     }
 
@@ -1105,15 +1129,25 @@ public final class FeedPage extends LinearLayout {
         cards.addView(actions);
 
         // tabs + the open web page (re-attached after a rebuild, without reloading it)
-        if ("feed".equals(current) || !FeedWeb.tabs(c).contains(current)) {
+        if (MediaTab.TAB.equals(current) && MediaTab.available(c)) {
+            buildTabs();
+            webPane.setVisibility(GONE);
+            cardsScroll.setVisibility(GONE);
+            mediaTab.view().setVisibility(VISIBLE);
+            mediaTab.show();
+        } else if ("feed".equals(current) || !FeedWeb.tabs(c).contains(current)) {
             current = "feed";
             buildTabs();
             webPane.setVisibility(GONE);
+            mediaTab.view().setVisibility(GONE);
+            mediaTab.hide();
             cardsScroll.setVisibility(VISIBLE);
         } else {
             buildTabs();
             android.webkit.WebView wv = launcher.peekFeedWebView(current);
             if (wv == null || wv.getParent() == null || ((View) wv.getParent()).getParent() != webPane) buildWebPane(current);
+            mediaTab.view().setVisibility(GONE);
+            mediaTab.hide();
             cardsScroll.setVisibility(GONE);
             webPane.setVisibility(VISIBLE);
         }
@@ -1298,7 +1332,7 @@ public final class FeedPage extends LinearLayout {
         LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         if (c.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
-            body.addView(Ui.text(c, "See your next events here. Grove only reads the calendar on this phone.", 14, pal.subtext));
+            body.addView(Ui.text(c, "See your next events here. Canopy only reads the calendar on this phone.", 14, pal.subtext));
             body.addView(smallButton("Show my agenda", new OnClickListener() {
                 @Override public void onClick(View v) { launcher.requestCalendar(); }
             }));
@@ -1694,11 +1728,11 @@ public final class FeedPage extends LinearLayout {
             del.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
                     android.widget.PopupMenu pm = new android.widget.PopupMenu(c, del);
-                    if (n.key != null) pm.getMenu().add("Open in Grove Notes");
+                    if (n.key != null) pm.getMenu().add("Open in Jot");
                     pm.getMenu().add("Delete note");
                     pm.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
                         @Override public boolean onMenuItemClick(android.view.MenuItem it) {
-                            if ("Open in Grove Notes".contentEquals(it.getTitle())) { GroveNotesLink.open(c, n.key); return true; }
+                            if ("Open in Jot".contentEquals(it.getTitle())) { GroveNotesLink.open(c, n.key); return true; }
                             Ui.dialog(c).setTitle("Delete this note?").setMessage("It's removed from the feed and the notification shade.")
                                     .setPositiveButton("Delete", new android.content.DialogInterface.OnClickListener() {
                                         @Override public void onClick(android.content.DialogInterface d, int w) { removeCallbacks(save); Notes.delete(c, n.id, true); refresh(); }
@@ -2190,9 +2224,9 @@ public final class FeedPage extends LinearLayout {
     private void setDns(final android.widget.HorizontalScrollView hs, final LinearLayout row, String target, String label) {
         final Context c = getContext();
         if (!PrivateDns.canChange(c)) {
-            Ui.dialog(c).setTitle("Allow Grove to change Private DNS")
+            Ui.dialog(c).setTitle("Allow Canopy to change Private DNS")
                     .setMessage("Android only lets apps change Private DNS with extra permission. Either start Shizuku "
-                            + "(Grove will ask once), or run this once from a computer:\n\n" + PrivateDns.adbCommand(c))
+                            + "(Canopy will ask once), or run this once from a computer:\n\n" + PrivateDns.adbCommand(c))
                     .setPositiveButton("Copy command", detached19(c))
                     .setNeutralButton("Android setting", detached28(c))
                     .setNegativeButton("Cancel", null).show();
@@ -2331,7 +2365,7 @@ public final class FeedPage extends LinearLayout {
         final Context c = getContext();
         if (!installed(MEDIA)) {
             col.removeAllViews();
-            col.addView(Ui.text(c, "GroveMedia isn't installed. Install it to see your music, video, comic and book time here.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Mosaic isn't installed. Install it to see your music, video, comic and book time here.", 13, pal.subtext));
             return;
         }
         final String period = sp.getString("media_period", "month");
@@ -2393,11 +2427,11 @@ public final class FeedPage extends LinearLayout {
 
     private android.content.ContentValues queryRow(Uri uri, String selection) {
         android.database.Cursor cur = null;
-        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "GroveMedia isn't installed"; return null; }
+        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "Mosaic isn't installed"; return null; }
         try {
             cur = getContext().getContentResolver().query(uri, null, selection, null, null);
-            if (cur == null) { lastQueryError = "GroveMedia didn't answer (no provider found)"; return null; }
-            if (!cur.moveToFirst()) { lastQueryError = "GroveMedia answered with no data"; return null; }
+            if (cur == null) { lastQueryError = "Mosaic didn't answer (no provider found)"; return null; }
+            if (!cur.moveToFirst()) { lastQueryError = "Mosaic answered with no data"; return null; }
             lastQueryError = null;
             android.content.ContentValues v = new android.content.ContentValues();
             android.database.DatabaseUtils.cursorRowToContentValues(cur, v);
@@ -2416,11 +2450,11 @@ public final class FeedPage extends LinearLayout {
     private void fillMediaWith(final LinearLayout col, android.content.ContentValues v, String period) {
         final Context c = getContext();
         if (v == null) {
-            col.addView(Ui.text(c, "Couldn't read GroveMedia's stats. Open GroveMedia once, then come back.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Couldn't read Mosaic's stats. Open Mosaic once, then come back.", 13, pal.subtext));
             String err = lastQueryError;
             if (err != null) col.addView(spaced(Ui.text(c, err, 11, pal.subtext), 4));
             LinearLayout r = buttonRow();
-            addButton(r, "Open GroveMedia", true, new Runnable() { @Override public void run() { openApp(MEDIA); } });
+            addButton(r, "Open Mosaic", true, new Runnable() { @Override public void run() { openApp(MEDIA); } });
             col.addView(r);
             return;
         }
@@ -2632,7 +2666,7 @@ public final class FeedPage extends LinearLayout {
     private void fillGuardWith(final LinearLayout col, final android.content.ContentValues st) {
         final Context c = getContext();
         if (st == null) {
-            col.addView(Ui.text(c, "Open Grove Guard once so it can share its status with Grove Launcher.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Open Grove Guard once so it can share its status with Canopy.", 13, pal.subtext));
             LinearLayout r = buttonRow();
             addButton(r, "Open Grove Guard", true, new Runnable() { @Override public void run() { openApp(GUARD); } });
             col.addView(r);
@@ -2770,7 +2804,7 @@ public final class FeedPage extends LinearLayout {
         final Context c = getContext();
         col.removeAllViews();
         if (!notificationAccess()) {
-            col.addView(Ui.text(c, "Grove learns the music you play most from what's playing in your music apps. "
+            col.addView(Ui.text(c, "Canopy learns the music you play most from what's playing in your music apps. "
                     + "Allow notification access to turn this on (it stays on this phone).", 13, pal.subtext));
             TextView b = Ui.button(c, "Allow access", Ui.alpha(pal.accent, 0x33), pal.text);
             b.setTextSize(13);

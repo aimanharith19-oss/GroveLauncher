@@ -250,7 +250,7 @@ public class DockView extends LinearLayout {
         addToggle(R.drawable.ic_dnd, "Do not disturb", dnd, new OnClickListener() {
             @Override public void onClick(View v) {
                 if (!nm.isNotificationPolicyAccessGranted()) {
-                    Ui.toast(c, "Allow Grove to change Do Not Disturb");
+                    Ui.toast(c, "Allow Canopy to change Do Not Disturb");
                     launcher.safeStart(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
                     return;
                 }
@@ -274,7 +274,7 @@ public class DockView extends LinearLayout {
     }
 
     private void askWriteSettings() {
-        Ui.toast(getContext(), "Allow Grove to modify system settings for brightness and rotation");
+        Ui.toast(getContext(), "Allow Canopy to modify system settings for brightness and rotation");
         launcher.safeStart(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getContext().getPackageName())));
     }
 

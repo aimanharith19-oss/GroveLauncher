@@ -306,7 +306,7 @@ public class SettingsActivity extends Activity {
     private void browserChoices() {
         android.content.pm.PackageManager pm = getPackageManager();
         List<String> bv = new ArrayList<>(), bl = new ArrayList<>(), dv = new ArrayList<>(), dl = new ArrayList<>();
-        bv.add("app"); bl.add("In Grove's feed (default)");
+        bv.add("app"); bl.add("In Canopy's feed (default)");
         bv.add("ask"); bl.add("Ask every time");
         dv.add("system"); dl.add("Android's download manager (default)");
         dv.add("ask"); dl.add("Ask every time");
@@ -371,7 +371,7 @@ public class SettingsActivity extends Activity {
             @Override public void run() {
                 LagMonitor.sync(SettingsActivity.this);
                 Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "Grove Launcher lag report")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Canopy lag report")
                         .putExtra(Intent.EXTRA_TEXT, LagMonitor.report(SettingsActivity.this));
                 startActivity(Intent.createChooser(i, "Share lag report"));
             }
@@ -393,7 +393,7 @@ public class SettingsActivity extends Activity {
             action("Copy crash report", "Tap to copy it, then send it to the developer", new Runnable() {
                 @Override public void run() {
                     android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Grove crash", report));
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Canopy crash", report));
                     Ui.toast(SettingsActivity.this, "Copied");
                 }
             });
@@ -541,8 +541,8 @@ public class SettingsActivity extends Activity {
                 });
             }
         });
-        toggle("Keep Grove running (never restarts, tabs never reload)", "keep_alive", false);
-        if (sp.getBoolean("keep_alive", false)) action("Allow unrestricted battery use", "Stops Android from closing Grove to save power", new Runnable() {
+        toggle("Keep Canopy running (never restarts, tabs never reload)", "keep_alive", false);
+        if (sp.getBoolean("keep_alive", false)) action("Allow unrestricted battery use", "Stops Android from closing Canopy to save power", new Runnable() {
             @Override public void run() {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
                 catch (RuntimeException e) { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
@@ -579,12 +579,12 @@ public class SettingsActivity extends Activity {
         });
         if (more()) {
         toggle("Show notifications in the app's long-press menu (kept in memory only)", "menu_notifications", true);
-        toggle("Keep notification history (the last 3 days here, older ones in Documents/Grove/Notification history.xlsx)", "notif_history", true);
-        action("Notification spreadsheet", "Documents/Grove/Notification history.xlsx \u2014 tap to save it now with everything so far", new Runnable() {
+        toggle("Keep notification history (the last 3 days here, older ones in Documents/Canopy/Notification history.xlsx)", "notif_history", true);
+        action("Notification spreadsheet", "Documents/Canopy/Notification history.xlsx \u2014 tap to save it now with everything so far", new Runnable() {
             @Override public void run() {
                 Ui.toast(SettingsActivity.this, "Saving\u2026");
                 NotifHistory.exportNow(SettingsActivity.this, new Runnable() {
-                    @Override public void run() { Ui.toast(SettingsActivity.this, "Saved to Documents/Grove/Notification history.xlsx"); }
+                    @Override public void run() { Ui.toast(SettingsActivity.this, "Saved to Documents/Canopy/Notification history.xlsx"); }
                 });
             }
         });
@@ -612,14 +612,14 @@ public class SettingsActivity extends Activity {
                 } else safeStart(new Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")));
             }
         });
-        action("Grove gestures (accessibility)", CanopyAccessibility.enabled() ? "On \u2014 lock screen, recents & power menu work"
+        action("Canopy gestures (accessibility)", CanopyAccessibility.enabled() ? "On \u2014 lock screen, recents & power menu work"
                 : "Off \u2014 needed only for lock screen, recents & power menu", new Runnable() {
             @Override public void run() { safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
         });
         }
 
         header("System");
-        action("Set Grove as default home app", null, new Runnable() {
+        action("Set Canopy as default home app", null, new Runnable() {
             @Override public void run() {
                 try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
                 catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
@@ -640,11 +640,11 @@ public class SettingsActivity extends Activity {
         });
 
         header("App lock");
-        choice("Lock Grove", "applock", new String[]{"off", "settings", "all"},
+        choice("Lock Canopy", "applock", new String[]{"off", "settings", "all"},
                 new String[]{"Off", "Settings only (can't be changed or opened without unlocking)", "Launcher and settings"}, "off");
         if (!AppLock.secure(this)) info("Set a screen lock (PIN, pattern or fingerprint) in Android settings first, or the lock stays off.");
         header("Privacy & about");
-        TextView privacy = Ui.text(this, "Grove only uses the internet for web tabs you open in the feed. The launcher itself sends no "
+        TextView privacy = Ui.text(this, "Canopy only uses the internet for web tabs you open in the feed. The launcher itself sends no "
                 + "data anywhere: there are no accounts, trackers, analytics or crash reporters, and web tabs block "
                 + "ads and trackers with uBlock Origin's filter lists. Your layout, notes and settings stay on this device.", 14, pal.subtext);
         privacy.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 8));
@@ -655,7 +655,7 @@ public class SettingsActivity extends Activity {
             PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName;
         } catch (Exception ignored) { CrashLog.quiet(ignored); }
-        action("Grove Launcher " + ver, "Inspired by Nova Launcher and Microsoft Launcher", null);
+        action("Canopy " + ver, "Inspired by Nova Launcher and Microsoft Launcher", null);
     }
 
     // ------------------------------------------------------------------ row builders
@@ -1064,8 +1064,8 @@ public class SettingsActivity extends Activity {
     }
 
     private void licences() {
-        String text = "Grove Launcher\nCopyright 2026 The Grove Launcher authors\n"
-                + "Grove is free software: you can redistribute it and/or modify it under the terms of the GNU General "
+        String text = "Canopy\nCopyright 2026 The Canopy authors\n"
+                + "Canopy is free software: you can redistribute it and/or modify it under the terms of the GNU General "
                 + "Public License as published by the Free Software Foundation, either version 3 of the License, or (at "
                 + "your option) any later version. It is distributed WITHOUT ANY WARRANTY. Full text: gnu.org/licenses/gpl-3.0. "
                 + "Source code: the source zip that comes with each release.\n\n"
@@ -1077,7 +1077,7 @@ public class SettingsActivity extends Activity {
                 + "The EasyList authors) and Peter Lowe's ad server list (pgl.yoyo.org). They are separate data files, "
                 + "downloaded fresh from GitHub when you update them.\n\n"
                 + "Optional Shizuku support speaks the protocol defined by Shizuku-API (github.com/RikkaApps/Shizuku-API, "
-                + "MIT License, \u00A9 2021 RikkaW); Grove includes only a small compatible class, no Shizuku library.\n\n"
+                + "MIT License, \u00A9 2021 RikkaW); Canopy includes only a small compatible class, no Shizuku library.\n\n"
                 + "Full licence text: https://www.apache.org/licenses/LICENSE-2.0";
         TextView t = Ui.text(this, text, 14, pal.text);
         int p = Ui.dp(this, 22);

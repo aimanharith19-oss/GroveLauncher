@@ -1,4 +1,4 @@
-# Grove Launcher (formerly Canopy Launcher)
+# Canopy (formerly Grove Launcher)
 
 An open-source Android home screen. It re-creates **Nova Launcher**'s features and blends in a **Microsoft Launcher-style feed**.
 It has no trackers and no ads. It only goes online for web tabs you add to the feed yourself.
@@ -27,6 +27,15 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
+
+### What's new in 1.78.0 — Media tab, and the name Canopy
+- **Media tab** in the feed, right after Feed (shown when Mosaic is installed):
+  - **Now playing**: the song and the video playing in Mosaic, with cover / video frame and play, pause, next and previous. Tap the song to open Mosaic's player.
+  - **TV shows**: every show in Mosaic with its poster, seasons and episode count. Tap to open the show in Mosaic.
+  - **Movies**: every movie with its poster and year. Tap to open it in Mosaic; hold to play it straight away.
+  - Posters load in the background and are kept while Canopy runs; the tab only follows Mosaic while it's open.
+- The launcher is now called **Canopy** everywhere (same app: it updates in place and keeps your home screen). GroveMedia is shown as Mosaic, Grove Notes as Jot.
+- The notification spreadsheet moves from Documents/Grove to Documents/Canopy on its next save.
 
 ### What's new in 1.77.0 — SpotBugs clean with no filter
 - The exclusion list is gone: all ~380 reports it hid are now fixed in the code. Scan at max effort, lowest threshold: 0 reports.

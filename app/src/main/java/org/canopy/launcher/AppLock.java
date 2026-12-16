@@ -65,7 +65,7 @@ final class AppLock {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
-        TextView t = Ui.text(a, "Grove is locked", 22, pal.text);
+        TextView t = Ui.text(a, "Canopy is locked", 22, pal.text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         col.addView(t);
         TextView b = Ui.text(a, "Unlock", 16, pal.onAccent);
@@ -90,7 +90,7 @@ final class AppLock {
     static void ask(final Activity a, final Runnable ok, final Runnable fail) {
         if (android.os.Build.VERSION.SDK_INT >= 28) {
             android.hardware.biometrics.BiometricPrompt.Builder bb = new android.hardware.biometrics.BiometricPrompt.Builder(a)
-                    .setTitle("Unlock Grove");
+                    .setTitle("Unlock Canopy");
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 bb.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
                         | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
@@ -110,7 +110,7 @@ final class AppLock {
             } catch (Throwable t) { if (fail != null) fail.run(); }
         } else {
             KeyguardManager km = (KeyguardManager) a.getSystemService(Context.KEYGUARD_SERVICE);
-            Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent("Unlock Grove", null);
+            Intent i = km == null ? null : km.createConfirmDeviceCredentialIntent("Unlock Canopy", null);
             if (i == null) { if (fail != null) fail.run(); return; }
             pendingOk = ok;
             a.startActivityForResult(i, REQ_CREDENTIAL);

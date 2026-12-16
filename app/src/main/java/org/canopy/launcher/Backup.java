@@ -68,7 +68,7 @@ final class Backup {
                 if ("backup.json".equals(e.getName())) o = new JSONObject(new String(b, StandardCharsets.UTF_8));
                 else if (e.getName().startsWith("files/")) files.put(e.getName().substring(6), b);
             }
-            if (o == null || !FORMAT.equals(o.optString("format"))) throw new Exception("Not a Grove backup");
+            if (o == null || !FORMAT.equals(o.optString("format"))) throw new Exception("Not a Canopy backup");
             jsonToPrefs(Prefs.sp(c), o.getJSONObject("prefs"));
             JSONObject others = o.optJSONObject("otherPrefs");
             if (others != null) for (String n : PREF_FILES) if (others.has(n)) jsonToPrefs(c.getSharedPreferences(n, Context.MODE_PRIVATE), others.getJSONObject(n));
@@ -85,7 +85,7 @@ final class Backup {
             return true;
         }
         JSONObject o = new JSONObject(new String(all, StandardCharsets.UTF_8));
-        if (!"canopy-backup-1".equals(o.optString("format"))) throw new Exception("Not a Grove backup");
+        if (!"canopy-backup-1".equals(o.optString("format"))) throw new Exception("Not a Canopy backup");
         jsonToPrefs(Prefs.sp(c), o.getJSONObject("prefs"));
         HomeStore.get(c).importJson(o.getJSONObject("home").toString());
         return false;

@@ -112,12 +112,12 @@ final class GroveNotesLink {
     static void open(Context c, String key) {
         try {
             c.startActivity(new Intent().setClassName(PKG, PKG + ".EditActivity").putExtra("id", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException e) { Ui.toast(c, "Couldn't open Grove Notes"); }
+        } catch (RuntimeException e) { Ui.toast(c, "Couldn't open Jot"); }
     }
 
     static void newNote(Context c) {
         try { c.startActivity(new Intent().setClassName(PKG, PKG + ".EditActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Exception e) { Ui.toast(c, "Couldn't open Grove Notes"); }
+        catch (Exception e) { Ui.toast(c, "Couldn't open Jot"); }
     }
 
     // ------------------------------------------------------------------ tasks (the feed keeps them as {t, d} objects)

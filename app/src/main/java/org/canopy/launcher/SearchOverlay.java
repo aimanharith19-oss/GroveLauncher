@@ -90,7 +90,7 @@ public final class SearchOverlay extends FrameLayout {
             {"Developer options", "developer options usb debugging", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS},
             {"About phone", "about phone device info model android version build", Settings.ACTION_DEVICE_INFO_SETTINGS},
             {"Wallpaper", "wallpaper background", Intent.ACTION_SET_WALLPAPER},
-            {"Grove settings", "canopy launcher settings home screen", "canopy"},
+            {"Canopy settings", "canopy launcher settings home screen", "canopy"},
     };
 
     /** Results only, shown directly under someone else's search field (the app drawer). */

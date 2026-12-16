@@ -18,7 +18,7 @@ public final class Prefs {
     static final String[] ACTIONS = {"none", "drawer", "search", "notifications", "quick_settings",
             "glance", "lock", "recents", "power", "settings", "pages"};
     static final String[] ACTION_LABELS = {"Do nothing", "Open app drawer", "Search apps", "Notifications",
-            "Quick settings", "Open feed", "Lock screen", "Recent apps", "Power menu", "Grove settings", "Edit home screens"};
+            "Quick settings", "Open feed", "Lock screen", "Recent apps", "Power menu", "Canopy settings", "Edit home screens"};
     static final String[] TRANSITIONS = {"slide", "cube", "stack", "zoom", "rotate", "flip"};
     static final String[] TRANSITION_LABELS = {"Simple slide", "Cube", "Card stack", "Zoom", "Rotate down", "Flip"};
 

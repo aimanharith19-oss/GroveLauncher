@@ -114,7 +114,7 @@ public final class ShizukuShell {
         return granted;
     }
 
-    /** Shows Shizuku's "allow Grove?" prompt; runs {@code then} once allowed. */
+    /** Shows Shizuku's "allow Canopy?" prompt; runs {@code then} once allowed. */
     public static void requestPermission(Runnable then) {
         IBinder b = binder;
         if (b == null) return;
@@ -169,7 +169,7 @@ public final class ShizukuShell {
     }
 
     public static String status(Context c) {
-        if (running()) return granted() ? "Running — Grove is allowed (lock screen uses Shizuku)" : "Running — tap to allow Grove";
+        if (running()) return granted() ? "Running — Canopy is allowed (lock screen uses Shizuku)" : "Running — tap to allow Canopy";
         return installed(c) ? "Installed but not running — start it in the Shizuku app" : "Not installed (optional)";
     }
 

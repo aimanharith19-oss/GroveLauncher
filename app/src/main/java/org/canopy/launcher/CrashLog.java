@@ -19,12 +19,12 @@ public final class CrashLog {
     /** An error the launcher deliberately rides over (an optional feature, another app, a missing file): logged, never shown. */
     /** A best-effort file step (make a folder, delete or rename a temp file): a failure is logged, never fatal. */
     public static boolean fileStep(boolean ok, String what) {
-        if (!ok) android.util.Log.d("Grove", "file step failed: " + what);
+        if (!ok) android.util.Log.d("Canopy", "file step failed: " + what);
         return ok;
     }
 
     public static void quiet(Throwable t) {
-        if (t != null) android.util.Log.d("Grove", "handled: " + t);
+        if (t != null) android.util.Log.d("Canopy", "handled: " + t);
     }
 
     private CrashLog() {}
@@ -38,7 +38,7 @@ public final class CrashLog {
                 try {
                     StringWriter sw = new StringWriter();
                     e.printStackTrace(new PrintWriter(sw));
-                    String txt = "Grove crash on " + Build.MANUFACTURER + " " + Build.MODEL
+                    String txt = "Canopy crash on " + Build.MANUFACTURER + " " + Build.MODEL
                             + " (Android " + Build.VERSION.RELEASE + ", API " + Build.VERSION.SDK_INT + ")\n"
                             + "Thread: " + t.getName() + "\n\n" + sw;
                     try (FileOutputStream out = new FileOutputStream(file(app))) { // closed even when something fails

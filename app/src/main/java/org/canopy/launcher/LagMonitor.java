@@ -83,7 +83,7 @@ final class LagMonitor {
     }
 
     static synchronized String report(Context c) {
-        StringBuilder b = new StringBuilder("Grove Launcher lag report\n");
+        StringBuilder b = new StringBuilder("Canopy lag report\n");
         b.append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
                 .append(", Android ").append(android.os.Build.VERSION.RELEASE).append('\n');
         try { b.append("Launcher ").append(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName).append('\n'); } catch (Throwable ignored) { }

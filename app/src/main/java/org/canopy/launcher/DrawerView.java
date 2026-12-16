@@ -1093,7 +1093,7 @@ public final class DrawerView extends FrameLayout {
             Set<String> h = Prefs.hidden(c);
             for (AppInfo a : apps) h.add(a.key);
             Prefs.setHidden(c, h);
-            Ui.toast(c, apps.size() + " apps hidden. Unhide them in Grove settings.");
+            Ui.toast(c, apps.size() + " apps hidden. Unhide them in Canopy settings.");
             endSelection();
         } else {
             final boolean isTab = action == 1;
@@ -1271,7 +1271,7 @@ public final class DrawerView extends FrameLayout {
             if (wv == null) return null;
             wv.host = new LauncherWidgetView.Host() {
                 @Override public void onWidgetLongPress(LauncherWidgetView v) {
-                    if (locked()) { Ui.toast(getContext(), "Drawer layout is locked. Unlock it in Grove settings → App drawer."); return; }
+                    if (locked()) { Ui.toast(getContext(), "Drawer layout is locked. Unlock it in Canopy settings → App drawer."); return; }
                     for (DrawerGrid.W x : grid.widgets()) if (x.id == w.id) grid.startEdit(x);
                 }
                 @Override public void onWidgetDragStart(LauncherWidgetView v) {
@@ -1298,13 +1298,13 @@ public final class DrawerView extends FrameLayout {
 
     private void createMenu() {
         if (locked()) {
-            Ui.dialog(getContext()).setTitle("App drawer (layout locked)").setItems(new String[]{"Grove settings"}, new DialogInterface.OnClickListener() {
+            Ui.dialog(getContext()).setTitle("App drawer (layout locked)").setItems(new String[]{"Canopy settings"}, new DialogInterface.OnClickListener() {
                 @Override public void onClick(DialogInterface d, int w) { launcher.openSettings(); }
             }).show();
             return;
         }
         Ui.dialog(getContext()).setTitle("App drawer")
-                .setItems(new String[]{"New tab", "New folder", "Select multiple apps", "Add widget to drawer", "Grove settings"}, new DialogInterface.OnClickListener() {
+                .setItems(new String[]{"New tab", "New folder", "Select multiple apps", "Add widget to drawer", "Canopy settings"}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         if (w == 4) { launcher.openSettings(); return; }
                         if (w <= 1) newGroup(w == 0, null);

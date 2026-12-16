@@ -1250,7 +1250,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             Rect r = new Rect(loc[0], loc[1], loc[0] + v.getWidth(), loc[1] + v.getHeight());
             repo.launcherApps().startShortcut(it.pkg, it.shortcutId, r, null, repo.userFor(it.serial));
         } catch (RuntimeException e) {
-            Ui.toast(this, "Shortcut isn't available. Make Grove your default home app.");
+            Ui.toast(this, "Shortcut isn't available. Make Canopy your default home app.");
         }
     }
 
@@ -1274,7 +1274,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Adds several apps to the home screen at once (multi-select). */
     public void addAppsToHome(List<AppInfo> apps) {
-        if (Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Grove settings"); return; }
+        if (Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Canopy settings"); return; }
         int cols = Prefs.gridCols(this), rows = Prefs.gridRows(this);
         int added = 0, firstPage = -1;
         for (AppInfo a : apps) {
@@ -1402,8 +1402,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private void accessibility(int action, String what) {
         if (CanopyAccessibility.perform(action)) return;
-        Ui.dialog(this).setTitle("Turn on Grove gestures")
-                .setMessage("To " + what + " from a gesture, Android needs you to enable \u201CGrove gestures\u201D in "
+        Ui.dialog(this).setTitle("Turn on Canopy gestures")
+                .setMessage("To " + what + " from a gesture, Android needs you to enable \u201CCanopy gestures\u201D in "
                         + "Accessibility settings. It only performs that action; it can't read your screen.")
                 .setPositiveButton("Open settings", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { safeStart(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
@@ -1760,7 +1760,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 Prefs.sp(LauncherActivity.this).edit().putString("search_bar", barHidden ? "bottom" : "none").apply();
             }
         }));
-        items.add(new MenuEntry(R.drawable.ic_settings, "Grove settings", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_settings, "Canopy settings", new Runnable() {
             @Override public void run() { openSettings(); }
         }));
         showMenuAt((int) rawX, (int) rawY, items);
@@ -2067,7 +2067,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     Set<String> h = Prefs.hidden(LauncherActivity.this);
                     h.add(app.key);
                     Prefs.setHidden(LauncherActivity.this, h);
-                    Ui.toast(LauncherActivity.this, app.label + " hidden. Unhide it in Grove settings.");
+                    Ui.toast(LauncherActivity.this, app.label + " hidden. Unhide it in Canopy settings.");
                 }
             }));
         }
@@ -2166,7 +2166,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** Drag a brand-new widget (from the widget page or an app's menu) onto a home screen page. */
     public void startWidgetDrag(View card, AppWidgetProviderInfo info) {
         if (Prefs.desktopLocked(this)) {
-            Ui.toast(this, "Desktop is locked \u2014 unlock it in Grove settings");
+            Ui.toast(this, "Desktop is locked \u2014 unlock it in Canopy settings");
             return;
         }
         DragInfo di = new DragInfo();
@@ -2290,7 +2290,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     private void placeShortcut(ShortcutInfo si, UserHandle user, boolean home, boolean drawerToo) {
-        if (home && Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Grove settings"); return; }
+        if (home && Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Canopy settings"); return; }
         LauncherApps la = repo.launcherApps();
         try {
             LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
@@ -2371,7 +2371,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     void pickShortcut(final ShortcutChosen cb) {
         final LauncherApps la = repo.launcherApps();
         if (!la.hasShortcutHostPermission()) {
-            Ui.toast(this, "Make Grove your default home app to use app shortcuts");
+            Ui.toast(this, "Make Canopy your default home app to use app shortcuts");
             return;
         }
         final List<AppInfo> withShortcuts = new ArrayList<>();
@@ -2572,7 +2572,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override public void onWidgetLongPress(final LauncherWidgetView v) {
         final HomeItem item = (HomeItem) v.getTag();
-        if (Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Grove settings"); return; }
+        if (Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Canopy settings"); return; }
         List<MenuEntry> entries = new ArrayList<>();
         entries.add(new MenuEntry(R.drawable.ic_resize, "Resize", new Runnable() {
             @Override public void run() { resizeWidget(item); }
@@ -2654,7 +2654,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private void startDrag(View v, DragInfo di) {
         dismissPopup();
         if (Prefs.desktopLocked(this)) {
-            Ui.toast(this, "Desktop is locked \u2014 unlock it in Grove settings");
+            Ui.toast(this, "Desktop is locked \u2014 unlock it in Canopy settings");
             return;
         }
         boolean isApp = di.app != null || (di.item != null && (di.item.type == HomeItem.APP || di.item.type == HomeItem.SHORTCUT));

@@ -31,7 +31,7 @@ public class CrashActivity extends Activity {
         int p = (int) (16 * getResources().getDisplayMetrics().density);
         root.setPadding(p, p * 2, p, p);
         TextView t = new TextView(this);
-        t.setText("Grove crashed");
+        t.setText("Canopy crashed");
         t.setTextColor(Color.WHITE);
         t.setTextSize(22);
         root.addView(t);
@@ -49,7 +49,7 @@ public class CrashActivity extends Activity {
         sv.addView(r);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
         root.addView(btn("Copy report", new Runnable() { @Override public void run() {
-            ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Grove crash", report));
+            ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Canopy crash", report));
             Toast.makeText(CrashActivity.this, "Copied", Toast.LENGTH_SHORT).show();
         } }));
         root.addView(btn("Reset settings and open", new Runnable() { @Override public void run() {
@@ -61,7 +61,7 @@ public class CrashActivity extends Activity {
             CrashLog.fileStep(new File(getFilesDir(), "home.json").delete(), "delete");
             relaunch();
         } }));
-        root.addView(btn("Open Grove", new Runnable() { @Override public void run() { relaunch(); } }));
+        root.addView(btn("Open Canopy", new Runnable() { @Override public void run() { relaunch(); } }));
         setContentView(root);
     }
 

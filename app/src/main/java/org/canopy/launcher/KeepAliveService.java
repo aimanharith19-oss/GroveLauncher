@@ -40,13 +40,13 @@ public class KeepAliveService extends Service {
         try {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (Build.VERSION.SDK_INT >= 26) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "Keep Grove running", NotificationManager.IMPORTANCE_MIN);
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "Keep Canopy running", NotificationManager.IMPORTANCE_MIN);
                 ch.setShowBadge(false);
                 nm.createNotificationChannel(ch);
             }
             PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, SettingsActivity.class), PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-            n = b.setSmallIcon(R.drawable.ic_home).setContentTitle("Grove is running")
+            n = b.setSmallIcon(R.drawable.ic_home).setContentTitle("Canopy is running")
                     .setContentText("Kept in memory so it never restarts").setOngoing(true).setContentIntent(pi).build();
         } catch (Throwable t) {
             n = new Notification();
