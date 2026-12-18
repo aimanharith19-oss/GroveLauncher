@@ -33,6 +33,7 @@
     <!-- Optional, each asked for only when you use the feature: -->
     <!-- Agenda card on the Glance tab (reads the calendar on this phone only). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Contacts results in search (asked only when you tap "Search your contacts too"). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Brightness slider and auto-rotate toggle in the expanded dock. -->
@@ -231,6 +232,17 @@
             android:supportsPictureInPicture="true"
             android:taskAffinity="org.canopy.launcher.pip"
             android:theme="@android:style/Theme.Black.NoTitleBar" />
+
+        <!-- Looks & homepacks -->
+        <activity
+            android:name=".LooksActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Canopy.Settings" />
+        <provider
+            android:name=".LookFiles"
+            android:authorities="org.canopy.launcher.looks"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- Optional: keeps Grove from being closed by Android -->
         <service

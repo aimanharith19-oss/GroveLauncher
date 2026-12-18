@@ -146,7 +146,7 @@ public class SettingsActivity extends Activity {
             {"Home screen", "Grid, icons, labels, dock, search bar", "home"},
             {"App drawer", "Grid, tabs, folders, hidden apps", "apps"},
             {"Feed", "Background, cards, web tabs", "feed"},
-            {"Appearance", "Theme, colours, icons, folders, animations", "palette"},
+            {"Appearance", "Looks, homepacks, theme, icons, animations", "palette"},
             {"Gestures", "Swipes, pinch, double tap", "gesture"},
             {"Search", "Engine and what search finds", "search"},
             {"Notifications", "Badges and history", "bell"},
@@ -504,6 +504,9 @@ public class SettingsActivity extends Activity {
         }
 
         header("Appearance");
+        action("Looks & homepacks", Looks.current(this).name + " \u2014 " + Looks.all().size() + " looks for home, feed and drawer; save and share them", new Runnable() {
+            @Override public void run() { startActivity(new Intent(SettingsActivity.this, LooksActivity.class)); }
+        });
         choice("Dark mode", "theme", new String[]{"auto", "time", "light", "dark"},
                 new String[]{"Follow system", "By time of day", "Always light", "Always dark"}, "auto");
         if ("time".equals(Prefs.theme(this))) {
@@ -524,6 +527,7 @@ public class SettingsActivity extends Activity {
         if (more()) {
             toggle("Reduce motion", "reduce_motion", false);
             choice("Page transition", "transition", Prefs.TRANSITIONS, Prefs.TRANSITION_LABELS, "slide");
+            choice("App opening", "open_anim", Prefs.OPEN_ANIMS, Prefs.OPEN_ANIM_LABELS, "system");
             toggle("Haptic feedback", "haptics", true);
             toggle("Reshape legacy icons", "wrap_legacy", true);
             choice("Folder shape", "folder_shape", new String[]{"circle", "rounded", "square", "none"},

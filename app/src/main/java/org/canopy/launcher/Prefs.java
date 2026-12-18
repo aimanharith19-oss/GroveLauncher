@@ -19,8 +19,15 @@ public final class Prefs {
             "glance", "lock", "recents", "power", "settings", "pages"};
     static final String[] ACTION_LABELS = {"Do nothing", "Open app drawer", "Search apps", "Notifications",
             "Quick settings", "Open feed", "Lock screen", "Recent apps", "Power menu", "Canopy settings", "Edit home screens"};
-    static final String[] TRANSITIONS = {"slide", "cube", "stack", "zoom", "rotate", "flip"};
-    static final String[] TRANSITION_LABELS = {"Simple slide", "Cube", "Card stack", "Zoom", "Rotate down", "Flip"};
+    static final String[] TRANSITIONS = {"slide", "cube", "stack", "zoom", "rotate", "flip", "fade", "depth", "accordion", "tablet",
+            "insidecube", "spin", "rotateup", "carousel", "parallax", "throw", "flipup", "blowup", "tilt"};
+    static final String[] TRANSITION_LABELS = {"Simple slide", "Cube", "Card stack", "Zoom", "Rotate down", "Flip", "Cross-fade", "Depth",
+            "Accordion", "Tablet", "Inside cube", "Spin", "Rotate up", "Carousel", "Parallax", "Card throw", "Flip up", "Blow up", "Tilt"};
+    static final String[] OPEN_ANIMS = {"system", "scale", "reveal", "fade", "slide", "slide_up", "slide_down", "slide_right", "zoom",
+            "zoom_out", "pop", "bounce", "spin", "swing", "grow", "blinds", "stretch", "corner"};
+    static final String[] OPEN_ANIM_LABELS = {"The phone's own", "Grow from the icon", "Reveal from the icon", "Fade", "Slide from the left",
+            "Slide up", "Drop down", "Slide from the right", "Zoom in", "Zoom out", "Pop", "Bounce", "Spin", "Swing", "Rise from the bottom",
+            "Blinds", "Stretch", "From the corner"};
 
     static final int[] ACCENTS = {0xFF4CAF7D, 0xFF2E9E6B, 0xFF26A69A, 0xFF1E88E5, 0xFF5C6BC0, 0xFF8E24AA,
             0xFFEC407A, 0xFFE53935, 0xFFFB8C00, 0xFFFFB300, 0xFF8D6E63, 0xFF78909C};
@@ -88,6 +95,7 @@ public final class Prefs {
     }
 
     public static String feedBg(Context c) {
+        if (Looks.paints(c)) return "color"; // the look's colours
         SharedPreferences p = sp(c);
         // 1.55.2: the feed follows Material You unless you pick something else (one-time switch of the old default)
         if (!p.getBoolean("feed_you_set2", false)) {
@@ -96,6 +104,7 @@ public final class Prefs {
         return p.getString("feed_bg", "you");
     }
     public static int feedColor(Context c) {
+        if (Looks.paints(c)) return Ui.palette(c).bg;
         if ("you".equals(feedBg(c))) { // follow the wallpaper colours (Material You)
             return Ui.palette(c).bg; // exactly the app drawer's background colour
         }

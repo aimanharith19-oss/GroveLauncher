@@ -93,6 +93,7 @@ public final class Ui {
 
     /** The drawer's background colour (before its opacity is applied). */
     public static int drawerBg(Context c) {
+        if (Looks.paints(c)) return palette(c).bg;
         String m = drawerBgMode(c);
         if ("dark".equals(m)) return 0xFF0B0B0C;
         if ("white".equals(m)) return 0xFFFFFFFF;
@@ -103,6 +104,7 @@ public final class Ui {
     /** Text and card colours for the drawer, readable on its background (a dark drawer gets light text even in light mode). */
     public static Palette drawerPalette(Context c) {
         int bg = drawerBg(c);
+        if (Looks.paints(c)) return palette(c);
         Palette p = drawerPal;
         if (p != null && drawerBgCached == bg) return p;
         String m = drawerBgMode(c);
@@ -120,6 +122,7 @@ public final class Ui {
     }
     /** Colours for the feed: text readable on the feed's own background (dark tint → white text), or your choice. */
     public static Palette feedPalette(Context c) {
+        if (Looks.paints(c)) return palette(c);
         String tx = Prefs.glassText(c);
         boolean night;
         if ("white".equals(tx)) night = true;
@@ -143,6 +146,7 @@ public final class Ui {
     private static Palette buildPalette(Context c) { return buildPalette(c, night(c)); }
 
     private static Palette buildPalette(Context c, boolean forceNight) {
+        if (Looks.paints(c)) return lookPalette(Looks.current(c)); // a look sets every colour, light or dark
         Palette p = new Palette();
         final boolean night = forceNight;
         // Material You (Material 3 Expressive): tonal surfaces and accents from the wallpaper's palette
@@ -175,6 +179,33 @@ public final class Ui {
         p.onAccent = isLight(p.accent) ? 0xFF101010 : 0xFFFFFFFF;
         return p;
     }
+
+    /** The launcher's colours from a look: its page colour, card colour, text and accents (the same in light and dark mode). */
+    static Palette lookPalette(Looks.Look l) {
+        Palette p = new Palette();
+        int bg = 0xFF000000 | l.bg, ink = 0xFF000000 | l.ink;
+        p.night = !isLight(bg);
+        p.bg = bg;
+        int card = 0xFF000000 | l.card;
+        if (Math.abs(lum(card) - lum(bg)) < 0.03f) card = mix(bg, ink, 0.08f);
+        p.surface = card;
+        p.surfaceAlt = mix(bg, ink, 0.14f);
+        p.thick = mix(bg, ink, 0.1f);
+        p.text = ink;
+        p.subtext = 0xFF000000 | l.sub;
+        p.divider = (ink & 0x00FFFFFF) | 0x1F000000;
+        p.press = (ink & 0x00FFFFFF) | 0x1F000000;
+        int ac = 0xFF000000 | l.accent;
+        if (Math.abs(lum(ac) - lum(bg)) < 0.2f) ac = Math.abs(lum(0xFF000000 | l.accent2) - lum(bg)) >= 0.2f ? 0xFF000000 | l.accent2 : ink;
+        p.accent = ac;
+        p.accentBox = mix(bg, ac, 0.25f);
+        p.onAccentBox = ink;
+        p.onAccent = isLight(ac) ? 0xFF101010 : 0xFFFFFFFF;
+        return p;
+    }
+
+    /** Relative brightness 0..1 (simple sRGB weights). */
+    static float lum(int c) { return (0.2126f * ((c >> 16) & 255) + 0.7152f * ((c >> 8) & 255) + 0.0722f * (c & 255)) / 255f; }
 
     /** Tablet or unfolded foldable (Material "medium / expanded": the shorter side is 600 dp or more). */
     public static boolean large(Context c) { return c.getResources().getConfiguration().smallestScreenWidthDp >= 600; }
@@ -357,6 +388,8 @@ public final class Ui {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
+        android.graphics.Typeface f = Looks.bodyFont(c);
+        if (f != null) t.setTypeface(f);
         return t;
     }
 

@@ -223,6 +223,8 @@ public class Workspace extends ViewGroup {
             if (v.getScaleX() != 1) { v.setScaleX(1); v.setScaleY(1); }
             if (v.getAlpha() != 1) v.setAlpha(1);
             if (v.getTranslationX() != 0) v.setTranslationX(0);
+            if (v.getTranslationY() != 0) v.setTranslationY(0);
+            if (v.getRotationX() != 0) v.setRotationX(0);
             boolean feedPage = i == 0 && cb.isGlancePage(0);
             if (!(i == 1 && cb.isGlancePage(0) && getScrollX() < w)) { // (the home page behind the feed sets these itself)
                 if (v.getVisibility() != View.VISIBLE) v.setVisibility(View.VISIBLE);
@@ -307,6 +309,94 @@ public class Workspace extends ViewGroup {
                     v.setTranslationX(w * off);
                     v.setRotationY(-180f * off);
                     v.setAlpha(Math.abs(off) < 0.5f ? 1f : 0f);
+                    break;
+                case "fade": // pages stay put and cross-fade
+                    v.setTranslationX(w * off);
+                    v.setAlpha(1f - Math.abs(off));
+                    break;
+                case "depth": // the page you leave sinks back while the next slides over it
+                    if (off > 0) {
+                        v.setTranslationX(w * off);
+                        float sc = 1f - 0.25f * off;
+                        v.setScaleX(sc); v.setScaleY(sc);
+                        v.setAlpha(1f - off);
+                    }
+                    break;
+                case "accordion":
+                    v.setPivotX(off > 0 ? vw : 0);
+                    v.setPivotY(vh / 2f);
+                    v.setScaleX(1f - Math.abs(off));
+                    break;
+                case "tablet":
+                    v.setCameraDistance(8000 * dens);
+                    v.setPivotX(vw / 2f);
+                    v.setPivotY(vh / 2f);
+                    v.setRotationY(-30f * off);
+                    break;
+                case "insidecube":
+                    v.setCameraDistance(8000 * dens);
+                    v.setPivotX(off > 0 ? vw : 0);
+                    v.setPivotY(vh / 2f);
+                    v.setRotationY(90f * off);
+                    break;
+                case "spin": {
+                    v.setPivotX(vw / 2f);
+                    v.setPivotY(vh / 2f);
+                    v.setRotation(180f * off);
+                    float sc = 1f - 0.4f * Math.abs(off);
+                    v.setScaleX(sc); v.setScaleY(sc);
+                    break;
+                }
+                case "rotateup":
+                    v.setPivotX(vw / 2f);
+                    v.setPivotY(0);
+                    v.setRotation(-15f * off);
+                    break;
+                case "carousel": {
+                    v.setCameraDistance(10000 * dens);
+                    v.setPivotX(vw / 2f);
+                    v.setPivotY(vh / 2f);
+                    float sc = 1f - 0.3f * Math.abs(off);
+                    v.setScaleX(sc); v.setScaleY(sc);
+                    v.setTranslationX(w * off * 0.3f);
+                    v.setRotationY(-35f * off);
+                    v.setAlpha(1f - 0.5f * Math.abs(off));
+                    break;
+                }
+                case "parallax": // the page you leave moves at half speed
+                    if (off > 0) v.setTranslationX(w * off * 0.5f);
+                    break;
+                case "throw": // the page you leave is tossed away like a card
+                    if (off > 0) {
+                        v.setPivotX(vw / 2f);
+                        v.setPivotY(vh);
+                        v.setTranslationX(w * off * 0.6f);
+                        v.setTranslationY(-vh * 0.15f * off);
+                        v.setRotation(-20f * off);
+                        v.setAlpha(1f - off);
+                    }
+                    break;
+                case "flipup":
+                    v.setCameraDistance(12000 * dens);
+                    v.setPivotX(vw / 2f);
+                    v.setPivotY(vh / 2f);
+                    v.setTranslationX(w * off);
+                    v.setRotationX(180f * off);
+                    v.setAlpha(Math.abs(off) < 0.5f ? 1f : 0f);
+                    break;
+                case "blowup": // the page you leave grows and fades out
+                    if (off > 0) {
+                        v.setTranslationX(w * off);
+                        float sc = 1f + 0.5f * off;
+                        v.setScaleX(sc); v.setScaleY(sc);
+                        v.setAlpha(1f - off);
+                    }
+                    break;
+                case "tilt":
+                    v.setCameraDistance(9000 * dens);
+                    v.setPivotX(vw / 2f);
+                    v.setPivotY(vh);
+                    v.setRotationX(20f * Math.abs(off));
                     break;
                 default: break;
             }

@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.81.0
+- **Looks** (Settings › Appearance › Looks & homepacks): 120 looks to switch whenever you like. 20 originals (Bento, Words only, Orbit, Live tiles, Terminal, Brutalist, Morning paper, Neon night…) plus 100 made from popular colour themes (Catppuccin, Nord, Dracula, Gruvbox, Tokyo Night, Solarized, Monokai Pro, Rosé Pine, Kanagawa, Everforest, One Dark, Ayu, GitHub) on 24 layouts. Four layouts are new, after other launchers' ideas: Info list, Dot matrix, Start menu, Widget column. Classic keeps your own pages of icons and widgets.
+- **Everything follows the look.** The feed, app drawer and settings take its colours and font, so the whole launcher matches.
+- **Homepacks**, like Buzz Launcher's: save your whole look (style, colours, icons, grid, animations, wallpaper and, if you want, your home screen icons) as a .canopylook file, share it, import one and apply it.
+- **Animations:** 19 page transitions (adds Cross-fade, Depth, Accordion, Tablet, Inside cube, Spin, Rotate up, Carousel, Parallax, Card throw, Flip up, Blow up and Tilt) and 18 app-opening animations (Settings › Appearance › App opening).
+
 ### What's new in 1.80.0 — simpler settings
 - The Mosaic page, its video player and photo viewer are removed (Mosaic itself is the place for them). The Mosaic stats card in the feed stays.
 - Settings: 8 sections instead of 12 — Home screen (dock included), App drawer, Feed (web tabs included), Appearance (look & feel and animations together), Gestures, Search, Notifications, System (backup, app lock, battery use, lag and crash reports, privacy, licences).

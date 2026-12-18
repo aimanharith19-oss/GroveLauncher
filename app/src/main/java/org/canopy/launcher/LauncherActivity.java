@@ -199,6 +199,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override protected void onStart() {
         LagMonitor.setForeground(true);
+        if (styleHome != null) styleHome.refresh(); // song, battery and next event as they are now
         BatteryLog.screen(this, true);
         BatteryLog.webAwake(false);
         super.onStart();
@@ -671,6 +672,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
         if (key == null) return;
+        if ("home_style".equals(key)) { if (resumed) recreate(); else needsRecreate = true; return; }
         if ("feed_bg".equals(key) || "feed_color".equals(key)) {
             loadFeedBg();
             lastWindowBlur = -1;
@@ -804,6 +806,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         blurLayer.setVisibility(View.GONE);
         root.addView(blurLayer, new FrameLayout.LayoutParams(-1, -1));
 
+        styleBg = new View(this); // a look's own background, under the feed's dimming
+        styleBg.setVisibility(View.GONE);
+        root.addView(styleBg, new FrameLayout.LayoutParams(-1, -1));
         backdrop = new View(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
@@ -861,9 +866,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private int dockHeight() { return iconPx() + Ui.dp(this, 22); }
 
     private void layoutChrome() {
-        int dockH = Prefs.dockEnabled(this) ? dockHeight() + (Prefs.dockExpandable(this) ? Ui.dp(this, 12) : 0) : 0;
+        boolean look = StyleHome.active(this);
+        int dockH = !look && Prefs.dockEnabled(this) ? dockHeight() + (Prefs.dockExpandable(this) ? Ui.dp(this, 12) : 0) : 0;
         int gap = Ui.dp(this, 10);
-        String sb = Prefs.searchBar(this);
+        String sb = look ? "none" : Prefs.searchBar(this);
         int pillH = "none".equals(sb) ? 0 : Ui.dp(this, 46) + gap;
         int bottomPill = "bottom".equals(sb) ? pillH : 0, topPill = "top".equals(sb) ? pillH : 0;
         // big screens: the search bar and dock stay a comfortable width, centred (like Pixel Tablet / One UI)
@@ -890,8 +896,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             indicator.setLayoutParams(il);
         }
         int ws = Ui.wide(this) ? Ui.dp(this, 20) : Ui.dp(this, 4); // a little more breathing room at the sides on big screens
-        workspace.setPadding(insetLeft + ws, insetTop + Ui.dp(this, 6) + topPill, insetRight + ws,
+        if (look) workspace.setPadding(insetLeft, insetTop, insetRight, insetBottom); // the look fills the screen
+        else workspace.setPadding(insetLeft + ws, insetTop + Ui.dp(this, 6) + topPill, insetRight + ws,
                 insetBottom + gap + bottomPill + dockH + Ui.dp(this, 22));
+        applyStyleChrome();
         dropBar.setPadding(0, insetTop, 0, Ui.dp(this, 12));
         workspace.setFeedBottom(0);          // the feed runs under the navigation bar, like the drawer
         if (feed != null) feed.setBottomInset(insetBottom);
@@ -901,7 +909,19 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private int glanceOffset() { return feed != null ? 1 : 0; }
 
     /** The "main" home page Home returns to (chosen by you). */
-    private int mainHomePage() { return Math.max(0, Math.min(store.pageCount() - 1, Prefs.sp(this).getInt("main_page", 0))); }
+    private int mainHomePage() { return styled ? 0 : Math.max(0, Math.min(store.pageCount() - 1, Prefs.sp(this).getInt("main_page", 0))); }
+
+    /** A look (Settings › Looks) instead of the classic pages. */
+    private boolean styled;
+    private StyleHome styleHome;
+    private View styleBg;
+
+    private void applyStyleChrome() {
+        boolean on = StyleHome.active(this);
+        int bg = on ? StyleHome.background(StyleHome.key(this)) : 0;
+        if (styleBg != null) { styleBg.setBackgroundColor(bg); styleBg.setVisibility(bg != 0 ? View.VISIBLE : View.GONE); }
+        if (on) { dock.setVisibility(View.GONE); searchPill.setVisibility(View.GONE); indicator.setVisibility(View.GONE); }
+    }
     private int defaultPage() { return glanceOffset() + mainHomePage(); }
 
     // ------------------------------------------------------------------ edit home screens
@@ -970,7 +990,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         feed.setBottomInset(insetBottom);
         workspace.addView(feed);
         int cols = Prefs.gridCols(this), rows = Prefs.gridRows(this);
-        for (int p = 0; p < store.pageCount(); p++) {
+        styled = StyleHome.active(this);
+        if (styled) { // a look from Settings › Looks: one page drawn in that style (icons and widgets stay saved)
+            styleHome = new StyleHome(this, this, StyleHome.key(this), 0);
+            workspace.addView(styleHome);
+        } else styleHome = null;
+        for (int p = 0; p < (styled ? 0 : store.pageCount()); p++) {
             CellLayout cl = new CellLayout(this, HomeItem.DESKTOP, p, cols, rows);
             cl.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
             cl.setOnDragListener(cellDrag);
@@ -1385,6 +1410,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
     }
 
+    public void openLooks() {
+        startActivity(new Intent(this, LooksActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     public void openSettings() {
         startActivity(new Intent(this, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
@@ -1408,7 +1437,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             case "recents": accessibility(AccessibilityService.GLOBAL_ACTION_RECENTS, "open recent apps"); break;
             case "power": accessibility(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG, "open the power menu"); break;
             case "settings": openSettings(); break;
-            case "pages": openPageEditor(); break;
+            case "pages": if (styled) openLooks(); else openPageEditor(); break;
             default: break;
         }
     }
@@ -1472,7 +1501,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private void statusIcons(String surface) {
         // Android-native: dark icons on a light background, white icons on a dark one, for whatever is behind the bar
         boolean lightBg;
-        if ("home".equals(surface)) lightBg = Ui.wallpaperIsLight(this);
+        Boolean lookLight = StyleHome.active(this) ? StyleHome.light(StyleHome.key(this)) : null;
+        if ("home".equals(surface)) lightBg = lookLight != null ? lookLight : Ui.wallpaperIsLight(this);
         else if ("drawer".equals(surface)) lightBg = Ui.isLight(Ui.drawerBg(this)) && Prefs.drawerOpacity(this) >= 45
                 || (Prefs.drawerOpacity(this) < 45 && Ui.wallpaperIsLight(this));
         else if ("white".equals(feedBgMode)) lightBg = true;
@@ -1515,6 +1545,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override public void onPageScrolled(float pageFloat) {
         indicator.setPosition(pageFloat);
+        if (styleBg != null && styleBg.getVisibility() == View.VISIBLE && feed != null) styleBg.setAlpha(Math.max(0f, Math.min(1f, pageFloat)));
         if (feed == null) return;
         feedAmt = Math.max(0f, Math.min(1f, 1f - pageFloat));
         // a new motivating line each time you arrive on the feed
@@ -1725,6 +1756,19 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     @Override public void onEmptyLongPress(float rawX, float rawY) {
+        if (styled) { // a look has no pages to arrange: just the essentials
+            List<MenuEntry> look = new ArrayList<>();
+            look.add(new MenuEntry(R.drawable.ic_palette, "Looks", new Runnable() { @Override public void run() { openLooks(); } }));
+            look.add(new MenuEntry(R.drawable.ic_wallpaper, "Wallpaper", new Runnable() {
+                @Override public void run() {
+                    try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper")); }
+                    catch (RuntimeException e) { CrashLog.quiet(e); Ui.toast(LauncherActivity.this, "No wallpaper picker found"); }
+                }
+            }));
+            look.add(new MenuEntry(R.drawable.ic_settings, "Settings", new Runnable() { @Override public void run() { openSettings(); } }));
+            showMenuAt((int) rawX, (int) rawY, look);
+            return;
+        }
         LauncherWidgetView ct = clickThroughAt(rawX, rawY);
         if (ct != null) { onWidgetLongPress(ct); return; }
         final int page = currentHomePage();

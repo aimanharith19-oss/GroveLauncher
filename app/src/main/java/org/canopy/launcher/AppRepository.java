@@ -218,14 +218,42 @@ public final class AppRepository {
         App.MAIN.postDelayed(new Runnable() { @Override public void run() { launchEffectNow(v, st); } }, 90);
     }
 
+    /** The window animation for an app-open style (0 = none of Canopy's). */
+    static int openAnim(String style) {
+        switch (style) {
+            case "slide_up": return R.anim.open_slide_up;
+            case "slide_down": return R.anim.open_slide_down;
+            case "slide_right": return R.anim.open_slide_right;
+            case "zoom": return R.anim.open_zoom;
+            case "zoom_out": return R.anim.open_zoom_out;
+            case "pop": return R.anim.open_pop;
+            case "bounce": return R.anim.open_bounce;
+            case "spin": return R.anim.open_spin;
+            case "swing": return R.anim.open_swing;
+            case "grow": return R.anim.open_grow;
+            case "blinds": return R.anim.open_blinds;
+            case "stretch": return R.anim.open_stretch;
+            case "corner": return R.anim.open_corner;
+            default: return 0;
+        }
+    }
+
     private void launchEffectNow(final View v, String style) {
         v.animate().cancel();
         long d = Anim.dur(ctx, 200);
+        int dp = Ui.dp(ctx, 28);
         switch (style) {
-            case "scale": v.animate().scaleX(1.35f).scaleY(1.35f).alpha(0f).setDuration(d).start(); break;
-            case "reveal": v.animate().scaleX(0.7f).scaleY(0.7f).alpha(0f).setDuration(d).start(); break;
-            case "fade": v.animate().alpha(0f).setDuration(d).start(); break;
-            case "slide": v.animate().translationY(-Ui.dp(ctx, 28)).alpha(0f).setDuration(d).start(); break;
+            case "scale": case "zoom": v.animate().scaleX(1.35f).scaleY(1.35f).alpha(0f).setDuration(d).start(); break;
+            case "reveal": case "zoom_out": v.animate().scaleX(0.7f).scaleY(0.7f).alpha(0f).setDuration(d).start(); break;
+            case "fade": case "blinds": v.animate().alpha(0f).setDuration(d).start(); break;
+            case "slide": case "slide_up": case "grow": v.animate().translationY(-dp).alpha(0f).setDuration(d).start(); break;
+            case "slide_down": case "bounce": v.animate().translationY(dp).alpha(0f).setDuration(d).start(); break;
+            case "slide_right": v.animate().translationX(-dp).alpha(0f).setDuration(d).start(); break;
+            case "pop": v.animate().scaleX(1.6f).scaleY(1.6f).alpha(0f).setDuration(d).start(); break;
+            case "spin": v.animate().rotation(180f).scaleX(0.5f).scaleY(0.5f).alpha(0f).setDuration(d).start(); break;
+            case "swing": v.animate().rotation(-30f).alpha(0f).setDuration(d).start(); break;
+            case "stretch": v.animate().scaleX(1.6f).scaleY(0.6f).alpha(0f).setDuration(d).start(); break;
+            case "corner": v.animate().translationX(dp).translationY(dp).scaleX(0.5f).scaleY(0.5f).alpha(0f).setDuration(d).start(); break;
             default: return;
         }
         // put the icon back once the app has opened
@@ -258,15 +286,20 @@ public final class AppRepository {
             int[] loc = new int[2];
             from.getLocationOnScreen(loc);
             bounds = new Rect(loc[0], loc[1], loc[0] + from.getWidth(), loc[1] + from.getHeight());
-            // App-open animation: the phone's own (Canopy's custom ones were removed).
-            String open = "system";
+            // App-open animation (Settings > Appearance > App opening): the phone's own, or one of Canopy's
+            String open = Prefs.sp(ctx).getString("open_anim", "system");
             if ("auto".equals(open)) open = Anim.fluid(ctx) ? "scale" : Anim.minimal(ctx) ? "fade" : "reveal";
             switch (open) {
                 case "scale": opts = ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle(); break;
                 case "reveal": opts = ActivityOptions.makeClipRevealAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle(); break;
                 case "fade": opts = ActivityOptions.makeCustomAnimation(ctx, android.R.anim.fade_in, android.R.anim.fade_out).toBundle(); break;
                 case "slide": opts = ActivityOptions.makeCustomAnimation(ctx, android.R.anim.slide_in_left, android.R.anim.fade_out).toBundle(); break;
-                case "system": default: opts = null; break;
+                case "system": opts = null; break;
+                default: {
+                    int in = openAnim(open);
+                    opts = in == 0 ? null : ActivityOptions.makeCustomAnimation(ctx, in, R.anim.open_exit).toBundle();
+                    break;
+                }
             }
             launchEffect(from, open);
         }
@@ -296,7 +329,7 @@ public final class AppRepository {
         return new Runnable() {
             @Override public void run() {
                 v.animate().cancel();
-                v.setScaleX(1f); v.setScaleY(1f); v.setAlpha(1f); v.setTranslationY(0f);
+                v.setScaleX(1f); v.setScaleY(1f); v.setAlpha(1f); v.setTranslationY(0f); v.setTranslationX(0f); v.setRotation(0f);
             }
         };
     }
