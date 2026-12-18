@@ -1479,7 +1479,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override public void onPinchIn() { runAction(Prefs.gesture(this, "g_pinch")); }
     @Override public void onPinchOut() { runAction(Prefs.gesture(this, "g_spread")); }
     @Override public boolean isDragging() { return dragging; }
-    @Override public boolean isGlancePage(int index) { return feed != null && index == 0; }
+    /** The feed and Mosaic's page scroll up and down themselves: no swipe-up drawer, swipe-down shade or pinch there. */
+    @Override public boolean isGlancePage(int index) {
+        return (feed != null && index == 0) || (endOffset() == 1 && index == workspace.getChildCount() - 1);
+    }
     @Override public boolean feedLayerOk() { return feed == null || !feed.showingWeb(); }
     private Boolean barHidden;
     private boolean nightAtCreate;
