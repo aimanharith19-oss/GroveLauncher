@@ -115,7 +115,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         @Override public void run() {
             if (!dragging || edgeDir == 0) return;
             int target = workspace.getCurrentPage() + edgeDir;
-            if (target >= glanceOffset() && target < workspace.getChildCount()) workspace.snapToPage(target);
+            if (target >= glanceOffset() && target < workspace.getChildCount() - endOffset()) workspace.snapToPage(target);
             root.postDelayed(this, 700);
         }
     };
@@ -199,6 +199,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override protected void onStart() {
         LagMonitor.setForeground(true);
+        if (onMosaic() && !mosaicShown) { mosaicShown = true; mosaic.onShown(); }
+        MusicHistory.addListener(mosaicMusic);
+        BatteryLog.screen(this, true);
+        BatteryLog.webAwake(false);
         super.onStart();
         stopped = false;
         iconsDark = null; // reapplied below: the system may have reset it while another app was on top
@@ -239,20 +243,28 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             e.getValue().onPause();
         }
         // JavaScript timers are shared by every page: only stop them when nothing is playing
-        if (any != null && !spared) { any.pauseTimers(); webAsleep = true; }
+        if (any != null && !spared) { any.pauseTimers(); webAsleep = true; BatteryLog.webAwake(false); }
     }
 
     /** A web tab was just put on screen: make sure it is awake and repaints (a re-attached page could stay blank). */
     void showingWeb(final android.webkit.WebView wv) {
         if (webAsleep) wakeWeb();
         try { wv.onResume(); } catch (Throwable ignored) { }
+        // only the tab on screen (and one playing media) runs: the others are paused, not closed
+        for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet())
+            if (e.getValue() != wv && !isPlaying(e.getKey()) && !e.getKey().equals(pipTab)) e.getValue().onPause();
         wv.post(detached1(wv));
     }
 
     private void wakeWeb() {
         root.removeCallbacks(sleepWebRunnable);
         android.webkit.WebView any = null;
-        for (android.webkit.WebView wv : webViews.values()) { wv.onResume(); any = wv; }
+        String cur = feed != null ? feed.currentTab() : null;
+        // wake the tab on screen and any playing one; the rest wake when you open them
+        for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet()) {
+            any = e.getValue();
+            if (e.getKey().equals(cur) || isPlaying(e.getKey()) || e.getKey().equals(pipTab)) e.getValue().onResume();
+        }
         if (any != null) any.resumeTimers();
         webAsleep = false;
     }
@@ -312,6 +324,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override protected void onStop() {
         LagMonitor.setForeground(false);
+        if (mosaicShown && mosaic != null) { mosaicShown = false; mosaic.onHidden(); }
+        MusicHistory.removeListener(mosaicMusic);
+        BatteryLog.screen(this, false);
+        if (!webViews.isEmpty() && !webAsleep) BatteryLog.webAwake(true);
         finishPendingRemove(); // leaving the home screen makes a removal final
         super.onStop();
         stopped = true;
@@ -634,7 +650,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (searchOverlay != null) searchOverlay.close();
         dock.setExpanded(false);
         drawer.close(wasForeground);
-        boolean onFeed = feed != null && workspace.getCurrentPage() == 0;
+        boolean onFeed = (feed != null && workspace.getCurrentPage() == 0) || onMosaic();
         // Home gesture / button: from the feed or another page, go back to the main home page.
         if (!wasForeground || !hadOverlay || onFeed) {
             if (wasForeground) workspace.snapToPage(defaultPage());
@@ -654,6 +670,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (drawer.isOpen()) { drawer.close(true); return; }
         if (dock.isExpanded()) { dock.setExpanded(false); return; }
         if (feed != null && workspace.getCurrentPage() == 0 && feed.onBack()) return;
+        if (onMosaic() && mosaic.onBack()) return;
         workspace.snapToPage(defaultPage());
     }
 
@@ -676,6 +693,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             return;
         }
         if ("keep_alive".equals(key)) { KeepAliveService.sync(this); return; }
+        if ("mosaic_page".equals(key)) { requestBind(); return; }
         if ("applock".equals(key)) return;
         if ("web_autoplay".equals(key)) {
             for (android.webkit.WebView wv : webViews.values()) wv.getSettings().setMediaPlaybackRequiresUserGesture(!FeedWeb.autoplay(this));
@@ -887,6 +905,16 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     private int glanceOffset() { return feed != null ? 1 : 0; }
+
+    /** Mosaic's page after the last home page (one swipe past it). */
+    private MosaicPage mosaic;
+    private float mosaicAmt;
+    private boolean mosaicShown;
+    private final MusicHistory.Listener mosaicMusic = new MusicHistory.Listener() {
+        @Override public void onMusicChanged() { if (mosaic != null) mosaic.musicChanged(); }
+    };
+    private int endOffset() { return mosaic != null && mosaic.getParent() == workspace ? 1 : 0; }
+    private boolean onMosaic() { return endOffset() == 1 && workspace.getCurrentPage() == workspace.getChildCount() - 1; }
     /** The "main" home page Home returns to (chosen by you). */
     private int mainHomePage() { return Math.max(0, Math.min(store.pageCount() - 1, Prefs.sp(this).getInt("main_page", 0))); }
     private int defaultPage() { return glanceOffset() + mainHomePage(); }
@@ -963,6 +991,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             cl.setOnDragListener(cellDrag);
             workspace.addView(cl);
         }
+        if (MosaicPage.enabled(this)) {
+            if (mosaic == null) mosaic = new MosaicPage(this);
+            workspace.addView(mosaic);
+        } else if (mosaic != null) { mosaic.onHidden(); mosaic = null; }
         dock.row1.removeAllViews();
         dock.row2.removeAllViews();
         boolean changed = false;
@@ -1018,7 +1050,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         } else {
             workspace.setCurrentPageImmediate(current);
         }
-        indicator.setup(workspace.getChildCount(), feed != null, defaultPage());
+        indicator.setup(workspace.getChildCount() - endOffset(), feed != null, defaultPage());
         indicator.setPosition(workspace.getCurrentPage());
         // re-apply the feed's blur and tint for the page we're on (a rebuild used to drop them)
         lastWindowBlur = -1;
@@ -1481,7 +1513,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     void applyStatusBar() {
-        String surface = drawer != null && drawer.isOpen() ? "drawer" : feed != null && feedAmt > 0.5f ? "feed" : "home";
+        String surface = drawer != null && drawer.isOpen() ? "drawer" : (feed != null && feedAmt > 0.5f) || mosaicAmt > 0.5f ? "feed" : "home";
         statusIcons(surface);
         boolean hide = Prefs.statusBarHidden(this, surface);
         if (barHidden != null && barHidden == hide) return;
@@ -1501,7 +1533,18 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     @Override public void onPageScrolled(float pageFloat) {
-        indicator.setPosition(pageFloat);
+        int lastHome = workspace.getChildCount() - 1 - endOffset();
+        indicator.setPosition(Math.min(pageFloat, lastHome));
+        float m = endOffset() == 1 ? Math.max(0f, Math.min(1f, pageFloat - lastHome)) : 0f;
+        if (Float.compare(m, mosaicAmt) != 0) {
+            mosaicAmt = m;
+            if (feed == null) { applyDepth(); applyStatusBar(); }
+        }
+        if (mosaic != null) {
+            boolean on = mosaicAmt > 0.98f;
+            if (on && !mosaicShown) { mosaicShown = true; mosaic.onShown(); }
+            else if (mosaicAmt < 0.02f && mosaicShown) { mosaicShown = false; mosaic.onHidden(); }
+        }
         if (feed == null) return;
         feedAmt = Math.max(0f, Math.min(1f, 1f - pageFloat));
         // a new motivating line each time you arrive on the feed
@@ -1605,6 +1648,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (backdrop == null) return;
         syncWebToFeed();
         boolean blurOn = Prefs.sp(this).getBoolean("depth_blur", true);
+        float feedAmt = Math.max(this.feedAmt, mosaicAmt); // Mosaic's page sits on the same backdrop as the feed
         float amt = Math.max(feedAmt, overlayAmt);
         // feed background (Settings > Feed): dark blur, white blur or a plain colour
         int back;

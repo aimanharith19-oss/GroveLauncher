@@ -26,7 +26,12 @@ final class LagMonitor {
     private static Thread watch;
     static volatile boolean foreground = true; // the launcher is on screen (set from onStart / onStop)
     /** The one place that changes it (instance code calls this instead of writing the shared field). */
-    static synchronized void setForeground(boolean v) { foreground = v; }
+    static synchronized void setForeground(boolean v) {
+        foreground = v;
+        // recording is for lag you can see: nothing is logged or watched while the home screen is away
+        if (on) Looper.getMainLooper().setMessageLogging(v ? printer : null);
+        if (on && v && watch != null) watch.interrupt(); // wake it from its long sleep
+    }
 
     static synchronized void sync(Context c) {
         boolean want = Prefs.sp(c).getBoolean("lag_record", false);
@@ -34,25 +39,18 @@ final class LagMonitor {
         on = want;
         if (!want) {
             Looper.getMainLooper().setMessageLogging(null);
-            if (watch != null) { watch.interrupt(); watch = null; } // it polled every 30 ms forever, even when off
+            Thread w = watch;
+            watch = null;
+            if (w != null) w.interrupt(); // it polled every 30 ms forever, even when off
             return;
         }
         final Thread main = Looper.getMainLooper().getThread();
-        Looper.getMainLooper().setMessageLogging(new android.util.Printer() {
-            @Override public void println(String x) {
-                if (x.startsWith(">")) { current = x; stack = null; startedAt = SystemClock.uptimeMillis(); seq++; }
-                else if (startedAt > 0) {
-                    long d = SystemClock.uptimeMillis() - startedAt;
-                    startedAt = 0;
-                    if (d >= 50) add(d, current, stack);
-                }
-            }
-        });
+        Looper.getMainLooper().setMessageLogging(foreground ? printer : null);
         if (watch == null) {
             watch = new Thread(new Runnable() {
                 @Override public void run() {
                     while (true) {
-                        try { Thread.sleep(foreground ? 30 : 2000); } catch (InterruptedException e) { return; }
+                        try { Thread.sleep(foreground ? 30 : 600_000); } catch (InterruptedException e) { if (!on) return; continue; }
                         if (!on) return;
                         if (!foreground) continue;
                         long s = startedAt, q = seq;
@@ -73,6 +71,17 @@ final class LagMonitor {
             watch.start();
         }
     }
+
+    private static final android.util.Printer printer = new android.util.Printer() {
+        @Override public void println(String x) {
+            if (x.startsWith(">")) { current = x; stack = null; startedAt = SystemClock.uptimeMillis(); seq++; }
+            else if (startedAt > 0) {
+                long d = SystemClock.uptimeMillis() - startedAt;
+                startedAt = 0;
+                if (d >= 50) add(d, current, stack);
+            }
+        }
+    };
 
     private static synchronized void add(long ms, String what, String where) {
         String w = what == null ? "?" : what.replace(">>>>> Dispatching to ", "");

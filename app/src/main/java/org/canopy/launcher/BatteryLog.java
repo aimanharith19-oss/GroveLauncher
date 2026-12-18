@@ -1,0 +1,104 @@
+/*
+ * Copyright 2026 The Canopy Launcher authors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package org.canopy.launcher;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Process;
+import android.os.SystemClock;
+
+/**
+ * Where Canopy's battery goes: processor time on screen and in the background, and what woke it up while
+ * you were in other apps. Shown in Settings > Battery use, so the real cause can be found and fixed.
+ * Costs nothing measurable: a few counters and two clock reads when you leave or return to the home screen.
+ */
+final class BatteryLog {
+    private BatteryLog() { }
+
+    static final int NOTIFICATION = 0, MUSIC = 1, WIDGET = 2, NOTES = 3;
+    private static final String[] NAMES = {"notifications handled", "music player changes", "widget updates", "note changes from Jot"};
+    private static final long[] bg = new long[NAMES.length];
+    private static long fgCpu, bgCpu, fgWall, bgWall, webBgMs, since;
+    private static long markCpu = -1, markWall, webMark = -1;
+    private static boolean onScreen, loaded;
+
+    /** Something woke Canopy; counted only while it's not on screen. */
+    static synchronized void count(int what) { if (!onScreen) bg[what]++; }
+
+    static synchronized void screen(Context c, boolean on) {
+        load(c);
+        long cpu = Process.getElapsedCpuTime(), wall = SystemClock.elapsedRealtime();
+        if (markCpu >= 0) {
+            if (onScreen) { fgCpu += cpu - markCpu; fgWall += wall - markWall; }
+            else { bgCpu += cpu - markCpu; bgWall += wall - markWall; }
+        }
+        markCpu = cpu;
+        markWall = wall;
+        onScreen = on;
+        if (!on) save(c);
+    }
+
+    /** Web tabs' scripts running (true) or frozen (false) while Canopy is off screen. */
+    static synchronized void webAwake(boolean awake) {
+        long now = SystemClock.elapsedRealtime();
+        if (awake && webMark < 0) webMark = now;
+        else if (!awake && webMark >= 0) { webBgMs += now - webMark; webMark = -1; }
+    }
+
+    static synchronized void reset(Context c) {
+        java.util.Arrays.fill(bg, 0);
+        fgCpu = bgCpu = fgWall = bgWall = webBgMs = 0;
+        since = System.currentTimeMillis();
+        markCpu = Process.getElapsedCpuTime();
+        markWall = SystemClock.elapsedRealtime();
+        if (webMark >= 0) webMark = markWall;
+        save(c);
+    }
+
+    private static void load(Context c) {
+        if (loaded) return;
+        loaded = true;
+        SharedPreferences sp = Prefs.sp(c);
+        since = Prefs.getLong(sp, "bat_since", System.currentTimeMillis());
+        fgCpu = Prefs.getLong(sp, "bat_fg_cpu", 0); bgCpu = Prefs.getLong(sp, "bat_bg_cpu", 0);
+        fgWall = Prefs.getLong(sp, "bat_fg_wall", 0); bgWall = Prefs.getLong(sp, "bat_bg_wall", 0);
+        webBgMs = Prefs.getLong(sp, "bat_web", 0);
+        for (int i = 0; i < bg.length; i++) bg[i] = Prefs.getLong(sp, "bat_n" + i, 0);
+    }
+
+    private static void save(Context c) {
+        SharedPreferences.Editor e = Prefs.sp(c).edit();
+        e.putLong("bat_since", since).putLong("bat_fg_cpu", fgCpu).putLong("bat_bg_cpu", bgCpu)
+                .putLong("bat_fg_wall", fgWall).putLong("bat_bg_wall", bgWall).putLong("bat_web", webBgMs);
+        for (int i = 0; i < bg.length; i++) e.putLong("bat_n" + i, bg[i]);
+        e.apply();
+    }
+
+    private static String dur(long ms) {
+        long m = ms / 60000;
+        if (m < 1) return (ms / 1000) + " s";
+        if (m < 60) return m + " min";
+        return (m / 60) + " h " + (m % 60) + " min";
+    }
+
+    static synchronized String report(Context c) {
+        load(c);
+        screen(c, onScreen); // bring the totals up to now
+        long web = webBgMs + (webMark >= 0 ? SystemClock.elapsedRealtime() - webMark : 0);
+        StringBuilder b = new StringBuilder();
+        b.append("Since ").append(android.text.format.DateUtils.getRelativeTimeSpanString(since)).append(":\n\n");
+        b.append("On screen ").append(dur(fgWall)).append(" — processor ").append(dur(fgCpu)).append('\n');
+        b.append("In the background ").append(dur(bgWall)).append(" — processor ").append(dur(bgCpu)).append("\n\n");
+        b.append("While you were in other apps:\n");
+        for (int i = 0; i < NAMES.length; i++) b.append("• ").append(bg[i]).append(' ').append(NAMES[i]).append('\n');
+        b.append("• web tabs awake ").append(dur(web)).append("\n\n");
+        // a plain reading of the numbers
+        double bgShare = bgWall > 0 ? bgCpu * 100.0 / bgWall : 0;
+        if (bgShare < 0.5) b.append("Background use is tiny (under 0.5% of the time). Most of what Android shows for Canopy is the time the home screen itself is on screen.");
+        else if (web > bgCpu * 2) b.append("Web tabs kept running in the background are the main cost: set Settings > Feed browser > web tabs in the background to “Freeze at once”.");
+        else b.append(String.format(java.util.Locale.US, "Canopy kept the processor busy %.1f%% of the background time. Tap “Share” and send this to Claude to find the cause.", bgShare));
+        return b.toString();
+    }
+}

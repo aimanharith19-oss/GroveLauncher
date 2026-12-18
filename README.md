@@ -28,6 +28,22 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.79.0 — Mosaic page, battery
+- **Mosaic page**: swipe past your last home page (the side away from the feed) for Mosaic in Canopy's own style, with tabs:
+  - **Home**: now playing, speed dial, continue watching, continue reading, recently played, new for you, recently added videos, rediscover.
+  - **Music**: playlists and mixes, albums, artists, songs (with shuffle) — music plays in Mosaic in the background.
+  - **Videos**: continue watching, TV shows (episodes by season), movies, music videos, shorts, others.
+  - **Photos**: all your photos; tap for full screen (swipe for the next, double-tap to zoom, swipe down to close).
+  - **Comics**: continue reading and your library (open in Mosaic). **Books**: library, updates, history, browse, downloads. **Stats**: today, month, year, all time.
+  - Settings > Mosaic page turns it off. Needs the matching Mosaic update.
+- **Canopy's own video player** for Mosaic's videos: portrait or landscape (turn the phone or tap rotate), picture-in-picture when you leave, next episode plays on, and it starts where you stopped — in Canopy or Mosaic.
+- The Media tab is gone from the feed; your music card is back in the feed.
+- **Battery**:
+  - Web tabs: only the tab on screen runs; the rest are paused, and all are frozen as soon as you leave Canopy (a playing video or song is spared). They used to keep running for 2 minutes, and every tab woke up whenever the feed opened.
+  - The accessibility helper (for lock-screen gestures) no longer receives any events from other apps.
+  - The lag recorder (if on) stops completely when you leave the home screen.
+  - New Settings > Battery use: how much processor time Canopy used on screen and in the background, and what woke it while you were in other apps — with a Share button.
+
 ### What's new in 1.78.1
 - Media tab: the chip is just a round picture of what's playing (song cover or video frame), with no name.
 - Your music moved from the feed into the Media tab, in the same style: now playing from any app (Spotify, YouTube Music, Mosaic…) with controls, then On repeat (covers) and Top artists (photos) as rows of tiles. The Media tab is always there, Mosaic or not.

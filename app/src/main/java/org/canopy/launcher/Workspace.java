@@ -110,7 +110,7 @@ public class Workspace extends ViewGroup {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             // The feed doesn't share the home pages' bottom space (dock, search bar): it runs down to the navigation bar.
-            int vh = v instanceof FeedPage ? Math.max(0, h - getPaddingTop() - feedBottom) : ch;
+            int vh = v instanceof FeedPage || v instanceof MosaicPage ? Math.max(0, h - getPaddingTop() - feedBottom) : ch;
             v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(vh, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(w, h);

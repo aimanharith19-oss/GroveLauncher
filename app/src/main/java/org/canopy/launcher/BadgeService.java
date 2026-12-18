@@ -29,6 +29,7 @@ public class BadgeService extends NotificationListenerService {
         try { if (instance != null && key != null) instance.cancelNotification(key); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
+        BatteryLog.count(BatteryLog.NOTIFICATION);
         try { NotifHistory.record(this, sbn); } catch (Throwable ignored) { }
         recount();
     }

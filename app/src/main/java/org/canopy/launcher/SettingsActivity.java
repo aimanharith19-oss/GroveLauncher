@@ -365,6 +365,23 @@ public class SettingsActivity extends Activity {
     }
 
     private void addCrashRows() {
+        header("Battery use");
+        action("What Canopy used", "Processor time on screen and in the background, and what woke it while you were away", new Runnable() {
+            @Override public void run() {
+                final String r = BatteryLog.report(SettingsActivity.this);
+                Ui.dialog(SettingsActivity.this).setTitle("Battery use").setMessage(r)
+                        .setPositiveButton("Share", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(Intent.EXTRA_SUBJECT, "Canopy battery use").putExtra(Intent.EXTRA_TEXT, r), "Share battery use"));
+                            }
+                        })
+                        .setNeutralButton("Start over", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) { BatteryLog.reset(SettingsActivity.this); }
+                        })
+                        .setNegativeButton("Close", null).show();
+            }
+        });
         header("Lag report");
         toggle("Record lag", "lag_record", false);
         action("Share lag report", "Turn on Record lag, use the launcher until it stutters, then send this", new Runnable() {
@@ -519,6 +536,10 @@ public class SettingsActivity extends Activity {
         toggle("Reduce motion", "reduce_motion", false);
         if (more()) choice("Page transition", "transition", Prefs.TRANSITIONS, Prefs.TRANSITION_LABELS, "slide");
 
+        if (MosaicPage.installed(this)) {
+            header("Mosaic page");
+            toggle("Mosaic page after your last home page (home, music, videos, photos, comics, books, stats)", "mosaic_page", true);
+        }
         header("Feed browser");
         toggle("Play videos automatically", "web_autoplay", true);
         toggle("Keep videos & music playing in the background", "web_background", true);

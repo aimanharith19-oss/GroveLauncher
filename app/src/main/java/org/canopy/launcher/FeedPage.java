@@ -86,7 +86,6 @@ public final class FeedPage extends LinearLayout {
     private final android.widget.HorizontalScrollView tabScroll;
     private final ScrollView cardsScroll;
     private final LinearLayout webPane;
-    private final MediaTab mediaTab;
     private String current = "feed";
     private final SharedPreferences gp, sp;
 
@@ -127,21 +126,10 @@ public final class FeedPage extends LinearLayout {
         webPane.setOrientation(VERTICAL);
         webPane.setVisibility(GONE);
         content.addView(webPane, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        mediaTab = new MediaTab(this, pal, surf);
-        final MusicHistory.Listener mediaMusic = new MusicHistory.Listener() {
-            @Override public void onMusicChanged() { updateMediaChip(); mediaTab.musicChanged(); }
-        };
-        final Runnable mediaMosaic = new Runnable() { @Override public void run() { updateMediaChip(); } };
-        addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { MusicHistory.addListener(mediaMusic); MusicHistory.addMosaicListener(mediaMosaic); updateMediaChip(); }
-            @Override public void onViewDetachedFromWindow(View v) { MusicHistory.removeListener(mediaMusic); MusicHistory.removeMosaicListener(mediaMosaic); }
-        });
-        mediaTab.view().setVisibility(GONE);
-        content.addView(mediaTab.view(), new android.widget.FrameLayout.LayoutParams(-1, -1));
         migrateWebCards();
         dropAppTabs();
         String saved = FeedWeb.prefs(c).getString("current", "feed");
-        current = FeedWeb.tabs(c).contains(saved) || MediaTab.TAB.equals(saved) ? saved : "feed";
+        current = FeedWeb.tabs(c).contains(saved) ? saved : "feed";
         refresh();
     }
 
@@ -156,7 +144,6 @@ public final class FeedPage extends LinearLayout {
             else if ("music".equals(b) || "notifs".equals(b)) { int i = out.indexOf("bookmarks"); out.add(i + 1, b); } // new card: near the top
             else out.add(b);
         }
-        out.remove("music"); // your music now lives in the Media tab
         return out;
     }
 
@@ -331,7 +318,6 @@ public final class FeedPage extends LinearLayout {
     public void setBottomInset(int px) {
         cardsScroll.setPadding(0, 0, 0, px);
         webPane.setPadding(0, 0, 0, px);
-        mediaTab.setBottomPadding(px);
     }
 
     // ------------------------------------------------------------------ browser tabs
@@ -380,7 +366,6 @@ public final class FeedPage extends LinearLayout {
     /** Back on the feed: go back inside the open web page, if it can. */
     public boolean onBack() {
         if ("feed".equals(current)) return false;
-        if (MediaTab.TAB.equals(current)) { showTab("feed"); return true; }
         android.webkit.WebView wv = launcher.peekFeedWebView(current);
         if (wv != null && wv.canGoBack()) { wv.goBack(); return true; }
         showTab("feed");
@@ -409,11 +394,6 @@ public final class FeedPage extends LinearLayout {
         View fc = tabChip("feed", FeedWeb.prefs(c).getString("feed_tab_name", "Feed"), null, R.drawable.ic_feed);
         fc.setTag(R.id.tab_id, "feed");
         tabBar.addView(fc);
-        { // your music and Mosaic's videos: always the second tab, shown as the picture of what's playing
-            View mc = tabChip(MediaTab.TAB, "Media", null, R.drawable.ic_music);
-            mc.setTag(R.id.tab_id, MediaTab.TAB);
-            tabBar.addView(mc);
-        }
         List<String> tabs = FeedWeb.tabs(c);
         java.util.Set<String> shownGroups = new java.util.HashSet<>();
         for (String id : tabs) {
@@ -561,29 +541,13 @@ public final class FeedPage extends LinearLayout {
         } else buildTabs();
     }
 
-    private ImageView mediaChipIcon;
-
-    /** The Media tab's chip shows the cover (or video frame) of what's playing, else a music note. */
-    void updateMediaChip() {
-        ImageView iv = mediaChipIcon;
-        if (iv == null) return;
-        android.graphics.Bitmap b = mediaTab.nowArt();
-        if (b != null) { iv.setImageBitmap(b); iv.setPadding(0, 0, 0, 0); }
-        else {
-            boolean on = MediaTab.TAB.equals(current);
-            iv.setImageDrawable(Ui.tinted(getContext(), R.drawable.ic_music, on ? selText() : pal.text));
-            int p = Ui.dp(getContext(), 4);
-            iv.setPadding(p, p, p, p);
-        }
-    }
-
     private View tabChip(final String id, String label, android.graphics.Bitmap favicon, int iconRes) {
         Context c = getContext();
         boolean on = id.equals(current);
         LinearLayout chip = new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
-        final boolean iconOnly = MediaTab.TAB.equals(id); // website tabs show their name; the Media tab is just its picture
-        boolean closable = !"feed".equals(id) && !MediaTab.TAB.equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
+        final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
+        boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
         chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         if (on) selChip = chip;
@@ -591,17 +555,7 @@ public final class FeedPage extends LinearLayout {
         if (favicon != null) iv.setImageBitmap(favicon);
         else if (iconRes != 0) iv.setImageDrawable(Ui.tinted(c, iconRes, on ? selText() : pal.text));
         else iv.setImageDrawable(letterIcon(label, on));
-        int isz = Ui.dp(c, 18);
-        if (MediaTab.TAB.equals(id)) {
-            mediaChipIcon = iv;
-            isz = Ui.dp(c, 26);
-            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(Ui.round(0x00000000, isz / 2f));
-            iv.setClipToOutline(true);
-            chip.setPadding(Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8), Ui.dp(c, 4));
-            updateMediaChip();
-        }
-        chip.addView(iv, new LinearLayout.LayoutParams(isz, isz));
+        chip.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
         TextView t = Ui.text(c, label, 14, on ? selText() : pal.text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setSingleLine(true);
@@ -625,8 +579,7 @@ public final class FeedPage extends LinearLayout {
         }
         chip.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
-                if (id.equals(current) && MediaTab.TAB.equals(id)) mediaTab.view().scrollTo(0, 0);
-                else if (id.equals(current) && !"feed".equals(id)) {
+                if (id.equals(current) && !"feed".equals(id)) {
                     // tapping the open tab again scrolls/returns its page to the top, like a browser
                     android.webkit.WebView wv = launcher.peekFeedWebView(id);
                     if (wv != null) wv.pageUp(true);
@@ -636,8 +589,7 @@ public final class FeedPage extends LinearLayout {
         // hold a tab to rename it (website tabs also get their other options)
         chip.setOnLongClickListener(new OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
-                if ("feed".equals(id)) renameFeedTab();
-                else if (!MediaTab.TAB.equals(id)) tabMenu(id);
+                if ("feed".equals(id)) renameFeedTab(); else tabMenu(id);
                 return true;
             }
         });
@@ -653,7 +605,7 @@ public final class FeedPage extends LinearLayout {
         return detached3(bg, fg, l);
     }
 
-    private int tabOrder(String id) { return "feed".equals(id) ? -1 : MediaTab.TAB.equals(id) ? 0 : FeedWeb.tabs(getContext()).indexOf(id) + 1; }
+    private int tabOrder(String id) { return "feed".equals(id) ? -1 : FeedWeb.tabs(getContext()).indexOf(id); }
 
     /** Switch tab: the feed cards, or one website filling the page. */
     public void showTab(String id) {
@@ -663,9 +615,7 @@ public final class FeedPage extends LinearLayout {
         // "Open its website in the feed" for that tab
         if (FeedWeb.isAppTab(id) && !FeedWeb.webMode(c, id)) { openAppTab(id); return; }
         if (FeedWeb.isAppTab(id)) FeedWeb.ensureAppWeb(c, id);
-        boolean media = MediaTab.TAB.equals(id);
-        if (!"feed".equals(id) && !media && !FeedWeb.tabs(c).contains(id)) id = "feed";
-        if (!media) mediaTab.hide();
+        if (!"feed".equals(id) && !FeedWeb.tabs(c).contains(id)) id = "feed";
         current = id;
         FeedWeb.prefs(c).edit().putString("current", id).apply();
         buildTabs();
@@ -676,25 +626,16 @@ public final class FeedPage extends LinearLayout {
         if ("feed".equals(id)) {
             webPane.removeAllViews();
             webPane.setVisibility(GONE);
-            mediaTab.view().setVisibility(GONE);
             cardsScroll.setVisibility(VISIBLE);
             in = cardsScroll;
-        } else if (media) {
-            webPane.removeAllViews();
-            webPane.setVisibility(GONE);
-            cardsScroll.setVisibility(GONE);
-            mediaTab.view().setVisibility(VISIBLE);
-            if (!now.equals(before)) mediaTab.show();
-            in = mediaTab.view();
         } else {
             buildWebPane(id);
             cardsScroll.setVisibility(GONE);
-            mediaTab.view().setVisibility(GONE);
             webPane.setVisibility(VISIBLE);
             in = webPane;
         }
         float w = Math.max(1, getWidth());
-        if (in == cardsScroll || in == mediaTab.view()) {
+        if (in == cardsScroll) {
             in.setTranslationX(dir * w * 0.35f);
             in.setAlpha(0f);
             in.animate().translationX(0).alpha(1f).setDuration(Anim.dur(c, 240)).setInterpolator(Anim.SOFT).withLayer().start();
@@ -1086,6 +1027,8 @@ public final class FeedPage extends LinearLayout {
     // ------------------------------------------------------------------ build
 
     /** Whether a website (not the cards) fills the feed now. */
+    String currentTab() { return current; }
+
     public boolean showingWeb() { return webPane != null && webPane.getVisibility() == VISIBLE; }
 
     private final Runnable rebuild = new Runnable() { @Override public void run() { rebuildNow(); } };
@@ -1164,25 +1107,15 @@ public final class FeedPage extends LinearLayout {
         cards.addView(actions);
 
         // tabs + the open web page (re-attached after a rebuild, without reloading it)
-        if (MediaTab.TAB.equals(current)) {
-            buildTabs();
-            webPane.setVisibility(GONE);
-            cardsScroll.setVisibility(GONE);
-            mediaTab.view().setVisibility(VISIBLE);
-            mediaTab.show();
-        } else if ("feed".equals(current) || !FeedWeb.tabs(c).contains(current)) {
+        if ("feed".equals(current) || !FeedWeb.tabs(c).contains(current)) {
             current = "feed";
             buildTabs();
             webPane.setVisibility(GONE);
-            mediaTab.view().setVisibility(GONE);
-            mediaTab.hide();
             cardsScroll.setVisibility(VISIBLE);
         } else {
             buildTabs();
             android.webkit.WebView wv = launcher.peekFeedWebView(current);
             if (wv == null || wv.getParent() == null || ((View) wv.getParent()).getParent() != webPane) buildWebPane(current);
-            mediaTab.view().setVisibility(GONE);
-            mediaTab.hide();
             cardsScroll.setVisibility(GONE);
             webPane.setVisibility(VISIBLE);
         }
@@ -2832,7 +2765,7 @@ public final class FeedPage extends LinearLayout {
         return col;
     }
 
-    boolean notificationAccess() {
+    private boolean notificationAccess() {
         String flat = android.provider.Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
         return flat != null && flat.contains(getContext().getPackageName());
     }
@@ -2988,7 +2921,7 @@ public final class FeedPage extends LinearLayout {
     }
 
     /** An app icon as a small one-colour glyph: its monochrome layer, else its foreground, tinted with the text colour. */
-    android.graphics.drawable.Drawable monoIcon(android.graphics.drawable.Drawable d) {
+    private android.graphics.drawable.Drawable monoIcon(android.graphics.drawable.Drawable d) {
         android.graphics.drawable.Drawable g = null;
         if (d instanceof android.graphics.drawable.AdaptiveIconDrawable) {
             android.graphics.drawable.AdaptiveIconDrawable ad = (android.graphics.drawable.AdaptiveIconDrawable) d;
@@ -3017,7 +2950,7 @@ public final class FeedPage extends LinearLayout {
     private static final java.util.concurrent.ExecutorService NET = java.util.concurrent.Executors.newFixedThreadPool(2);
 
     /** Album cover (square) or artist photo (round) for the music list: saved from players, GroveMedia, or looked up online. Off the main thread. */
-    View musicPic(final MusicHistory.Track song, final String artist, final boolean round, int size) {
+    private View musicPic(final MusicHistory.Track song, final String artist, final boolean round, int size) {
         final Context c = getContext();
         final android.widget.ImageView iv = new android.widget.ImageView(c);
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
@@ -3073,20 +3006,20 @@ public final class FeedPage extends LinearLayout {
         return b;
     }
 
-    String appLabel(String pkg) {
+    private String appLabel(String pkg) {
         try {
             android.content.pm.PackageManager pm = getContext().getPackageManager();
             return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
         } catch (Exception e) { return pkg; }
     }
 
-    void openApp(String pkg) {
+    private void openApp(String pkg) {
         Intent i = getContext().getPackageManager().getLaunchIntentForPackage(pkg);
         if (i != null) try { getContext().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
     /** Asks the music app it was played in to play this song (or artist) again. */
-    void playFromSearch(String pkg, String title, String artist, boolean artistOnly) {
+    private void playFromSearch(String pkg, String title, String artist, boolean artistOnly) {
         Context c = getContext();
         String q = artistOnly ? artist : (title + (artist == null || artist.isEmpty() ? "" : " " + artist));
         Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)

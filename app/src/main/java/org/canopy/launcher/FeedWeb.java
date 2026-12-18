@@ -323,9 +323,9 @@ final class FeedWeb {
         android.content.SharedPreferences sp = Prefs.sp(c);
         String m = sp.getString("web_bg_mode", null);
         if (m != null) return m;
-        return sp.contains("web_keep_running") && !sp.getBoolean("web_keep_running", true) ? "now" : "later";
+        return "now"; // freeze at once when you leave (a playing video / song is spared); was 2 minutes, a big battery cost
     }
-    static final long BG_GRACE = 2 * 60 * 1000L;
+    static final long BG_GRACE = 30 * 1000L;
     static boolean blockPopups(Context c) { return Prefs.sp(c).getBoolean("web_block_popups", true); }
 
     static final String PAUSE_JS = "(function(){var m=document.querySelectorAll('video,audio');for(var i=0;i<m.length;i++){try{m[i].pause();}catch(e){}}})();";

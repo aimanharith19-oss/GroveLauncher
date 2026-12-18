@@ -38,6 +38,7 @@ final class GroveNotesLink {
         observing = true;
         c.getApplicationContext().getContentResolver().registerContentObserver(BASE, true, new ContentObserver(App.MAIN) {
             @Override public void onChange(boolean self) {
+                BatteryLog.count(BatteryLog.NOTES);
                 // our own edits echo back from Grove Notes: ignore them, or the feed redraws while you type
                 if (System.currentTimeMillis() - ownWrite < 2500) return;
                 if (Notes.onExternalChange != null) Notes.onExternalChange.run();

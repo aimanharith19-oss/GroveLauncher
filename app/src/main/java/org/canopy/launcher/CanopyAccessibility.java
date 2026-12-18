@@ -23,7 +23,12 @@ public class CanopyAccessibility extends AccessibilityService {
 
     public static boolean enabled() { return sInstance != null; }
 
-    @Override protected void onServiceConnected() { setSInstance(this); }
+    @Override protected void onServiceConnected() {
+        setSInstance(this);
+        // it only performs actions: ask Android to send it no events at all, so other apps' screens never wake Canopy
+        android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+        if (info != null) { info.eventTypes = 0; info.notificationTimeout = 60_000; setServiceInfo(info); }
+    }
     @Override public boolean onUnbind(android.content.Intent i) { setSInstance(null); return super.onUnbind(i); }
     @Override public void onDestroy() { setSInstance(null); super.onDestroy(); }
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }

@@ -15,6 +15,11 @@ import android.view.ViewParent;
 
 /** A widget on the home screen that supports long-press (menu) and long-press-drag (move). */
 public class LauncherWidgetView extends AppWidgetHostView {
+    @Override public void updateAppWidget(android.widget.RemoteViews rv) {
+        BatteryLog.count(BatteryLog.WIDGET);
+        super.updateAppWidget(rv);
+    }
+
     public interface Host {
         void onWidgetLongPress(LauncherWidgetView v);
         void onWidgetDragStart(LauncherWidgetView v);

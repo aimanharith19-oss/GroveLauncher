@@ -237,6 +237,7 @@ public final class MusicHistory {
     }
 
     private static void update() {
+        BatteryLog.count(BatteryLog.MUSIC);
         MediaController pick = null;
         for (MediaController c : controllers) if (playing(c) && METAS.get(c) != null && isMusic(c)) { pick = c; break; }
         if (pick == null) for (MediaController c : controllers) if (METAS.get(c) != null && isMusic(c)) { pick = c; break; }
@@ -250,16 +251,6 @@ public final class MusicHistory {
         }
         // Players report their position many times a second; the feed only needs to hear when the song,
         // the player or play/pause changes (it rebuilt the music card on every report, even with the screen off).
-        // Mosaic's players (music and video) for the Media tab: told when either changes song/video or play/pause
-        StringBuilder ms = new StringBuilder();
-        for (MediaController c : controllers) if (MOSAIC.equals(c.getPackageName())) {
-            MediaMetadata m = METAS.get(c);
-            ms.append(System.identityHashCode(c)).append(m != null ? m.getString(MediaMetadata.METADATA_KEY_TITLE) : "").append(playing(c)).append('|');
-        }
-        if (!ms.toString().equals(mosaicSig)) {
-            mosaicSig = ms.toString();
-            for (Runnable r : new ArrayList<>(mosaicListeners)) H.post(r);
-        }
         String sig = pick == null ? "" : System.identityHashCode(pick) + "|" + keyOf(pick) + "|" + playing(pick);
         if (sig.equals(lastSig)) return;
         lastSig = sig;
@@ -463,24 +454,6 @@ public final class MusicHistory {
             out.add(new String[]{in[0], String.valueOf(count.get(keys.get(i))[0]), in[1], in[3]});
         }
         return out;
-    }
-
-    static final String MOSAIC = "com.grove.music";
-    private static String mosaicSig = "";
-    private static final List<Runnable> mosaicListeners = new ArrayList<>();
-    static void addMosaicListener(Runnable r) { if (!mosaicListeners.contains(r)) mosaicListeners.add(r); }
-    static void removeMosaicListener(Runnable r) { mosaicListeners.remove(r); }
-
-    /** Mosaic's player whose song / video has this title (main thread), or null. */
-    static MediaController mosaicPlayer(String title) {
-        MediaController any = null;
-        for (MediaController c : controllers) if (MOSAIC.equals(c.getPackageName())) {
-            MediaMetadata m = METAS.get(c);
-            String t = m != null ? m.getString(MediaMetadata.METADATA_KEY_TITLE) : null;
-            if (title != null && t != null && (t.equalsIgnoreCase(title) || t.toLowerCase(java.util.Locale.ROOT).contains(title.toLowerCase(java.util.Locale.ROOT)))) return c;
-            if (any == null) any = c;
-        }
-        return title == null ? any : null;
     }
 
     static boolean isPlaying(MediaController c) { return c != null && playing(c); }
