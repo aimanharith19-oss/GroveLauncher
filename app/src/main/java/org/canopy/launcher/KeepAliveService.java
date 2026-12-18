@@ -31,7 +31,7 @@ public class KeepAliveService extends Service {
             if (enabled(c)) {
                 if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
             } else c.stopService(i);
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {

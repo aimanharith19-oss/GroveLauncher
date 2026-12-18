@@ -125,9 +125,9 @@ public final class AppRepository {
                 if (d == null) {
                     try { d = info.getBadgedIcon(density); } catch (Exception e) { d = ctx.getPackageManager().getDefaultActivityIcon(); }
                     if (pack != null && mainUser && pack.themesUnmatched()) {
-                        try { d = pack.themeFallback(d, a.key, ctx.getResources()); } catch (Throwable ignored) { }
+                        try { d = pack.themeFallback(d, a.key, ctx.getResources()); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                     } else if (mainUser) {
-                        try { d = IconShapes.apply(d, shape, wrap, ctx.getResources()); } catch (Throwable ignored) { }
+                        try { d = IconShapes.apply(d, shape, wrap, ctx.getResources()); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                     }
                 }
                 Drawable custom = IconEditor.icon(ctx, a.key);

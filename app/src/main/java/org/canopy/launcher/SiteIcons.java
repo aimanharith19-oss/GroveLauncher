@@ -69,7 +69,7 @@ final class SiteIcons {
             FileOutputStream out = new FileOutputStream(file(c, site));
             s.compress(Bitmap.CompressFormat.PNG, 100, out);
             out.close();
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
     }
 
     /** Downloads the site's icon in the background; {@code done} runs on the main thread if one was found. */
@@ -101,7 +101,7 @@ final class SiteIcons {
                         if (best != null) b = image(best);
                     }
                     if (b == null) b = image(base + "favicon.ico");
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 try {
                     if (b != null) {
                         int s = 128;
@@ -112,7 +112,7 @@ final class SiteIcons {
                     } else {
                         new FileOutputStream(f).close(); // empty marker: don't retry for a day
                     }
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 synchronized (loading) { loading.remove(site); }
                 final Bitmap fb = b;
                 if (fb != null) App.MAIN.post(new Runnable() {

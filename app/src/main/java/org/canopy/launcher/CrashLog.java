@@ -44,14 +44,14 @@ public final class CrashLog {
                     try (FileOutputStream out = new FileOutputStream(file(app))) { // closed even when something fails
                     out.write(txt.getBytes(StandardCharsets.UTF_8));
                     }
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 try {
                     if (!isCrashProcess(app)) {
                         android.content.Intent i = new android.content.Intent(app, CrashActivity.class);
                         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
                         app.startActivity(i);
                     }
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 if (prev != null) prev.uncaughtException(t, e);
             }
         });

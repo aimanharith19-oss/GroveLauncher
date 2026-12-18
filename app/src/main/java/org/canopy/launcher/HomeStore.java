@@ -99,7 +99,7 @@ public final class HomeStore {
                         File tmp = new File(file.getPath() + ".tmp");
                         try (OutputStream out = new FileOutputStream(tmp)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
                         if (!tmp.renameTo(file)) { CrashLog.fileStep(file.delete(), "replace layout"); CrashLog.fileStep(tmp.renameTo(file), "save layout"); }
-                    } catch (java.io.IOException | RuntimeException ignored) { }
+                    } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                 }
             }
         });

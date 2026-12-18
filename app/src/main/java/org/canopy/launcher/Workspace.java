@@ -83,7 +83,7 @@ public class Workspace extends ViewGroup {
                 if (mode == NONE && !cb.isGlancePage(current) && getWindowToken() != null) {
                     try {
                         wm.sendWallpaperCommand(getWindowToken(), WallpaperManager.COMMAND_TAP, (int) e.getRawX(), (int) e.getRawY(), 0, null);
-                    } catch (RuntimeException ignored) { }
+                    } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
                 }
                 return false;
             }
@@ -110,7 +110,7 @@ public class Workspace extends ViewGroup {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             // The feed doesn't share the home pages' bottom space (dock, search bar): it runs down to the navigation bar.
-            int vh = v instanceof FeedPage || v instanceof MosaicPage ? Math.max(0, h - getPaddingTop() - feedBottom) : ch;
+            int vh = v instanceof FeedPage ? Math.max(0, h - getPaddingTop() - feedBottom) : ch;
             v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(vh, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(w, h);
@@ -191,7 +191,7 @@ public class Workspace extends ViewGroup {
             try {
                 wm.setWallpaperOffsetSteps(pages > 1 ? 1f / (pages - 1) : 1f, 1f);
                 wm.setWallpaperOffsets(getWindowToken(), off, 0.5f);
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         }
     }
 

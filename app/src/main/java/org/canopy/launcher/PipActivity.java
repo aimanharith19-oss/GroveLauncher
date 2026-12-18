@@ -225,7 +225,7 @@ public class PipActivity extends Activity {
                         float r = Math.max(1 / 2.39f, Math.min(2.39f, w / (float) h));
                         aspect = new Rational(Math.round(r * 1000), 1000);
                     }
-                } catch (RuntimeException ignored) { }
+                } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
                 if (cover != null) box.removeView(cover);
                 enter();
             }

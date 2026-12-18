@@ -56,7 +56,7 @@ public final class DrawerShortcuts {
                 if (IconEditor.label(c, k) != null) e.title = IconEditor.label(c, k);
                 out.add(e);
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
@@ -65,7 +65,7 @@ public final class DrawerShortcuts {
             JSONArray a = new JSONArray();
             for (Entry e : l) a.put(new JSONObject().put("pkg", e.pkg).put("id", e.id).put("title", e.title).put("serial", e.serial));
             Prefs.sp(c).edit().putString("drawer_shortcuts", a.toString()).apply();
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     public static void add(Context c, HomeItem shortcut) {

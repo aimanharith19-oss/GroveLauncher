@@ -100,7 +100,7 @@ final class FeedBackground {
     /** A soft, blurred copy of your wallpaper, or null if it can't be read (live wallpaper, no permission). */
     static synchronized Bitmap blurredWallpaper(Context c) {
         int id = Integer.MIN_VALUE + 1;
-        try { id = android.app.WallpaperManager.getInstance(c).getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM); } catch (Throwable ignored) { }
+        try { id = android.app.WallpaperManager.getInstance(c).getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         if (cached != null && id == cachedId) return cached;
         Bitmap src = null;
         if (src == null) {
@@ -116,7 +116,7 @@ final class FeedBackground {
                         d.draw(cv);
                     }
                 }
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         if (src == null) return null;
         // shrink a lot, then box-blur a few times: smooth when stretched back to full screen

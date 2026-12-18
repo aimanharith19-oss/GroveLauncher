@@ -71,7 +71,7 @@ final class GroveNotesLink {
                 LAST_NOTIFY.put(n.key, n.notify);
                 out.add(n);
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
@@ -138,7 +138,7 @@ final class GroveNotesLink {
                 out.add(new JSONObject().put("t", t).put("d", d).put("k", k).put("d0", d).put("t0", t));
                 TASK_KEYS.add(k);
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
@@ -165,7 +165,7 @@ final class GroveNotesLink {
                     c.getContentResolver().update(Uri.withAppendedPath(TASKS, k), v, null, null);
                     o.put("d0", o.optBoolean("d")).put("t0", o.optString("t"));
                 }
-            } catch (org.json.JSONException | RuntimeException ignored) { }
+            } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         }
         for (String k : new ArrayList<>(TASK_KEYS))
             if (!seen.contains(k)) try { c.getContentResolver().delete(Uri.withAppendedPath(TASKS, k), null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
@@ -193,7 +193,7 @@ final class GroveNotesLink {
                 v.put("done", o.optBoolean("d") ? 1 : 0);
                 c.getContentResolver().insert(TASKS, v);
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         gp.edit().putString("tasks", "[]").apply();
     }
 }

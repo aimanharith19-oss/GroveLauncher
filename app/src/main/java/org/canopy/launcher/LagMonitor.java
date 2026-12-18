@@ -95,7 +95,7 @@ final class LagMonitor {
         StringBuilder b = new StringBuilder("Canopy lag report\n");
         b.append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
                 .append(", Android ").append(android.os.Build.VERSION.RELEASE).append('\n');
-        try { b.append("Launcher ").append(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName).append('\n'); } catch (Throwable ignored) { }
+        try { b.append("Launcher ").append(c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName).append('\n'); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         b.append("Jobs on the main thread that took 50 ms or more (newest last):\n\n");
         if (log.isEmpty()) b.append("(nothing recorded yet)\n");
         for (String s : log) b.append(s).append("\n\n");

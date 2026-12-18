@@ -54,7 +54,6 @@
         <!-- GroveMedia's stats and pictures for the feed's media card -->
         <package android:name="com.grove.music" />
         <provider android:authorities="com.grove.music.mediastats" />
-        <provider android:authorities="com.grove.music.art" />
         <!-- Grove Guard's status for the feed card -->
         <provider android:authorities="org.grove.guard.status" />
         <intent>
@@ -231,23 +230,6 @@
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:taskAffinity="org.canopy.launcher.pip"
-            android:theme="@android:style/Theme.Black.NoTitleBar" />
-
-        <!-- Mosaic's videos, played in Canopy: portrait, landscape, picture-in-picture -->
-        <activity
-            android:name=".VideoPlayerActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:resizeableActivity="true"
-            android:screenOrientation="fullUser"
-            android:supportsPictureInPicture="true"
-            android:taskAffinity="org.canopy.launcher.video"
-            android:theme="@android:style/Theme.Black.NoTitleBar" />
-        <activity
-            android:name=".PhotoViewerActivity"
-            android:exported="false"
-            android:taskAffinity="org.canopy.launcher.photo"
             android:theme="@android:style/Theme.Black.NoTitleBar" />
 
         <!-- Optional: keeps Grove from being closed by Android -->

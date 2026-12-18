@@ -28,6 +28,13 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.80.0 — simpler settings
+- The Mosaic page, its video player and photo viewer are removed (Mosaic itself is the place for them). The Mosaic stats card in the feed stays.
+- Settings: 8 sections instead of 12 — Home screen (dock included), App drawer, Feed (web tabs included), Appearance (look & feel and animations together), Gestures, Search, Notifications, System (backup, app lock, battery use, lag and crash reports, privacy, licences).
+- Duplicates combined into one row each: icon labels (home, dock, drawer), hide the status bar (home, drawer, feed), feed cards, what search also finds, the web tabs' background behaviour (was two settings), ad blocking (was two switches), accent colour (switch + picker), tabs & folders, the screen-lock helper (accessibility or Shizuku).
+- Shorter names everywhere; rarely used options sit behind "More options" in each section (search still finds them all).
+- Every quietly ignored error in the launcher (117 places) is now logged instead. SpotBugs at its strictest: 0 reports.
+
 ### What's new in 1.79.2
 - Mosaic page: swiping up no longer opens the app drawer there (nor swiping down the notification shade, nor pinching), so the page scrolls normally — same as the feed.
 

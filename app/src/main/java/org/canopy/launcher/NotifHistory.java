@@ -201,7 +201,7 @@ public final class NotifHistory {
                         }
                         //noinspection ResultOfMethodCallIgnored
                         CrashLog.fileStep(tmp.renameTo(f), "renameTo");
-                    } catch (Throwable ignored) { }
+                    } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 }
             });
         }

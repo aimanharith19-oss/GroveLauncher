@@ -101,7 +101,7 @@ final class PageEditor extends FrameLayout {
         Canvas c = new Canvas(b);
         c.drawColor(0x33FFFFFF);
         c.scale(w / (float) cl.getWidth(), h / (float) cl.getHeight());
-        try { cl.draw(c); } catch (Throwable ignored) { }
+        try { cl.draw(c); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         return b;
     }
 
@@ -231,7 +231,7 @@ final class PageEditor extends FrameLayout {
         return new Runnable() {
             @Override public void run() {
                 Drawable d = null;
-                try { d = info.loadPreviewImage(a, 0); if (d == null) d = info.loadIcon(a, 0); } catch (Throwable ignored) { }
+                try { d = info.loadPreviewImage(a, 0); if (d == null) d = info.loadIcon(a, 0); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 final Drawable fd = d;
                 if (fd != null) App.MAIN.post(new Runnable() { @Override public void run() { pv.setImageDrawable(fd); } });
             }

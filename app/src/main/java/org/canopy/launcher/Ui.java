@@ -228,7 +228,7 @@ public final class Ui {
                     }
                 }
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         wallLight = light;
         return light;
     }
@@ -494,7 +494,7 @@ public final class Ui {
                     parent.addView(bar, bl);
                 }
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     /** Pill button: filled accent (primary) or tonal (secondary). */

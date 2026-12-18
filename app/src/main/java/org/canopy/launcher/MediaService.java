@@ -58,7 +58,7 @@ public class MediaService extends Service {
         try {
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
             setRunning(true);
-        } catch (Exception ignored) { } // Android may refuse while in the background; nothing to show then
+        } catch (Exception ignored) { CrashLog.quiet(ignored); } // Android may refuse while in the background; nothing to show then
     }
 
     static void refresh() { if (sSelf != null) sSelf.update(); }
@@ -168,7 +168,7 @@ public class MediaService extends Service {
             // paused: like other players, the notification stays (with Play) but can be swiped away
             try {
                 if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH); else stopForeground(false);
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { CrashLog.quiet(ignored); }
             nm.notify(ID, n);
         }
     }

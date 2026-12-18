@@ -1174,7 +1174,7 @@ public final class DrawerView extends FrameLayout {
                 }
                 out.add(w);
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         if (migrated) saveAll(out);
         return out;
     }
@@ -1198,7 +1198,7 @@ public final class DrawerView extends FrameLayout {
         JSONArray a = new JSONArray();
         try {
             for (DrawerGrid.W w : l) a.put(new JSONObject().put("id", w.id).put("tab", w.tab).put("col", w.col).put("row", w.row).put("sx", w.sx).put("sy", w.sy));
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         Prefs.sp(getContext()).edit().putString("drawer_widgets", a.toString()).apply();
     }
 

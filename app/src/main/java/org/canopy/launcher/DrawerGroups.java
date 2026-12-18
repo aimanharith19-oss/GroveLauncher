@@ -66,7 +66,7 @@ public final class DrawerGroups {
             }
             r.put(kind, a);
             Prefs.sp(c).edit().putString("drawer_groups", r.toString()).apply();
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     public static List<Group> tabs(Context c) { return read(c, "tabs"); }

@@ -79,7 +79,7 @@ public final class IconEditor {
                 if (id == 0) id = res.getIdentifier(p[1], "mipmap", p[0]);
                 return id == 0 ? null : res.getDrawable(id, null);
             }
-        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return null;
     }
 

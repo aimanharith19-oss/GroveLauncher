@@ -105,7 +105,7 @@ final class NotifArchive {
                             for (NotifHistory.Entry e : current) w.write(e.when + "\t" + e.pkg + "\t" + esc(e.title) + "\t" + esc(e.text) + "\n");
                         }
                         export(c, all);
-                    } catch (Throwable ignored) { }
+                    } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                     CrashLog.fileStep(all.delete(), "delete");
                 }
                 if (done != null) App.MAIN.post(done);

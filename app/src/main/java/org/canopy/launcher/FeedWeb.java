@@ -192,13 +192,13 @@ final class FeedWeb {
                 org.json.JSONObject o = a.getJSONObject(i);
                 out.add(new String[]{o.optString("url"), o.optString("title")});
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
     static void saveBookmarks(Context c, java.util.List<String[]> l) {
         org.json.JSONArray a = new org.json.JSONArray();
-        try { for (String[] b : l) a.put(new org.json.JSONObject().put("url", b[0]).put("title", b[1])); } catch (org.json.JSONException | RuntimeException ignored) { }
+        try { for (String[] b : l) a.put(new org.json.JSONObject().put("url", b[0]).put("title", b[1])); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         prefs(c).edit().putString("bookmarks", a.toString()).apply();
     }
 
@@ -213,7 +213,7 @@ final class FeedWeb {
         u = u == null ? "" : u.trim();
         if (u.isEmpty()) return "";
         if (!FeedPage.looksLikeAddress(u)) { // not an address: search Google for it
-            try { return "https://www.google.com/search?q=" + java.net.URLEncoder.encode(u, "UTF-8"); } catch (Exception ignored) { }
+            try { return "https://www.google.com/search?q=" + java.net.URLEncoder.encode(u, "UTF-8"); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
         if (!u.contains("://")) u = "https://" + u;
         return u;
@@ -256,7 +256,7 @@ final class FeedWeb {
                             .setPackage(d).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     c.startActivity(send);
                     return;
-                } catch (RuntimeException ignored) { }
+                } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
                 Ui.toast(c, "The chosen downloader couldn't open this \u2014 using Android's");
             }
         }
@@ -465,7 +465,7 @@ final class FeedWeb {
         s.setJavaScriptCanOpenWindowsAutomatically(!blockPopups(a));
         boolean night = Ui.night(a);
         if (night && Build.VERSION.SDK_INT >= 33) {
-            try { s.setAlgorithmicDarkeningAllowed(true); } catch (Throwable ignored) { }
+            try { s.setAlgorithmicDarkeningAllowed(true); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);

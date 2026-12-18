@@ -317,7 +317,7 @@ public final class SearchOverlay extends FrameLayout {
         try {
             JSONArray a = new JSONArray(Prefs.sp(getContext()).getString("recent_searches", "[]"));
             for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
@@ -541,7 +541,7 @@ public final class SearchOverlay extends FrameLayout {
                             }
                         }
                     }
-                } catch (RuntimeException ignored) { }
+                } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
                 App.MAIN.post(new Runnable() {
                     @Override public void run() {
                         appShortcuts = out;
@@ -647,6 +647,7 @@ public final class SearchOverlay extends FrameLayout {
                 rows.add(row);
             }
         } catch (RuntimeException ignored) {
+            CrashLog.quiet(ignored);
         } finally {
             if (cur != null) cur.close();
         }
@@ -661,6 +662,7 @@ public final class SearchOverlay extends FrameLayout {
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?", new String[]{String.valueOf(contactId)}, null);
             if (p != null && p.moveToFirst()) return p.getString(0);
         } catch (RuntimeException ignored) {
+            CrashLog.quiet(ignored);
         } finally {
             if (p != null) p.close();
         }
@@ -693,6 +695,7 @@ public final class SearchOverlay extends FrameLayout {
                 }));
             }
         } catch (RuntimeException ignored) {
+            CrashLog.quiet(ignored);
         } finally {
             if (cur != null) cur.close();
         }

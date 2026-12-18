@@ -61,7 +61,7 @@ public final class ShizukuShell {
                     });
                     return true;
                 }
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             return true;
         }
     };
@@ -73,7 +73,7 @@ public final class ShizukuShell {
             b.linkToDeath(new IBinder.DeathRecipient() {
                 @Override public void binderDied() { binder = null; granted = false; }
             }, 0);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             Bundle args = new Bundle();
@@ -86,6 +86,7 @@ public final class ShizukuShell {
             b.transact(T_ATTACH, data, reply, 0);
             reply.readException();
         } catch (Throwable ignored) {
+            CrashLog.quiet(ignored);
         } finally { data.recycle(); reply.recycle(); }
         checkGranted();
     }
@@ -126,6 +127,7 @@ public final class ShizukuShell {
             b.transact(T_REQUEST_PERMISSION, data, reply, 0);
             reply.readException();
         } catch (Throwable ignored) {
+            CrashLog.quiet(ignored);
         } finally { data.recycle(); reply.recycle(); }
     }
 
@@ -146,6 +148,7 @@ public final class ShizukuShell {
                     reply.readException();
                     proc = reply.readStrongBinder();
                 } catch (Throwable ignored) {
+                    CrashLog.quiet(ignored);
                 } finally { data.recycle(); reply.recycle(); }
                 if (proc == null) return;
                 Parcel d2 = Parcel.obtain(), r2 = Parcel.obtain();
@@ -154,6 +157,7 @@ public final class ShizukuShell {
                     proc.transact(P_WAIT_FOR, d2, r2, 0);
                     r2.readException();
                 } catch (Throwable ignored) {
+                    CrashLog.quiet(ignored);
                 } finally { d2.recycle(); r2.recycle(); }
             }
         });
@@ -183,7 +187,7 @@ public final class ShizukuShell {
                     extras.setClassLoader(moe.shizuku.api.BinderContainer.class.getClassLoader());
                     moe.shizuku.api.BinderContainer bc = extras.getParcelable(EXTRA_BINDER);
                     if (bc != null && getContext() != null) onBinder(bc.binder, getContext().getPackageName());
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             }
             return new Bundle();
         }

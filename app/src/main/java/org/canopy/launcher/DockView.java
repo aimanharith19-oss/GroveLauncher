@@ -218,7 +218,7 @@ public class DockView extends LinearLayout {
         try {
             WifiManager wm = (WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             wifi = wm != null && wm.isWifiEnabled();
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         addToggle(R.drawable.ic_wifi, "Wi‑Fi", wifi, new OnClickListener() {
             @Override public void onClick(View v) {
                 launcher.safeStart(new Intent(Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_WIFI : Settings.ACTION_WIFI_SETTINGS));
@@ -236,7 +236,7 @@ public class DockView extends LinearLayout {
             @Override public void onClick(View v) { toggleTorch(); }
         });
         boolean rot = false;
-        try { rot = Settings.System.getInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION) == 1; } catch (Exception ignored) { }
+        try { rot = Settings.System.getInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION) == 1; } catch (Exception ignored) { CrashLog.quiet(ignored); }
         final boolean rotNow = rot;
         addToggle(R.drawable.ic_rotate, "Auto-rotate", rot, new OnClickListener() {
             @Override public void onClick(View v) {

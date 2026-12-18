@@ -30,7 +30,7 @@ public class BadgeService extends NotificationListenerService {
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         BatteryLog.count(BatteryLog.NOTIFICATION);
-        try { NotifHistory.record(this, sbn); } catch (Throwable ignored) { }
+        try { NotifHistory.record(this, sbn); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         recount();
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn) { recount(); }
@@ -60,7 +60,7 @@ public class BadgeService extends NotificationListenerService {
                     }
                 }
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         for (java.util.List<Badges.Note> l : notes.values()) java.util.Collections.sort(l, detached1());
         App.MAIN.post(detached2(notes, ongoing));
         post(m);

@@ -986,7 +986,7 @@ public final class FeedPage extends LinearLayout {
             try {
                 android.appwidget.AppWidgetProviderInfo i = awm.getAppWidgetInfo(widgetId(id));
                 if (i != null && "com.kieronquinn.app.smartspacer".equals(i.provider.getPackageName())) removeCard(id);
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         }
     }
 
@@ -1352,7 +1352,7 @@ public final class FeedPage extends LinearLayout {
             } finally {
                 cur.close();
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         if (shown == 0) body.addView(Ui.text(c, "Nothing in the next 3 days.", 14, pal.subtext));
         return body;
     }
@@ -1363,7 +1363,7 @@ public final class FeedPage extends LinearLayout {
         try {
             JSONArray a = new JSONArray(gp.getString("tasks", "[]"));
             for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i));
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
@@ -1755,7 +1755,7 @@ public final class FeedPage extends LinearLayout {
             if (sb.length() > 0) sb.append('\n');
             sb.append("Storage ").append(Formatter.formatShortFileSize(c, fs.getAvailableBytes())).append(" free of ")
                     .append(Formatter.formatShortFileSize(c, fs.getTotalBytes()));
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         return Ui.text(c, sb, 14, pal.text);
     }
 
@@ -1897,7 +1897,7 @@ public final class FeedPage extends LinearLayout {
                                 e.open.send(c, 0, null, null, null, null, o.toBundle());
                             } else e.open.send();
                             return;
-                        } catch (android.app.PendingIntent.CanceledException | RuntimeException ignored) { }
+                        } catch (android.app.PendingIntent.CanceledException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                     }
                     openApp(e.pkg);
                 }
@@ -1970,7 +1970,7 @@ public final class FeedPage extends LinearLayout {
                                 e.open.send(c, 0, null, null, null, null, o.toBundle());
                             } else e.open.send();
                             return;
-                        } catch (android.app.PendingIntent.CanceledException | RuntimeException ignored) { }
+                        } catch (android.app.PendingIntent.CanceledException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                     }
                     openApp(e.pkg); // the notification's own link is gone: open the app
                 }
@@ -2970,11 +2970,11 @@ public final class FeedPage extends LinearLayout {
                         if (!f.exists()) { // GroveMedia's own artist photo first
                             if (Ui.groveProvider(c, MEDIA_STATS.getAuthority(), MEDIA)) try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
                                 if (cur != null && cur.moveToFirst()) MusicArt.keep(f, loadArt(cur.getString(0)));
-                            } catch (Throwable ignored) { }
+                            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                         }
                         b = MusicArt.artist(c, artist);
                     } else b = MusicArt.song(c, song.key, song.title, song.artist);
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 if (b == null) return;
                 PICS.put(key, b);
                 final android.graphics.Bitmap fb = b;
@@ -3029,9 +3029,9 @@ public final class FeedPage extends LinearLayout {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (!artistOnly) i.putExtra(android.provider.MediaStore.EXTRA_MEDIA_TITLE, title);
         if (pkg != null) {
-            try { c.startActivity(new Intent(i).setPackage(pkg)); return; } catch (Exception ignored) { }
+            try { c.startActivity(new Intent(i).setPackage(pkg)); return; } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
-        try { c.startActivity(i); return; } catch (Exception ignored) { }
+        try { c.startActivity(i); return; } catch (Exception ignored) { CrashLog.quiet(ignored); }
         if (pkg != null) openApp(pkg);
     }
 

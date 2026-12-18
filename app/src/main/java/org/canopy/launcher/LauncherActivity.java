@@ -115,7 +115,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         @Override public void run() {
             if (!dragging || edgeDir == 0) return;
             int target = workspace.getCurrentPage() + edgeDir;
-            if (target >= glanceOffset() && target < workspace.getChildCount() - endOffset()) workspace.snapToPage(target);
+            if (target >= glanceOffset() && target < workspace.getChildCount()) workspace.snapToPage(target);
             root.postDelayed(this, 700);
         }
     };
@@ -175,7 +175,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     }, 1500);
                 }
             };
-            try { android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(wallListener, App.MAIN); } catch (Throwable ignored) { }
+            try { android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(wallListener, App.MAIN); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         buildUi();
         repo.addListener(this);
@@ -199,8 +199,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override protected void onStart() {
         LagMonitor.setForeground(true);
-        if (onMosaic() && !mosaicShown) { mosaicShown = true; mosaic.onShown(); }
-        MusicHistory.addListener(mosaicMusic);
         BatteryLog.screen(this, true);
         BatteryLog.webAwake(false);
         super.onStart();
@@ -215,11 +213,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             @Override public void run() {
                 if (stopped) return;
                 if (overlayAnimating) { root.postDelayed(this, 400); return; } // wait for a drawer / folder slide to finish
-                try { widgetHost.startListening(); } catch (Throwable ignored) { }
+                try { widgetHost.startListening(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 root.postDelayed(new Runnable() {
                     @Override public void run() {
                         if (stopped) return;
-                        try { wakeWeb(); webForFeed = true; syncWebToFeed(); } catch (Throwable ignored) { }
+                        try { wakeWeb(); webForFeed = true; syncWebToFeed(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                     }
                 }, 500);
             }
@@ -249,7 +247,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** A web tab was just put on screen: make sure it is awake and repaints (a re-attached page could stay blank). */
     void showingWeb(final android.webkit.WebView wv) {
         if (webAsleep) wakeWeb();
-        try { wv.onResume(); } catch (Throwable ignored) { }
+        try { wv.onResume(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         // only the tab on screen (and one playing media) runs: the others are paused, not closed
         for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet())
             if (e.getValue() != wv && !isPlaying(e.getKey()) && !e.getKey().equals(pipTab)) e.getValue().onPause();
@@ -324,8 +322,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override protected void onStop() {
         LagMonitor.setForeground(false);
-        if (mosaicShown && mosaic != null) { mosaicShown = false; mosaic.onHidden(); }
-        MusicHistory.removeListener(mosaicMusic);
         BatteryLog.screen(this, false);
         if (!webViews.isEmpty() && !webAsleep) BatteryLog.webAwake(true);
         finishPendingRemove(); // leaving the home screen makes a removal final
@@ -427,9 +423,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             try {
                 java.lang.reflect.Method m = android.app.ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class);
                 m.invoke(o, 5); // WINDOWING_MODE_FREEFORM
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             opts = o.toBundle();
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         try { repo.launcherApps().startMainActivity(a.component, a.user, null, opts); }
         catch (Exception e) { repo.launch(a, null); }
     }
@@ -511,7 +507,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 android.os.Looper.myQueue().addIdleHandler(new android.os.MessageQueue.IdleHandler() {
                     @Override public boolean queueIdle() {
                         if (overlayAnimating || stopped) return true; // wait for a quieter moment
-                        try { android.webkit.WebSettings.getDefaultUserAgent(LauncherActivity.this); } catch (Throwable ignored) { }
+                        try { android.webkit.WebSettings.getDefaultUserAgent(LauncherActivity.this); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                         return false;
                     }
                 });
@@ -525,7 +521,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         try {
             getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(inMw ? Ui.palette(this).bg : 0x00000000));
             if (inMw && drawer != null && !drawer.isOpen()) drawer.open(false);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
     }
 
     @Override protected void onResume() {
@@ -538,7 +534,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             root.post(new Runnable() { @Override public void run() { if (isInMultiWindowMode() && !drawer.isOpen()) drawer.open(false); } });
         }
         if (!repo.adjacent) mwPickerShown = false;
-        try { WebHistory.autoSync(this); } catch (Throwable ignored) { }
+        try { WebHistory.autoSync(this); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         super.onResume();
         resumed = true;
         shown = true;
@@ -551,7 +547,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 if (!resumed) return;
                 try {
                 if (blurLayer != null && blurLayer.getVisibility() == View.GONE) blurLayer.setImageDrawable(null); // wallpaper may have changed
-                                } catch (Throwable ignored) { }
+                                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             }
         });
         if (needsRecreate) { needsRecreate = false; recreate(); return; }
@@ -563,7 +559,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             lastFeedRefresh = android.os.SystemClock.elapsedRealtime();
             root.postDelayed(new Runnable() {
                 @Override public void run() {
-                    try { if (feed != null && resumed && workspace.getCurrentPage() != 0) feed.refresh(); } catch (Throwable ignored) { }
+                    try { if (feed != null && resumed && workspace.getCurrentPage() != 0) feed.refresh(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 }
             }, 2500); // well after the return animation, not during it
         }
@@ -626,7 +622,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override protected void onDestroy() {
         super.onDestroy();
         if (wallListener != null && android.os.Build.VERSION.SDK_INT >= 27) {
-            try { android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallListener); } catch (Throwable ignored) { }
+            try { android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallListener); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         // Web tabs stay open: they move to the next home screen instead of closing (see feedWebView()).
         for (android.webkit.WebView wv : webViews.values()) {
@@ -650,7 +646,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (searchOverlay != null) searchOverlay.close();
         dock.setExpanded(false);
         drawer.close(wasForeground);
-        boolean onFeed = (feed != null && workspace.getCurrentPage() == 0) || onMosaic();
+        boolean onFeed = feed != null && workspace.getCurrentPage() == 0;
         // Home gesture / button: from the feed or another page, go back to the main home page.
         if (!wasForeground || !hadOverlay || onFeed) {
             if (wasForeground) workspace.snapToPage(defaultPage());
@@ -670,7 +666,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (drawer.isOpen()) { drawer.close(true); return; }
         if (dock.isExpanded()) { dock.setExpanded(false); return; }
         if (feed != null && workspace.getCurrentPage() == 0 && feed.onBack()) return;
-        if (onMosaic() && mosaic.onBack()) return;
         workspace.snapToPage(defaultPage());
     }
 
@@ -693,7 +688,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             return;
         }
         if ("keep_alive".equals(key)) { KeepAliveService.sync(this); return; }
-        if ("mosaic_page".equals(key)) { requestBind(); return; }
         if ("applock".equals(key)) return;
         if ("web_autoplay".equals(key)) {
             for (android.webkit.WebView wv : webViews.values()) wv.getSettings().setMediaPlaybackRequiresUserGesture(!FeedWeb.autoplay(this));
@@ -778,7 +772,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         android.content.ComponentName cn = android.content.ComponentName.unflattenFromString(h > 0 ? key.substring(0, h) : key);
         if (cn == null) return false;
         android.os.UserHandle u = null;
-        try { if (h > 0) u = ((android.os.UserManager) getSystemService(USER_SERVICE)).getUserForSerialNumber(Long.parseLong(key.substring(h + 1))); } catch (Exception ignored) { }
+        try { if (h > 0) u = ((android.os.UserManager) getSystemService(USER_SERVICE)).getUserForSerialNumber(Long.parseLong(key.substring(h + 1))); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         return pkgGone(cn.getPackageName(), u != null ? u : android.os.Process.myUserHandle());
     }
 
@@ -906,15 +900,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private int glanceOffset() { return feed != null ? 1 : 0; }
 
-    /** Mosaic's page after the last home page (one swipe past it). */
-    private MosaicPage mosaic;
-    private float mosaicAmt;
-    private boolean mosaicShown, mosaicPrefetched;
-    private final MusicHistory.Listener mosaicMusic = new MusicHistory.Listener() {
-        @Override public void onMusicChanged() { if (mosaic != null) mosaic.musicChanged(); }
-    };
-    private int endOffset() { return mosaic != null && mosaic.getParent() == workspace ? 1 : 0; }
-    private boolean onMosaic() { return endOffset() == 1 && workspace.getCurrentPage() == workspace.getChildCount() - 1; }
     /** The "main" home page Home returns to (chosen by you). */
     private int mainHomePage() { return Math.max(0, Math.min(store.pageCount() - 1, Prefs.sp(this).getInt("main_page", 0))); }
     private int defaultPage() { return glanceOffset() + mainHomePage(); }
@@ -991,10 +976,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             cl.setOnDragListener(cellDrag);
             workspace.addView(cl);
         }
-        if (MosaicPage.enabled(this)) {
-            if (mosaic == null) mosaic = new MosaicPage(this);
-            workspace.addView(mosaic);
-        } else if (mosaic != null) { mosaic.onHidden(); mosaic = null; }
         dock.row1.removeAllViews();
         dock.row2.removeAllViews();
         boolean changed = false;
@@ -1050,7 +1031,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         } else {
             workspace.setCurrentPageImmediate(current);
         }
-        indicator.setup(workspace.getChildCount() - endOffset(), feed != null, defaultPage());
+        indicator.setup(workspace.getChildCount(), feed != null, defaultPage());
         indicator.setPosition(workspace.getCurrentPage());
         // re-apply the feed's blur and tint for the page we're on (a rebuild used to drop them)
         lastWindowBlur = -1;
@@ -1479,10 +1460,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override public void onPinchIn() { runAction(Prefs.gesture(this, "g_pinch")); }
     @Override public void onPinchOut() { runAction(Prefs.gesture(this, "g_spread")); }
     @Override public boolean isDragging() { return dragging; }
-    /** The feed and Mosaic's page scroll up and down themselves: no swipe-up drawer, swipe-down shade or pinch there. */
-    @Override public boolean isGlancePage(int index) {
-        return (feed != null && index == 0) || (endOffset() == 1 && index == workspace.getChildCount() - 1);
-    }
+    @Override public boolean isGlancePage(int index) { return feed != null && index == 0; }
     @Override public boolean feedLayerOk() { return feed == null || !feed.showingWeb(); }
     private Boolean barHidden;
     private boolean nightAtCreate;
@@ -1516,7 +1494,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     void applyStatusBar() {
-        String surface = drawer != null && drawer.isOpen() ? "drawer" : (feed != null && feedAmt > 0.5f) || mosaicAmt > 0.5f ? "feed" : "home";
+        String surface = drawer != null && drawer.isOpen() ? "drawer" : feed != null && feedAmt > 0.5f ? "feed" : "home";
         statusIcons(surface);
         boolean hide = Prefs.statusBarHidden(this, surface);
         if (barHidden != null && barHidden == hide) return;
@@ -1536,20 +1514,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     @Override public void onPageScrolled(float pageFloat) {
-        int lastHome = workspace.getChildCount() - 1 - endOffset();
-        indicator.setPosition(Math.min(pageFloat, lastHome));
-        float m = endOffset() == 1 ? Math.max(0f, Math.min(1f, pageFloat - lastHome)) : 0f;
-        if (Float.compare(m, mosaicAmt) != 0) {
-            mosaicAmt = m;
-            if (feed == null) { applyDepth(); applyStatusBar(); }
-        }
-        if (mosaic != null) {
-            if (mosaicAmt > 0.01f && !mosaicPrefetched) { mosaicPrefetched = true; mosaic.prefetch(); } // start asking Mosaic as the swipe begins
-            else if (mosaicAmt == 0f) mosaicPrefetched = false;
-            boolean on = mosaicAmt > 0.98f;
-            if (on && !mosaicShown) { mosaicShown = true; mosaic.onShown(); }
-            else if (mosaicAmt < 0.02f && mosaicShown) { mosaicShown = false; mosaic.onHidden(); }
-        }
+        indicator.setPosition(pageFloat);
         if (feed == null) return;
         feedAmt = Math.max(0f, Math.min(1f, 1f - pageFloat));
         // a new motivating line each time you arrive on the feed
@@ -1572,7 +1537,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (windowBlur == null) {
             boolean ok = false;
             if (android.os.Build.VERSION.SDK_INT >= 31) {
-                try { ok = getWindowManager().isCrossWindowBlurEnabled(); } catch (Throwable ignored) { }
+                try { ok = getWindowManager().isCrossWindowBlurEnabled(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             }
             windowBlur = ok;
         }
@@ -1605,7 +1570,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Animates the "something is open over home" depth effect. */
     public void setOverlay(boolean on) {
-        root.postDelayed(new Runnable() { @Override public void run() { try { applyStatusBar(); } catch (Throwable ignored) { } } }, Anim.dur(this, 340));
+        root.postDelayed(new Runnable() { @Override public void run() { try { applyStatusBar(); } catch (Throwable ignored) { CrashLog.quiet(ignored); } } }, Anim.dur(this, 340));
         if (overlayAnim != null) overlayAnim.cancel();
         overlayAnim = android.animation.ValueAnimator.ofFloat(overlayAmt, on ? 1f : 0f);
         overlayAnim.setDuration(Anim.dur(this, on ? 320 : 240));
@@ -1646,14 +1611,13 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
                 if (any != null && !spared) { any.pauseTimers(); webAsleep = true; }
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
     }
 
     private void applyDepth() {
         if (backdrop == null) return;
         syncWebToFeed();
         boolean blurOn = Prefs.sp(this).getBoolean("depth_blur", true);
-        float feedAmt = Math.max(this.feedAmt, mosaicAmt); // Mosaic's page sits on the same backdrop as the feed
         float amt = Math.max(feedAmt, overlayAmt);
         // feed background (Settings > Feed): dark blur, white blur or a plain colour
         int back;
@@ -1697,7 +1661,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             lastWindowBlur = wb;
             try {
                 if (getWindowManager().isCrossWindowBlurEnabled()) getWindow().setBackgroundBlurRadius(wb);
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         // Blur the home screen itself behind the drawer / folders / widget page.
         // (off by default since 1.63.2: the lag report showed these GPU blurs stalling frames for 100-570 ms on MediaTek phones;
@@ -2327,7 +2291,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 me.secondary = new Runnable() { @Override public void run() { pinShortcutToHome(si, user); } };
                 out.add(me);
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     /** Puts an app shortcut (e.g. "New message") on the home screen and/or in the app drawer. */
@@ -2350,7 +2314,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (pinned != null) for (ShortcutInfo p : pinned) ids.add(p.getId());
             if (!ids.contains(si.getId())) ids.add(si.getId());
             la.pinShortcuts(si.getPackage(), ids, user);
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         HomeItem it;
         try { it = AddShortcutActivity.prepare(this, si); } catch (java.io.IOException | RuntimeException e) { Ui.toast(this, "Couldn't add shortcut"); return; }
         shortcutIcons.remove(it.pkg + "/" + it.shortcutId);
@@ -2433,7 +2397,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST);
                 List<ShortcutInfo> l = la.getShortcuts(q, a.user);
                 if (l != null && !l.isEmpty()) { withShortcuts.add(a); lists.add(l); }
-            } catch (RuntimeException ignored) { }
+            } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         }
         if (withShortcuts.isEmpty()) { Ui.toast(this, "None of your apps offer shortcuts"); return; }
         String[] names = new String[withShortcuts.size()];
@@ -3098,7 +3062,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             try {
                 widgetHost.startAppWidgetConfigureActivityForResult(this, pendingWidgetId, 0, REQ_CONFIG_WIDGET, null);
                 return;
-            } catch (Exception ignored) { }
+            } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
         placePendingWidget();
     }
@@ -3331,7 +3295,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 List<ShortcutInfo> l = repo.launcherApps().getShortcuts(q, repo.userFor(Long.parseLong(p[1])));
                 if (l != null && !l.isEmpty()) return repo.launcherApps().getShortcutIconDrawable(l.get(0), getResources().getDisplayMetrics().densityDpi);
             }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         return null;
     }
 
@@ -3370,7 +3334,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         };
         for (Intent i : tries) {
             if (i == null) continue;
-            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) { }
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
         Ui.toast(this, "Gemini isn't installed");
     }
@@ -3474,7 +3438,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Made in a static method so it holds no reference to the outer object. */
     private static Runnable detached2() {
-        return new Runnable() { @Override public void run() { try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) { } } };
+        return new Runnable() { @Override public void run() { try { android.webkit.CookieManager.getInstance().flush(); } catch (Throwable ignored) { CrashLog.quiet(ignored); } } };
     }
 
     /** Made in a static method so it holds no reference to the outer object. */

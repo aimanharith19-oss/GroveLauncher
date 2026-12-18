@@ -45,7 +45,7 @@ final class WebHistory {
 
     private static void save(Context c) {
         final JSONArray a = new JSONArray();
-        try { for (String[] v : items) a.put(new JSONObject().put("url", v[0]).put("title", v[1]).put("time", Long.parseLong(v[2]))); } catch (org.json.JSONException | RuntimeException ignored) { }
+        try { for (String[] v : items) a.put(new JSONObject().put("url", v[0]).put("title", v[1]).put("time", Long.parseLong(v[2]))); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         final File f = file(c);
         App.IO.execute(new Runnable() {
             @Override public void run() {
@@ -56,7 +56,7 @@ final class WebHistory {
                     }
                     //noinspection ResultOfMethodCallIgnored
                     CrashLog.fileStep(tmp.renameTo(f), "renameTo");
-                } catch (Throwable ignored) { }
+                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             }
         });
     }

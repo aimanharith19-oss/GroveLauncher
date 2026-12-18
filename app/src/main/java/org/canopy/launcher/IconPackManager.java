@@ -220,7 +220,7 @@ public final class IconPackManager {
                 }
                 names.addAll(extra);
             }
-        } catch (android.content.pm.PackageManager.NameNotFoundException | org.xmlpull.v1.XmlPullParserException | java.io.IOException | RuntimeException ignored) { }
+        } catch (android.content.pm.PackageManager.NameNotFoundException | org.xmlpull.v1.XmlPullParserException | java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return new ArrayList<>(names);
     }
 

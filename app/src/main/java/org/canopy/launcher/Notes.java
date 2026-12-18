@@ -72,13 +72,13 @@ public final class Notes {
                 n.notify = o.optBoolean("n", true);
                 out.add(n);
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
     private static void write(Context c, List<Note> l) {
         JSONArray a = new JSONArray();
-        try { for (Note n : l) a.put(new JSONObject().put("id", n.id).put("t", n.text).put("n", n.notify)); } catch (org.json.JSONException | RuntimeException ignored) { }
+        try { for (Note n : l) a.put(new JSONObject().put("id", n.id).put("t", n.text).put("n", n.notify)); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         sp(c).edit().putString("list", a.toString()).apply();
     }
 
@@ -142,7 +142,7 @@ public final class Notes {
         try {
             for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
                 if (CHANNEL.equals(s.getNotification().getChannelId())) nm.cancel(s.getId());
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
     public static void sync(Context c, List<Note> l) {
@@ -162,7 +162,7 @@ public final class Notes {
                     for (Note n : l) if (n.notify && nid(n.id) == s.getId()) keep = true;
                     if (!keep) nm.cancel(s.getId());
                 }
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         int accent = Prefs.accent(c);
         for (Note n : l) {
             if (!n.notify) { nm.cancel(nid(n.id)); continue; }

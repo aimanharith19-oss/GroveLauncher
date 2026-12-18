@@ -88,14 +88,14 @@ public final class MusicHistory {
                     try {
                         final List<MediaController> l = m.getActiveSessions(c2);
                         H.post(new Runnable() { @Override public void run() { setControllers(l); } });
-                    } catch (Throwable ignored) { }
+                    } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 }
             });
         } catch (Throwable t) { msm = null; }
     }
 
     static void stop() {
-        try { if (msm != null) msm.removeOnActiveSessionsChangedListener(SESSIONS); } catch (Throwable ignored) { }
+        try { if (msm != null) msm.removeOnActiveSessionsChangedListener(SESSIONS); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         msm = null;
         setControllers(new ArrayList<MediaController>());
     }
@@ -104,7 +104,7 @@ public final class MusicHistory {
 
     private static void setControllers(List<MediaController> list) {
         for (Map.Entry<MediaController, MediaController.Callback> e : callbacks.entrySet()) {
-            try { e.getKey().unregisterCallback(e.getValue()); } catch (Throwable ignored) { }
+            try { e.getKey().unregisterCallback(e.getValue()); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         callbacks.clear();
         controllers.clear();
@@ -133,7 +133,7 @@ public final class MusicHistory {
                         PlaybackState s = c.getPlaybackState(); if (s != null) STATES.put(c, s);
                         MediaMetadata m = c.getMetadata(); if (m != null) METAS.put(c, m);
                         TYPES.put(c, typeOf(c.getPlaybackInfo()));
-                    } catch (Throwable ignored) { }
+                    } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 }
                 H.post(new Runnable() { @Override public void run() { update(); } });
             }
@@ -146,7 +146,7 @@ public final class MusicHistory {
     private static final Map<MediaController, Integer> TYPES = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static int typeOf(MediaController.PlaybackInfo pi) {
-        try { if (pi != null && pi.getAudioAttributes() != null) return pi.getAudioAttributes().getContentType(); } catch (Throwable ignored) { }
+        try { if (pi != null && pi.getAudioAttributes() != null) return pi.getAudioAttributes().getContentType(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         return -1;
     }
 
@@ -298,7 +298,7 @@ public final class MusicHistory {
                     }
                     //noinspection ResultOfMethodCallIgnored
                     CrashLog.fileStep(tmp.renameTo(f), "renameTo");
-                } catch (java.io.IOException | RuntimeException ignored) { }
+                } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
             }
         });
     }
@@ -329,7 +329,7 @@ public final class MusicHistory {
                 tracks.put(t.key, t);
             }
             }
-        } catch (java.io.IOException | RuntimeException ignored) { }
+        } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         if (dropped) save();
     }
 
@@ -383,7 +383,7 @@ public final class MusicHistory {
                     }
                     //noinspection ResultOfMethodCallIgnored
                     CrashLog.fileStep(tmp.renameTo(f), "renameTo");
-                } catch (java.io.IOException | RuntimeException ignored) { }
+                } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
             }
         });
     }

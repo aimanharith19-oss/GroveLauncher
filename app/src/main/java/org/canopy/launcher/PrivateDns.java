@@ -43,13 +43,13 @@ final class PrivateDns {
                 org.json.JSONObject o = a.getJSONObject(i);
                 out.add(new String[]{o.optString("name"), o.optString("host")});
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { }
+        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         return out;
     }
 
     private static void saveCustom(Context c, java.util.List<String[]> l) {
         org.json.JSONArray a = new org.json.JSONArray();
-        try { for (String[] p : l) a.put(new org.json.JSONObject().put("name", p[0]).put("host", p[1])); } catch (org.json.JSONException | RuntimeException ignored) { }
+        try { for (String[] p : l) a.put(new org.json.JSONObject().put("name", p[0]).put("host", p[1])); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         Prefs.sp(c).edit().putString("pdns_providers", a.toString()).apply();
     }
 
@@ -97,7 +97,7 @@ final class PrivateDns {
                 if ("hostname".equals(mode)) Settings.Global.putString(c.getContentResolver(), KEY_HOST, target);
                 Settings.Global.putString(c.getContentResolver(), KEY_MODE, mode);
                 return true;
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         if (!ShizukuShell.running()) return false;
         Runnable go = new Runnable() {

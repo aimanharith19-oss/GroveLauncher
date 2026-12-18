@@ -134,6 +134,7 @@ final class WebMedia {
                         b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
                     }
                 } catch (java.io.IOException | RuntimeException ignored) {
+                    CrashLog.quiet(ignored);
                 } finally {
                     if (con != null) con.disconnect();
                 }

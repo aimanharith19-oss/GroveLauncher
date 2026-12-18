@@ -37,12 +37,12 @@ final class MusicArt {
             String q = URLEncoder.encode((artist == null ? "" : artist + " ") + title, "UTF-8");
             org.json.JSONArray d = new org.json.JSONObject(get("https://api.deezer.com/search?limit=1&q=" + q)).optJSONArray("data");
             if (d != null && d.length() > 0) url = d.getJSONObject(0).getJSONObject("album").optString("cover_medium", null);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         if (url == null || url.isEmpty()) try {
             String q = URLEncoder.encode((artist == null ? "" : artist + " ") + title, "UTF-8");
             org.json.JSONArray r = new org.json.JSONObject(get("https://itunes.apple.com/search?entity=song&limit=1&term=" + q)).optJSONArray("results");
             if (r != null && r.length() > 0) url = r.getJSONObject(0).optString("artworkUrl100", "").replace("100x100", "300x300");
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         return save(f, url);
     }
 
@@ -56,7 +56,7 @@ final class MusicArt {
             org.json.JSONArray d = new org.json.JSONObject(get("https://api.deezer.com/search/artist?limit=1&q=" + q)).optJSONArray("data");
             if (d != null && d.length() > 0) url = d.getJSONObject(0).optString("picture_medium", null);
             if (url != null && url.contains("/artist//")) url = null; // Deezer's blank placeholder
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         return save(f, url);
     }
 
@@ -69,7 +69,7 @@ final class MusicArt {
             FileOutputStream o = new FileOutputStream(f);
             b.compress(Bitmap.CompressFormat.JPEG, 85, o);
             o.close();
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
     }
 
     private static Bitmap decode(File f) {
@@ -93,7 +93,7 @@ final class MusicArt {
             o.inJustDecodeBounds = false;
             o.inSampleSize = s;
             b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         try {
             //noinspection ResultOfMethodCallIgnored
             CrashLog.fileStep(f.getParentFile().mkdirs(), "mkdirs");
@@ -101,7 +101,7 @@ final class MusicArt {
             if (b == null) { new FileOutputStream(miss).close(); return null; }
             //noinspection ResultOfMethodCallIgnored
             CrashLog.fileStep(miss.delete(), "delete");
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         keep(f, b);
         return b;
     }

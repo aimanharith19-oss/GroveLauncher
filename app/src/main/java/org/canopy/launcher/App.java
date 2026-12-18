@@ -56,8 +56,8 @@ public class App extends Application {
         Prefs.sp(c).edit().putLong("cache_cleared_at", now).apply();
         IO.execute(new Runnable() {
             @Override public void run() {
-                try { wipe(c.getCacheDir(), now - 3600 * 1000L, false); } catch (Throwable ignored) { }
-                try { wipe(c.getExternalCacheDir(), now - 3600 * 1000L, false); } catch (Throwable ignored) { }
+                try { wipe(c.getCacheDir(), now - 3600 * 1000L, false); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
+                try { wipe(c.getExternalCacheDir(), now - 3600 * 1000L, false); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
             }
         });
     }
