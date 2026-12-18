@@ -909,7 +909,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** Mosaic's page after the last home page (one swipe past it). */
     private MosaicPage mosaic;
     private float mosaicAmt;
-    private boolean mosaicShown;
+    private boolean mosaicShown, mosaicPrefetched;
     private final MusicHistory.Listener mosaicMusic = new MusicHistory.Listener() {
         @Override public void onMusicChanged() { if (mosaic != null) mosaic.musicChanged(); }
     };
@@ -1541,6 +1541,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (feed == null) { applyDepth(); applyStatusBar(); }
         }
         if (mosaic != null) {
+            if (mosaicAmt > 0.01f && !mosaicPrefetched) { mosaicPrefetched = true; mosaic.prefetch(); } // start asking Mosaic as the swipe begins
+            else if (mosaicAmt == 0f) mosaicPrefetched = false;
             boolean on = mosaicAmt > 0.98f;
             if (on && !mosaicShown) { mosaicShown = true; mosaic.onShown(); }
             else if (mosaicAmt < 0.02f && mosaicShown) { mosaicShown = false; mosaic.onHidden(); }

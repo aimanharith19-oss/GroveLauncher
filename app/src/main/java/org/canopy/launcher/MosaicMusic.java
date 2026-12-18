@@ -96,14 +96,14 @@ final class MosaicMusic {
     }
 
     /** Shuffle: starts the list at a random song. */
-    static void shuffle(final Context c, final List<MediaBrowser.MediaItem> items) {
+    static void shuffle(final Context c, final List<MosaicPage.Entry> items) {
         if (items.isEmpty()) return;
-        final MediaBrowser.MediaItem pick = items.get(RANDOM.nextInt(items.size()));
+        final MosaicPage.Entry pick = items.get(RANDOM.nextInt(items.size()));
         whenReady(c, new Runnable() {
             @Override public void run() {
                 MediaController mc = controller;
                 if (mc == null) return;
-                try { mc.getTransportControls().playFromMediaId(pick.getMediaId(), null); }
+                try { mc.getTransportControls().playFromMediaId(pick.mediaId, null); }
                 catch (RuntimeException e) { CrashLog.quiet(e); }
             }
         });

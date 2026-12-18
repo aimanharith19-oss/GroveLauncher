@@ -28,6 +28,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.79.1 — Mosaic page loads fast
+- The Mosaic page shows what it showed last time at once (kept on the phone, even after a restart), then quietly refreshes only what changed.
+- It starts asking Mosaic as soon as you begin swiping toward it; the home page arrives in three parts (music, videos, reading), each shown as soon as it's ready.
+- Music lists (playlists, albums, artists, songs) are also kept, so they open instantly.
+- Needs the matching Mosaic update (answers from memory, never waits long for the comics database).
+
 ### What's new in 1.79.0 — Mosaic page, battery
 - **Mosaic page**: swipe past your last home page (the side away from the feed) for Mosaic in Canopy's own style, with tabs:
   - **Home**: now playing, speed dial, continue watching, continue reading, recently played, new for you, recently added videos, rediscover.

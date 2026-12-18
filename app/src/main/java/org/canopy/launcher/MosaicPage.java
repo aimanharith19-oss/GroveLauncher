@@ -54,7 +54,8 @@ final class MosaicPage extends LinearLayout {
     private static final ExecutorService LOADER = Executors.newFixedThreadPool(3);
 
     /** One thing on the page: a song, a list, a video, a photo, a comic… */
-    static final class Entry {
+    static final class Entry implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
         String kind = "", section = "", title = "", sub = "", art, mediaId, show;
         long id, extra, duration, added;
         int season, episode, year, unread;
@@ -175,23 +176,35 @@ final class MosaicPage extends LinearLayout {
         col.addView(nowBox);
         nowPlaying(nowBox);
         final int my = gen;
-        final LinearLayout rest = new LinearLayout(getContext());
-        rest.setOrientation(VERTICAL);
-        col.addView(rest);
-        rest.addView(note("Loading…"));
-        load("home", new Loaded() {
+        // three parts, each shown as soon as it arrives (from memory at once, then refreshed)
+        final LinearLayout dial = box(col), going = box(col), reading = box(col), played = box(col), added = box(col), again = box(col);
+        dial.addView(note("Loading…"));
+        load("home?part=music", new Loaded() {
             @Override public void done(List<Entry> rows, String err) {
                 if (my != gen) return;
-                rest.removeAllViews();
-                if (rows == null) { rest.addView(note(err)); return; }
+                dial.removeAllViews(); played.removeAllViews(); again.removeAllViews();
+                if (rows == null) { dial.addView(note(err)); return; }
                 Map<String, List<Entry>> by = group(rows);
-                songRow(rest, "Speed dial", by.get("dial"), "dial");
-                videoRow(rest, "Continue watching", by.get("continue"));
-                comicRow(rest, "Continue reading", by.get("reading"));
-                songRow(rest, "Recently played", by.get("recent"), "recent");
-                songRow(rest, "New for you", by.get("fresh"), "fresh");
-                videoRow(rest, "Recently added videos", by.get("added"));
-                songRow(rest, "Rediscover", by.get("rediscover"), "rediscover");
+                songRow(dial, "Speed dial", by.get("dial"), "dial");
+                songRow(played, "Recently played", by.get("recent"), "recent");
+                songRow(played, "New for you", by.get("fresh"), "fresh");
+                songRow(again, "Rediscover", by.get("rediscover"), "rediscover");
+            }
+        });
+        load("home?part=video", new Loaded() {
+            @Override public void done(List<Entry> rows, String err) {
+                if (my != gen || rows == null) return;
+                going.removeAllViews(); added.removeAllViews();
+                Map<String, List<Entry>> by = group(rows);
+                videoRow(going, "Continue watching", by.get("continue"));
+                videoRow(added, "Recently added videos", by.get("added"));
+            }
+        });
+        load("home?part=reading", new Loaded() {
+            @Override public void done(List<Entry> rows, String err) {
+                if (my != gen || rows == null) return;
+                reading.removeAllViews();
+                comicRow(reading, "Continue reading", group(rows).get("reading"));
             }
         });
     }
@@ -289,15 +302,27 @@ final class MosaicPage extends LinearLayout {
 
     private void browse(final String parent, final String title) {
         final int my = gen;
-        final LinearLayout col = column();
-        if (!"root".equals(parent)) col.addView(header(title, null));
-        col.addView(note("Loading…"));
-        MosaicMusic.children(getContext(), parent, new MosaicMusic.Children() {
+        final String key = "browse_" + parent;
+        List<Entry> mem = CACHE.get(key);
+        if (mem != null) showBrowse(parent, title, mem); // the last list at once; Mosaic is asked again below
+        else {
+            LinearLayout col = column();
+            if (!"root".equals(parent)) col.addView(header(title, null));
+            col.addView(note("Loading…"));
+        }
+        final Context c = getContext();
+        if (mem == null) ASK.execute(new Runnable() { // from disk while Mosaic connects
+            @Override public void run() {
+                final List<Entry> disk = fromDisk(c, key);
+                if (disk != null) App.MAIN.post(new Runnable() {
+                    @Override public void run() { if (my == gen && CACHE.get(key) == null) { CACHE.put(key, disk); showBrowse(parent, title, disk); } }
+                });
+            }
+        });
+        MosaicMusic.children(c, parent, new MosaicMusic.Children() {
             @Override public void onChildren(final List<MediaBrowser.MediaItem> items, String error) {
-                if (my != gen) return;
-                if (error != null) { showColumnNote(error); return; }
-                List<Entry> list = new ArrayList<>();
-                boolean grid = false;
+                if (error != null) { if (my == gen && CACHE.get(key) == null) showColumnNote(error); return; }
+                final List<Entry> list = new ArrayList<>();
                 for (MediaBrowser.MediaItem it : items) {
                     Entry e = new Entry();
                     e.mediaId = it.getMediaId();
@@ -306,21 +331,36 @@ final class MosaicPage extends LinearLayout {
                     Uri icon = it.getDescription().getIconUri();
                     e.art = icon != null ? icon.toString() : null;
                     e.browsable = it.isBrowsable();
-                    if (e.browsable && e.mediaId != null && (e.mediaId.startsWith("al:") || e.mediaId.startsWith("ar:") || "albums".equals(parent) || "artists".equals(parent))) grid = true;
                     list.add(e);
                 }
-                if ("root".equals(parent)) { musicRoot(list); return; }
-                if (grid) gridOf(title, list, 1f, "artists".equals(parent), new Click() {
-                    @Override public void on(List<Entry> all, int i) { drill(all.get(i)); }
-                });
-                else listOf(title, list, new Click() {
-                    @Override public void on(List<Entry> all, int i) {
-                        Entry e = all.get(i);
-                        if (e.browsable) drill(e); else MosaicMusic.play(getContext(), e.mediaId);
-                    }
-                }, items);
+                List<Entry> old = CACHE.get(key);
+                if (old != null && sig(old).equals(sig(list)) && msig(old).equals(msig(list))) return;
+                CACHE.put(key, list);
+                ASK.execute(new Runnable() { @Override public void run() { toDisk(c, key, list); } });
+                if (my == gen) showBrowse(parent, title, list);
             }
         });
+    }
+
+    private static String msig(List<Entry> rows) {
+        StringBuilder b = new StringBuilder();
+        for (Entry e : rows) b.append(e.mediaId).append('|');
+        return b.toString();
+    }
+
+    private void showBrowse(String parent, String title, List<Entry> list) {
+        if ("root".equals(parent)) { musicRoot(list); return; }
+        boolean grid = false;
+        for (Entry e : list) if (e.browsable && e.mediaId != null && (e.mediaId.startsWith("al:") || e.mediaId.startsWith("ar:") || "albums".equals(parent) || "artists".equals(parent))) grid = true;
+        if (grid) gridOf(title, list, 1f, "artists".equals(parent), new Click() {
+            @Override public void on(List<Entry> all, int i) { drill(all.get(i)); }
+        });
+        else listOf(title, list, new Click() {
+            @Override public void on(List<Entry> all, int i) {
+                Entry e = all.get(i);
+                if (e.browsable) drill(e); else MosaicMusic.play(getContext(), e.mediaId);
+            }
+        }, true);
     }
 
     private void drill(final Entry e) {
@@ -463,7 +503,7 @@ final class MosaicPage extends LinearLayout {
                     + (e.extra > 5000 ? " · " + (int) (e.extra * 100 / Math.max(1, e.duration)) + "% watched" : "");
             if (e.art == null) e.art = "content://com.grove.music.art/video/" + e.id;
         }
-        listOf(show, eps, new Click() { @Override public void on(List<Entry> a, int i) { playVideos(a.subList(i, a.size()), 0, a.get(i).extra); } }, null);
+        listOf(show, eps, new Click() { @Override public void on(List<Entry> a, int i) { playVideos(a.subList(i, a.size()), 0, a.get(i).extra); } }, false);
     }
 
     private void playVideos(List<Entry> list, int index, long pos) {
@@ -625,11 +665,75 @@ final class MosaicPage extends LinearLayout {
     interface Loaded { void done(List<Entry> rows, String err); }
     interface Click { void on(List<Entry> all, int i); }
 
+    /** Last answers, also kept on disk: the page shows them at once, then quietly asks Mosaic again. */
+    private static final Map<String, List<Entry>> CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Long> CACHE_AT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static java.io.File cacheFile(Context c, String path) {
+        return new java.io.File(c.getCacheDir(), "mosaic_" + path.replaceAll("[^a-z]", "_") + ".bin");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Entry> fromDisk(Context c, String path) {
+        java.io.File f = cacheFile(c, path);
+        if (!f.exists()) return null;
+        try (java.io.ObjectInputStream in = new java.io.ObjectInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f)))) {
+            Object o = in.readObject();
+            return o instanceof ArrayList ? (List<Entry>) o : null;
+        } catch (java.io.IOException | ClassNotFoundException | RuntimeException e) {
+            CrashLog.quiet(e);
+            CrashLog.fileStep(f.delete(), "old Mosaic cache");
+            return null;
+        }
+    }
+
+    private static void toDisk(Context c, String path, List<Entry> rows) {
+        try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(cacheFile(c, path))))) {
+            out.writeObject(new ArrayList<>(rows));
+        } catch (java.io.IOException | RuntimeException e) { CrashLog.quiet(e); }
+    }
+
+    private static String sig(List<Entry> rows) {
+        StringBuilder b = new StringBuilder().append(rows.size());
+        for (Entry e : rows) b.append('|').append(e.id).append(e.title).append(e.sub).append(e.extra).append(e.art);
+        return b.toString();
+    }
+
+    /** Swiping toward the page: start asking Mosaic before it's on screen. */
+    void prefetch() {
+        String[] paths = "Home".equals(tab) ? new String[]{"home?part=music", "home?part=video", "home?part=reading"}
+                : "Videos".equals(tab) ? new String[]{"videos"} : "Photos".equals(tab) ? new String[]{"photos"} : "Comics".equals(tab) ? new String[]{"comics"} : new String[0];
+        for (String p : paths) fetch(getContext(), p, null);
+    }
+
     private void load(String path, Loaded out) { load(getContext(), path, out); }
 
     private static void load(final Context c, final String path, final Loaded out) {
-        App.IO.execute(new Runnable() {
+        List<Entry> mem = CACHE.get(path);
+        if (mem != null) out.done(mem, null);
+        Long at = CACHE_AT.get(path);
+        if (mem != null && at != null && System.currentTimeMillis() - at < 30_000) return; // fresh enough
+        fetch(c, path, out);
+    }
+
+    /** Asks Mosaic (off the main thread, several at once); every page waiting hears when the answer changed. */
+    private static final ExecutorService ASK = Executors.newFixedThreadPool(3);
+    private static final Map<String, List<Loaded>> WAITERS = new HashMap<>();
+
+    private static void fetch(final Context c, final String path, final Loaded out) {
+        synchronized (WAITERS) {
+            List<Loaded> w = WAITERS.get(path);
+            if (w != null) { if (out != null) w.add(out); return; } // already asking: just wait for that answer
+            w = new ArrayList<>();
+            if (out != null) w.add(out);
+            WAITERS.put(path, w);
+        }
+        ASK.execute(new Runnable() {
             @Override public void run() {
+                if (CACHE.get(path) == null) { // first time since Canopy started: the last answer from disk, shown at once
+                    final List<Entry> disk = fromDisk(c, path);
+                    if (disk != null && CACHE.get(path) == null) { CACHE.put(path, disk); tell(path, disk, null, false); }
+                }
                 List<Entry> rows = new ArrayList<>();
                 String err = null;
                 try (Cursor cur = c.getContentResolver().query(Uri.parse(DATA + path), null, null, null, null)) {
@@ -640,11 +744,27 @@ final class MosaicPage extends LinearLayout {
                     err = "Update Mosaic to see this here (" + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()) + ")";
                     CrashLog.quiet(e);
                 }
-                final List<Entry> res = err == null ? rows : null;
-                final String error = err;
-                App.MAIN.post(new Runnable() { @Override public void run() { out.done(res, error); } });
+                List<Entry> old = CACHE.get(path);
+                if (err == null) {
+                    CACHE_AT.put(path, System.currentTimeMillis());
+                    if (old != null && sig(old).equals(sig(rows))) { tell(path, null, null, true); return; } // nothing new: pages stay as they are
+                    CACHE.put(path, rows);
+                    toDisk(c, path, rows);
+                    tell(path, rows, null, true);
+                } else tell(path, old, old != null ? null : err, true); // keep showing the last answer if there is one
             }
         });
+    }
+
+    /** Hands an answer to the pages waiting for it (main thread); last = the asking is over. */
+    private static void tell(String path, final List<Entry> rows, final String err, boolean last) {
+        final List<Loaded> w;
+        synchronized (WAITERS) {
+            List<Loaded> l = last ? WAITERS.remove(path) : WAITERS.get(path);
+            w = l == null ? new ArrayList<Loaded>() : new ArrayList<>(l);
+        }
+        if (rows == null && err == null) return;
+        App.MAIN.post(new Runnable() { @Override public void run() { for (Loaded o : w) o.done(rows, err); } });
     }
 
     private static Entry entry(Cursor c) {
@@ -711,21 +831,28 @@ final class MosaicPage extends LinearLayout {
 
     private void showColumnNote(String s) { column().addView(note(s)); }
 
+    private LinearLayout box(LinearLayout col) {
+        LinearLayout b = new LinearLayout(getContext());
+        b.setOrientation(VERTICAL);
+        col.addView(b);
+        return b;
+    }
+
     private void show(View v) {
         content.removeAllViews();
         content.addView(v, new FrameLayout.LayoutParams(-1, -1));
     }
 
-    private void listOf(String title, final List<Entry> items, final Click click, final List<MediaBrowser.MediaItem> playable) {
+    private void listOf(String title, final List<Entry> items, final Click click, boolean songs) {
         LinearLayout box = new LinearLayout(getContext());
         box.setOrientation(VERTICAL);
         LinearLayout h = header(title, String.valueOf(items.size()));
-        if (playable != null && !playable.isEmpty() && !items.isEmpty() && !items.get(0).browsable) {
+        if (songs && !items.isEmpty() && !items.get(0).browsable) {
             h.addView(new View(getContext()), new LayoutParams(0, 1, 1));
             TextView sh = Ui.text(getContext(), "Shuffle", 13, pal.onAccent);
             sh.setPadding(Ui.dp(getContext(), 14), Ui.dp(getContext(), 6), Ui.dp(getContext(), 14), Ui.dp(getContext(), 6));
             sh.setBackground(Ui.round(pal.accent, Ui.dp(getContext(), 100)));
-            sh.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { MosaicMusic.shuffle(getContext(), playable); } });
+            sh.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { MosaicMusic.shuffle(getContext(), items); } });
             h.addView(sh);
         }
         h.setPadding(Ui.dp(getContext(), 16), h.getPaddingTop(), Ui.dp(getContext(), 16), h.getPaddingBottom());
