@@ -91,9 +91,10 @@ public class IconView extends View {
         this.host = host;
         this.style = style;
         Ui.Palette pal = Ui.palette(c);
-        float scale = (style == STYLE_DRAWER ? Prefs.drawerIconScale(c) : Prefs.iconScale(c)) / 100f;
-        int base = style == STYLE_GLANCE ? 44 : style == STYLE_FOLDER ? 50 : 52;
-        iconSize = Math.round(Ui.dp(c, base) * scale * (style == STYLE_DRAWER ? 1f : Ui.compact(c)));
+        // an open folder has its own, larger size: it never follows the home screen's icon size
+        float scale = style == STYLE_FOLDER ? 1f : (style == STYLE_DRAWER ? Prefs.drawerIconScale(c) : Prefs.iconScale(c)) / 100f;
+        int base = style == STYLE_GLANCE ? 44 : style == STYLE_FOLDER ? 58 : 52;
+        iconSize = Math.round(Ui.dp(c, base) * scale * (style == STYLE_DRAWER || style == STYLE_FOLDER ? 1f : Ui.compact(c)));
         showLabel = (style == STYLE_DRAWER && Prefs.drawerLabels(c)) || style == STYLE_FOLDER || style == STYLE_GLANCE
                 || (style == STYLE_HOME && Prefs.showLabels(c))
                 || (style == STYLE_DOCK && Prefs.sp(c).getBoolean("dock_labels", false));
@@ -106,7 +107,7 @@ public class IconView extends View {
         fluid = Anim.fluid(c);
         folderChosen = Prefs.folderIconColor(c);
         folderPreview = Prefs.sp(c).getString("folder_preview", "grid");
-        tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style == STYLE_GLANCE ? 11 : Prefs.labelSize(c),
+        tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style == STYLE_GLANCE ? 11 : style == STYLE_FOLDER ? 12.5f : Prefs.labelSize(c),
                 c.getResources().getDisplayMetrics()));
         badgeMode = Prefs.badges(c);
         badgePaint.setColor(pal.accent);

@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.83.0
+- **New folder design.** An open folder is now one big rounded sheet in the middle of the screen that grows out of the folder icon. At the top is its name (tap it or the pencil to rename) with the number of apps under it. Icons are bigger (58 dp) with clearer labels, and they no longer shrink with the home screen icon size. Columns adapt to how many apps it holds (2, 3 or 4), and the setting Folder columns still lets you pick.
+
 ### What's new in 1.82.1
 - **Grove Guard is now called Bastion** everywhere in Canopy: the feed card, settings, the web tabs' block page and messages. It still connects to the same app.
 

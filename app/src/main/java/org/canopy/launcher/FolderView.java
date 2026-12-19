@@ -41,41 +41,62 @@ public class FolderView extends FrameLayout {
         if (folder != null) entries.addAll(folder.children);
         else for (AppInfo a : AppRepository.get(launcher).visible()) if (group.apps.contains(a.key)) entries.add(a);
         Ui.Palette pal = Ui.palette(launcher);
-        setBackgroundColor(0x55000000);
+        setBackgroundColor(0x80000000);
         setClickable(true);
         setOnClickListener(detached1(launcher));
 
+        final int n = Math.max(1, entries.size());
+        int screenW = launcher.getResources().getDisplayMetrics().widthPixels, screenH = launcher.getResources().getDisplayMetrics().heightPixels;
+        int p = Ui.dp(launcher, 20), cellW = Ui.dp(launcher, 86);
+        int maxCols = Math.max(2, (Math.min(screenW, Ui.dp(launcher, 460)) - Ui.dp(launcher, 32) - 2 * p) / cellW);
+        final int fixed = Prefs.sp(launcher).getInt("folder_cols", 0); // 0 = automatic
+        int cols = fixed > 0 ? fixed : n <= 4 ? 2 : n <= 9 ? 3 : 4;
+        cols = Math.max(1, Math.min(cols, maxCols));
+        int bg = Prefs.folderBg(launcher);
+        int ink = Prefs.folderBgColor(launcher) != 0 ? Ui.textOn(Prefs.folderBgColor(launcher)) : pal.text;
+        int sub = Prefs.folderBgColor(launcher) != 0 ? Ui.alpha(ink, 0xAA) : pal.subtext;
+
+        // the card: one big rounded sheet, its own size whatever the home screen's icons are
         card = new LinearLayout(launcher);
         card.setOrientation(LinearLayout.VERTICAL);
-        bubble = new Bubble(Prefs.folderBg(launcher), Ui.dp(launcher, 26), Ui.dp(launcher, 12));
-        card.setBackground(bubble);
-        card.setElevation(Ui.dp(launcher, 10));
-        int p = Ui.dp(launcher, 14);
-        pad = p;
-        card.setPadding(p, p, p, p);
+        card.setBackground(Ui.round(bg, Ui.dp(launcher, 32)));
+        card.setElevation(Ui.dp(launcher, 16));
+        card.setPadding(p, Ui.dp(launcher, 18), p, Ui.dp(launcher, 14));
         card.setClickable(true);
 
+        // header: name (tap to rename) with the number of apps under it, and a pencil
+        LinearLayout head = new LinearLayout(launcher);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout names = new LinearLayout(launcher);
+        names.setOrientation(LinearLayout.VERTICAL);
         title = new EditText(launcher);
-
         Ui.tintField(launcher, title);
         title.setText(folder != null ? (folder.title == null ? "Folder" : folder.title) : group.name);
-        title.setTextColor(Prefs.folderBgColor(launcher) != 0 ? Ui.textOn(Prefs.folderBgColor(launcher)) : pal.text);
-        title.setTextSize(18);
-        title.setGravity(Gravity.CENTER);
+        title.setTextColor(ink);
+        title.setTextSize(22);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         title.setBackground(null);
+        title.setPadding(Ui.dp(launcher, 6), 0, 0, 0);
         title.setSingleLine(true);
         title.setSelectAllOnFocus(true);
         title.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        card.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        names.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        android.widget.TextView count = Ui.text(launcher, entries.size() == 1 ? "1 app" : entries.size() + " apps", 13, sub);
+        count.setPadding(Ui.dp(launcher, 6), Ui.dp(launcher, 2), 0, 0);
+        names.addView(count);
+        head.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        android.widget.ImageView pen = Ui.iconButton(launcher, R.drawable.ic_edit, sub, renamer(title));
+        pen.setContentDescription("Rename folder");
+        head.addView(pen, new LinearLayout.LayoutParams(Ui.dp(launcher, 40), Ui.dp(launcher, 40)));
+        card.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        final int n = Math.max(1, entries.size());
-        final int fixed = Prefs.sp(launcher).getInt("folder_cols", 0); // 0 = automatic
-        final int cols = fixed > 0 ? fixed : Math.max(1, Math.min(5, n <= 4 ? n : (n <= 9 ? 3 : n <= 16 ? 4 : 5)));
         GridView grid = new GridView(launcher);
         grid.setNumColumns(cols);
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setSelector(new ColorDrawable(Color.TRANSPARENT));
         grid.setVerticalScrollBarEnabled(false);
+        grid.setVerticalSpacing(Ui.dp(launcher, 6));
+        grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
         final IconView probe = new IconView(launcher, launcher, IconView.STYLE_FOLDER);
         final int cellH = probe.desiredHeight();
         grid.setAdapter(new BaseAdapter() {
@@ -101,116 +122,58 @@ public class FolderView extends FrameLayout {
                 return v;
             }
         });
-        // no cap on how many apps: every row shows, scrolling only if the folder is taller than the screen
+        // every app shows; it scrolls only when the folder would be taller than most of the screen
         int rows = (int) Math.ceil(n / (double) cols);
-        int maxRows = Math.max(2, (int) ((launcher.getResources().getDisplayMetrics().heightPixels * 0.62f) / cellH));
-        int gridH = Math.min(rows, maxRows) * cellH;
-        card.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, gridH));
+        int maxRows = Math.max(2, (int) ((screenH * 0.6f) / (cellH + Ui.dp(launcher, 6))));
+        int shown = Math.min(rows, maxRows);
+        int gridH = shown * cellH + (shown - 1) * Ui.dp(launcher, 6);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, gridH);
+        glp.topMargin = Ui.dp(launcher, 14);
+        card.addView(grid, glp);
 
-        int screenW = launcher.getResources().getDisplayMetrics().widthPixels;
-        int cardW = Math.min(screenW - Ui.dp(launcher, 32), Ui.dp(launcher, 96) * cols + 2 * p);
-        LayoutParams lp = new LayoutParams(Math.max(cardW, Ui.dp(launcher, 220)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        addView(card, lp);
+        int cardW = Math.max(Ui.dp(launcher, 280), cellW * cols + 2 * p);
+        addView(card, new LayoutParams(Math.min(cardW, screenW - Ui.dp(launcher, 32)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         card.setAlpha(0f);
-        post(new Runnable() { @Override public void run() { placeBubble(); } });
+        post(new Runnable() { @Override public void run() { open(); } });
     }
 
-    private final Bubble bubble;
-    private final int pad;
     private View anchor;
 
-    /** The icon it opened from: the folder pops out of it like a chat bubble, its tail pointing at the icon. */
+    /** The icon it opened from: the folder grows out of it. */
     void setAnchor(View v) { anchor = v; }
 
-    private void placeBubble() {
-        int[] me = new int[2];
-        getLocationOnScreen(me);
-        int w = getWidth(), h = getHeight(), cw = card.getWidth(), ch = card.getHeight();
-        int margin = Ui.dp(getContext(), 12), tail = bubble.tailH;
-        if (anchor == null || !anchor.isAttachedToWindow() || cw == 0) {
-            bubble.setTail(0, false, false);
-            Anim.popIn(card);
-            card.setAlpha(1f);
-            return;
+    /** Grows the card out of the folder icon (or the middle of the screen) into the centre. */
+    private void open() {
+        int cw = card.getWidth(), ch = card.getHeight();
+        if (cw == 0) { card.setAlpha(1f); return; }
+        float px = cw / 2f, py = ch / 2f;
+        if (anchor != null && anchor.isAttachedToWindow()) {
+            int[] a = new int[2], me = new int[2];
+            anchor.getLocationOnScreen(a);
+            card.getLocationOnScreen(me);
+            px = a[0] - me[0] + anchor.getWidth() / 2f;
+            py = a[1] - me[1] + anchor.getHeight() / 2f;
         }
-        int[] a = new int[2];
-        anchor.getLocationOnScreen(a);
-        float ax = a[0] - me[0] + anchor.getWidth() / 2f, ayTop = a[1] - me[1], ayBottom = ayTop + anchor.getHeight();
-        boolean below = h - ayBottom - margin >= ch + tail || ayTop < h / 2f;
-        // leave room for the tail on the side that points at the icon
-        card.setPadding(pad, pad + (below ? tail : 0), pad, pad + (below ? 0 : tail));
-        card.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST));
-        ch = card.getMeasuredHeight();
-        float x = Math.max(margin, Math.min(w - cw - margin, ax - cw / 2f));
-        float y = below ? Math.min(h - ch - margin, ayBottom - Ui.dp(getContext(), 4))
-                : Math.max(margin, ayTop - ch + Ui.dp(getContext(), 4));
-        Object lpRaw = card.getLayoutParams();
-        if (!(lpRaw instanceof LayoutParams)) return; // (checked, not assumed)
-        LayoutParams lp = (LayoutParams) lpRaw;
-        lp.gravity = Gravity.TOP | Gravity.START;
-        card.setLayoutParams(lp);
-        card.setTranslationX(x);
-        card.setTranslationY(y);
-        float tx = Math.max(bubble.radius + tail, Math.min(cw - bubble.radius - tail, ax - x));
-        bubble.setTail(tx, below, true);
-        // grow out of the tail
-        card.setPivotX(tx);
-        card.setPivotY(below ? 0 : ch);
-        card.setScaleX(0.3f);
-        card.setScaleY(0.3f);
-        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Anim.dur(getContext(), 260))
-                .setInterpolator(Anim.fluid(getContext()) ? new android.view.animation.OvershootInterpolator(1.1f) : Anim.open(getContext())).start();
+        card.setPivotX(px);
+        card.setPivotY(py);
+        card.setScaleX(0.15f);
+        card.setScaleY(0.15f);
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Anim.dur(getContext(), 300))
+                .setInterpolator(Anim.fluid(getContext()) ? new android.view.animation.OvershootInterpolator(0.8f) : Anim.open(getContext())).start();
+        setAlpha(0f);
+        animate().alpha(1f).setDuration(Anim.dur(getContext(), 200)).start();
     }
 
-    /** Rounded card with a small tail, like a conversation bubble. */
-    static final class Bubble extends android.graphics.drawable.Drawable {
-        final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        final float radius;
-        final int tailH;
-        private float tailX;
-        private boolean tailTop, hasTail;
-        private final android.graphics.Path path = new android.graphics.Path();
-
-        Bubble(int color, float radius, int tailH) {
-            p.setColor(color);
-            this.radius = radius;
-            this.tailH = tailH;
-        }
-
-        void setTail(float x, boolean top, boolean show) { tailX = x; tailTop = top; hasTail = show; invalidateSelf(); }
-
-        @Override public void draw(android.graphics.Canvas c) {
-            android.graphics.Rect b = getBounds();
-            float l = b.left, r = b.right, t = b.top + (hasTail && tailTop ? tailH : 0), bt = b.bottom - (hasTail && !tailTop ? tailH : 0);
-            path.reset();
-            path.addRoundRect(l, t, r, bt, radius, radius, android.graphics.Path.Direction.CW);
-            if (hasTail) {
-                android.graphics.Path tp = new android.graphics.Path();
-                float half = tailH * 1.1f, x = b.left + tailX;
-                if (tailTop) {
-                    tp.moveTo(x - half, t + 1);
-                    tp.quadTo(x - half * 0.25f, t - tailH * 0.4f, x, b.top);
-                    tp.quadTo(x + half * 0.25f, t - tailH * 0.4f, x + half, t + 1);
-                } else {
-                    tp.moveTo(x - half, bt - 1);
-                    tp.quadTo(x - half * 0.25f, bt + tailH * 0.4f, x, b.bottom);
-                    tp.quadTo(x + half * 0.25f, bt + tailH * 0.4f, x + half, bt - 1);
-                }
-                tp.close();
-                path.op(tp, android.graphics.Path.Op.UNION);
+    /** The pencil: put the cursor in the name and bring up the keyboard. */
+    private static OnClickListener renamer(final EditText t) {
+        return new OnClickListener() {
+            @Override public void onClick(View v) {
+                t.requestFocus();
+                t.selectAll();
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) t.getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showSoftInput(t, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
             }
-            c.drawPath(path, p);
-        }
-
-        @Override public void getOutline(android.graphics.Outline o) {
-            android.graphics.Rect b = getBounds();
-            int t = b.top + (hasTail && tailTop ? tailH : 0), bt = b.bottom - (hasTail && !tailTop ? tailH : 0);
-            o.setRoundRect(b.left, t, b.right, bt, radius); // shadow follows the card
-        }
-
-        @Override public void setAlpha(int a) { p.setAlpha(a); }
-        @Override public void setColorFilter(android.graphics.ColorFilter f) { p.setColorFilter(f); }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
     }
 
     /** Marks icons that live in an app-drawer folder. */
