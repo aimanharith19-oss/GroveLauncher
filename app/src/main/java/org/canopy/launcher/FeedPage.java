@@ -1358,7 +1358,7 @@ public final class FeedPage extends LinearLayout {
     }
 
     private List<JSONObject> tasks() {
-        if (GroveNotesLink.on(getContext())) { Notes.setOnExternalChange(refreshLater); return GroveNotesLink.tasks(getContext()); }
+        if (ScrignoLink.on(getContext())) { Notes.setOnExternalChange(refreshLater); return ScrignoLink.tasks(getContext()); }
         List<JSONObject> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(gp.getString("tasks", "[]"));
@@ -1368,7 +1368,7 @@ public final class FeedPage extends LinearLayout {
     }
 
     private void saveTasks(List<JSONObject> l) {
-        if (GroveNotesLink.on(getContext())) { GroveNotesLink.saveTasks(getContext(), l); return; }
+        if (ScrignoLink.on(getContext())) { ScrignoLink.saveTasks(getContext(), l); return; }
         JSONArray a = new JSONArray();
         for (JSONObject o : l) a.put(o);
         gp.edit().putString("tasks", a.toString()).apply();
@@ -1661,7 +1661,7 @@ public final class FeedPage extends LinearLayout {
             e.setBackground(null);
             e.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 2));
             e.setGravity(Gravity.TOP | Gravity.START);
-            if (n.list) { // a Grove Notes checklist: tap to tick and edit it there
+            if (n.list) { // a Scrigno checklist: tap to tick and edit it there
                 e.setFocusable(false);
                 e.setOnClickListener(detached13(c, n));
             }
@@ -1698,11 +1698,11 @@ public final class FeedPage extends LinearLayout {
             del.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
                     android.widget.PopupMenu pm = new android.widget.PopupMenu(c, del);
-                    if (n.key != null) pm.getMenu().add("Open in Jot");
+                    if (n.key != null) pm.getMenu().add("Open in Scrigno");
                     pm.getMenu().add("Delete note");
                     pm.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
                         @Override public boolean onMenuItemClick(android.view.MenuItem it) {
-                            if ("Open in Jot".contentEquals(it.getTitle())) { GroveNotesLink.open(c, n.key); return true; }
+                            if ("Open in Scrigno".contentEquals(it.getTitle())) { ScrignoLink.open(c, n.key); return true; }
                             Ui.dialog(c).setTitle("Delete this note?").setMessage("It's removed from the feed and the notification shade.")
                                     .setPositiveButton("Delete", new android.content.DialogInterface.OnClickListener() {
                                         @Override public void onClick(android.content.DialogInterface d, int w) { removeCallbacks(save); Notes.delete(c, n.id, true); refresh(); }
@@ -3193,7 +3193,7 @@ public final class FeedPage extends LinearLayout {
 
     /** Made in a static method so it holds no reference to the outer object. */
     private static OnClickListener detached13(final Context c, final Notes.Note n) {
-        return new OnClickListener() { @Override public void onClick(View v) { GroveNotesLink.open(c, n.key); } };
+        return new OnClickListener() { @Override public void onClick(View v) { ScrignoLink.open(c, n.key); } };
     }
 
     /** Made in a static method so it holds no reference to the outer object. */

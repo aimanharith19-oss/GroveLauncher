@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.82.0
+- **Scrigno replaces Jot.** The feed's notes and tasks, the Quick Settings note tile and "Open in Scrigno" now use Scrigno. Jot support is removed. Without Scrigno, notes and tasks stay in the launcher itself.
+
 ### What's new in 1.81.1
 - **Feed web tabs load first time again.** A tab frozen to save battery while you were in an app could stay frozen when you came back to the feed, so pages stalled half-loaded and needed several refreshes. Tabs now wake as soon as the feed shows, and loading, reloading or going back always wakes the tab first.
 

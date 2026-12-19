@@ -15,31 +15,66 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * When Grove Notes is installed it is the home of all notes and tasks: the feed reads and edits them there,
- * and Grove Notes keeps the notes in the notification shade. The launcher's own notes and tasks are moved
- * over once, the first time Grove Notes is found.
+ * When Scrigno is installed it is the home of all notes and tasks: the feed reads and edits them there,
+ * and Scrigno keeps the notes in the notification shade. The launcher's own notes and tasks are moved
+ * over once, the first time Scrigno is found. (Jot is no longer supported: Scrigno replaced it.)
  */
-final class GroveNotesLink {
-    private GroveNotesLink() {}
+final class ScrignoLink {
+    private ScrignoLink() {}
 
-    static final String PKG = "org.grove.notes";
-    private static final Uri BASE = Uri.parse("content://org.grove.notes.provider");
-    private static final Uri NOTES = Uri.withAppendedPath(BASE, "notes"), TASKS = Uri.withAppendedPath(BASE, "tasks");
+    static final String PKG = "app.scrigno";
+    private static Uri BASE = Uri.EMPTY, NOTES = Uri.EMPTY, TASKS = Uri.EMPTY;
+    private static String editActivity;
+    private static long lookedAt;
     private static boolean observing;
     static volatile long ownWrite;
 
-    static boolean on(Context c) {
-        return Ui.groveProvider(c, "org.grove.notes.provider", PKG); // only the real Grove Notes gets your notes
+    static synchronized boolean on(Context c) {
+        if (BASE == Uri.EMPTY && android.os.SystemClock.uptimeMillis() - lookedAt > 30000L) find(c);
+        return BASE != Uri.EMPTY && Ui.groveProvider(c, BASE.getAuthority(), PKG); // only the real Scrigno gets your notes
     }
 
-    /** Grove Notes changed something: redraw the feed's cards. */
+    /** Finds Scrigno's notes provider and note editor (looked up, so it keeps working if Scrigno moves them). */
+    private static void find(Context c) {
+        lookedAt = android.os.SystemClock.uptimeMillis();
+        if (c.getPackageManager().getLaunchIntentForPackage(PKG) == null) return; // not installed
+        android.content.pm.PackageInfo pi;
+        try {
+            pi = c.getPackageManager().getPackageInfo(PKG, android.content.pm.PackageManager.GET_PROVIDERS | android.content.pm.PackageManager.GET_ACTIVITIES);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) { CrashLog.quiet(e); return; } // uninstalled just now
+        String auth = null;
+        if (pi.providers != null) for (android.content.pm.ProviderInfo p : pi.providers) {
+            if (!p.exported || p.authority == null) continue;
+            String n = (p.name + " " + p.authority).toLowerCase(java.util.Locale.ROOT);
+            if (n.contains("note")) { auth = p.authority.split(";")[0]; break; }
+            if (auth == null && p.authority.endsWith(".provider")) auth = p.authority.split(";")[0];
+        }
+        if (pi.activities != null) for (android.content.pm.ActivityInfo a : pi.activities) {
+            if (!a.exported || !a.name.endsWith("EditActivity")) continue;
+            if (editActivity == null || a.name.toLowerCase(java.util.Locale.ROOT).contains("note")) editActivity = a.name;
+        }
+        if (auth == null) { CrashLog.quiet(new IllegalStateException("Scrigno is installed but has no notes provider Canopy can use")); return; }
+        BASE = Uri.parse("content://" + auth);
+        NOTES = Uri.withAppendedPath(BASE, "notes");
+        TASKS = Uri.withAppendedPath(BASE, "tasks");
+    }
+
+    /** Scrigno's note editor (a note when key is given, else a new note); its main screen if it has none. */
+    static Intent editor(Context c, String key) {
+        Intent i = editActivity != null ? new Intent().setClassName(PKG, editActivity) : c.getPackageManager().getLaunchIntentForPackage(PKG);
+        if (i == null) return null;
+        if (key != null) i.putExtra("id", key);
+        return i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** Scrigno changed something: redraw the feed's cards. */
     static void observe(Context c) {
         if (observing) return;
         observing = true;
         c.getApplicationContext().getContentResolver().registerContentObserver(BASE, true, new ContentObserver(App.MAIN) {
             @Override public void onChange(boolean self) {
                 BatteryLog.count(BatteryLog.NOTES);
-                // our own edits echo back from Grove Notes: ignore them, or the feed redraws while you type
+                // our own edits echo back from Scrigno: ignore them, or the feed redraws while you type
                 if (System.currentTimeMillis() - ownWrite < 2500) return;
                 if (Notes.onExternalChange != null) Notes.onExternalChange.run();
             }
@@ -109,17 +144,14 @@ final class GroveNotesLink {
 
     static void clearNotes(Context c) { try { c.getContentResolver().delete(NOTES, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); } }
 
-    /** Opens a note (a checklist, say) in Grove Notes itself. */
+    /** Opens a note (a checklist, say) in Scrigno itself. */
     static void open(Context c, String key) {
-        try {
-            c.startActivity(new Intent().setClassName(PKG, PKG + ".EditActivity").putExtra("id", key).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException e) { Ui.toast(c, "Couldn't open Jot"); }
+        Intent i = editor(c, key);
+        try { if (i == null) throw new android.content.ActivityNotFoundException("no Scrigno editor"); c.startActivity(i); }
+        catch (RuntimeException e) { CrashLog.quiet(e); Ui.toast(c, "Couldn't open Scrigno"); }
     }
 
-    static void newNote(Context c) {
-        try { c.startActivity(new Intent().setClassName(PKG, PKG + ".EditActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Exception e) { Ui.toast(c, "Couldn't open Jot"); }
-    }
+    static void newNote(Context c) { open(c, null); }
 
     // ------------------------------------------------------------------ tasks (the feed keeps them as {t, d} objects)
 
@@ -178,8 +210,8 @@ final class GroveNotesLink {
 
     private static void migrate(Context c) {
         android.content.SharedPreferences sp = c.getSharedPreferences("notes", Context.MODE_PRIVATE);
-        if (sp.getBoolean("moved_to_grove_notes", false)) return;
-        sp.edit().putBoolean("moved_to_grove_notes", true).apply();
+        if (sp.getBoolean("moved_to_scrigno", false)) return;
+        sp.edit().putBoolean("moved_to_scrigno", true).apply();
         for (Notes.Note n : Notes.local(c)) if (!n.text.trim().isEmpty()) add(c, n);
         Notes.cancelLocal(c);
         sp.edit().putString("list", "[]").apply();

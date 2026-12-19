@@ -18,7 +18,7 @@ final class BatteryLog {
     private BatteryLog() { }
 
     static final int NOTIFICATION = 0, MUSIC = 1, WIDGET = 2, NOTES = 3;
-    private static final String[] NAMES = {"notifications handled", "music player changes", "widget updates", "note changes from Jot"};
+    private static final String[] NAMES = {"notifications handled", "music player changes", "widget updates", "note changes from Scrigno"};
     private static final long[] bg = new long[NAMES.length];
     private static long fgCpu, bgCpu, fgWall, bgWall, webBgMs, since;
     private static long markCpu = -1, markWall, webMark = -1;
