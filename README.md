@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.81.1
+- **Feed web tabs load first time again.** A tab frozen to save battery while you were in an app could stay frozen when you came back to the feed, so pages stalled half-loaded and needed several refreshes. Tabs now wake as soon as the feed shows, and loading, reloading or going back always wakes the tab first.
+
 ### What's new in 1.81.0
 - **Looks** (Settings › Appearance › Looks & homepacks): 120 looks to switch whenever you like. 20 originals (Bento, Words only, Orbit, Live tiles, Terminal, Brutalist, Morning paper, Neon night…) plus 100 made from popular colour themes (Catppuccin, Nord, Dracula, Gruvbox, Tokyo Night, Solarized, Monokai Pro, Rosé Pine, Kanagawa, Everforest, One Dark, Ayu, GitHub) on 24 layouts. Four layouts are new, after other launchers' ideas: Info list, Dot matrix, Start menu, Widget column. Classic keeps your own pages of icons and widgets.
 - **Everything follows the look.** The feed, app drawer and settings take its colours and font, so the whole launcher matches.

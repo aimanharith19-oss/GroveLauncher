@@ -342,6 +342,17 @@ final class FeedWeb {
         final String id;
         final java.util.concurrent.atomic.AtomicInteger blocked = new java.util.concurrent.atomic.AtomicInteger();
 
+        /** Loading needs a running page: wake this tab first (it may have been frozen to save battery). */
+        private void awake() {
+            Context b = getContext() instanceof android.content.MutableContextWrapper ? ((android.content.MutableContextWrapper) getContext()).getBaseContext() : getContext();
+            if (b instanceof LauncherActivity) ((LauncherActivity) b).wakeTab(this);
+        }
+        @Override public void loadUrl(String url) { awake(); super.loadUrl(url); }
+        @Override public void loadUrl(String url, java.util.Map<String, String> headers) { awake(); super.loadUrl(url, headers); }
+        @Override public void reload() { awake(); super.reload(); }
+        @Override public void goBack() { awake(); super.goBack(); }
+        @Override public void goForward() { awake(); super.goForward(); }
+
         CardWebView(Context c, String id) {
             super(c);
             this.id = id;

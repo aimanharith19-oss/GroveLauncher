@@ -210,6 +210,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         // so the home screen appears at once when you leave an app.
         // …and in two steps, ~1 s later: the widgets' updates (every one inflates views on the main thread) and the web tabs
         // used to land exactly when you swiped up to the drawer, which was the stutter after leaving an app.
+        if (feedAmt > 0.02f && !webViews.isEmpty()) { // coming back to the feed: its web tab must not stay frozen
+            try { wakeWeb(); webForFeed = true; } catch (Throwable t) { CrashLog.quiet(t); }
+        }
         root.postDelayed(new Runnable() {
             @Override public void run() {
                 if (stopped) return;
@@ -243,6 +246,18 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         // JavaScript timers are shared by every page: only stop them when nothing is playing
         if (any != null && !spared) { any.pauseTimers(); webAsleep = true; BatteryLog.webAwake(false); }
+        webForFeed = false; // coming back to the feed wakes the tab on screen again
+    }
+
+    /**
+     * A web tab is about to load, reload or go back: it must be awake, or the page stalls half-loaded
+     * (frozen script timers), and only refreshing again and again got it going.
+     */
+    void wakeTab(android.webkit.WebView wv) {
+        if (stopped) return;
+        root.removeCallbacks(sleepWebRunnable);
+        if (webAsleep) { wv.resumeTimers(); webAsleep = false; }
+        wv.onResume();
     }
 
     /** A web tab was just put on screen: make sure it is awake and repaints (a re-attached page could stay blank). */
@@ -1628,7 +1643,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** Web tabs only run while the feed is on screen: on the home screen and in the drawer they are frozen (playing media is spared). */
     private void syncWebToFeed() {
         boolean open = feedAmt > 0.02f;
-        if (open == webForFeed || webViews.isEmpty()) return;
+        // (a tab frozen while you were in an app is woken as soon as the feed shows, even if the feed never closed)
+        if ((open == webForFeed && !(open && webAsleep)) || webViews.isEmpty()) return;
         webForFeed = open;
         try {
             if (open) wakeWeb();
