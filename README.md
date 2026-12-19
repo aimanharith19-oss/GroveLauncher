@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.83.3
+- **The Notes card is a scrolling box.** All your notes are in it, and the box is never taller than about half the screen. Drag up or down inside it to scroll your notes. At its top or bottom, the feed scrolls on, and a sideways swipe still changes pages. The notes in your notification shade come first. "Show all" and "Clear all" are gone.
+
 ### What's new in 1.83.2
 - **The Notes card stays short.** It shows 3 notes (the ones in your notification shade first), with "Show all N notes" to expand it and "Open Scrigno" for everything. Long notes scroll inside their box instead of stretching the feed. "Clear all" is hidden when your notes live in Scrigno, so 20+ notes can't be wiped by one tap.
 
