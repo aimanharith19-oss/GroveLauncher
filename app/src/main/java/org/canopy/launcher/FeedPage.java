@@ -71,7 +71,7 @@ public final class FeedPage extends LinearLayout {
     private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     static final String[] BUILTIN = {"bookmarks", "music", "calendar", "tasks", "screentime", "apps", "notes", "device", "guard", "notifs", "dns", "media"};
     static final String[] BUILTIN_LABELS = {"Bookmarks", "Your music", "Agenda", "To-do", "Screen time today", "Most used", "Notes", "Device",
-            "Grove Guard", "Notification history", "Private DNS", "Mosaic stats"};
+            "Bastion", "Notification history", "Private DNS", "Mosaic stats"};
     private static final String[] SIZES = {"Small", "Medium", "Large", "Extra large"};
     private static final int[] SIZE_DP = {110, 180, 280, 400};
 
@@ -2209,9 +2209,9 @@ public final class FeedPage extends LinearLayout {
         row.postDelayed(new Runnable() { @Override public void run() { fillDns(hs, row); } }, 900);
     }
 
-    // ------------------------------------------------------------------ Grove Guard (your antivirus & firewall app)
+    // ------------------------------------------------------------------ Bastion (your antivirus & firewall app)
 
-    /** Grove Guard: malware scanner, web protection and firewall (Hypatia + ShizuWall, rebuilt). */
+    /** Bastion: malware scanner, web protection and firewall (Hypatia + ShizuWall, rebuilt). */
     static final String GUARD = "org.grove.guard";
     private static final Uri GUARD_STATUS = Uri.parse("content://org.grove.guard.status/status");
     private static final Uri GUARD_EVENTS = Uri.parse("content://org.grove.guard.status/events");
@@ -2237,7 +2237,7 @@ public final class FeedPage extends LinearLayout {
     }
 
     /**
-     * Grove Guard's status, live (it tells Canopy when anything changes): realtime scanning with a switch, web
+     * Bastion's status, live (it tells Canopy when anything changes): realtime scanning with a switch, web
      * protection, threats, the firewall, and its latest activity — plus scan, update and firewall controls.
      */
     private View guardBody() {
@@ -2245,7 +2245,7 @@ public final class FeedPage extends LinearLayout {
         final LinearLayout col = new LinearLayout(c);
         col.setOrientation(VERTICAL);
         final android.database.ContentObserver obs = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
-            // Groveguard signals at most every ~5 s; rebuild only while the card is on screen
+            // Bastion signals at most every ~5 s; rebuild only while the card is on screen
             @Override public void onChange(boolean self) { if (notifsVisible(col)) fillGuard(col); else col.setTag(R.id.notif_dirty, Boolean.TRUE); }
         };
         col.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
@@ -2266,7 +2266,7 @@ public final class FeedPage extends LinearLayout {
 
     private static final Uri GUARD_STATS = Uri.parse("content://org.grove.guard.status/stats");
 
-    /** One row of Grove Guard's status, or null if it can't be read. */
+    /** One row of Bastion's status, or null if it can't be read. */
     private android.content.ContentValues guardStatus() { return guardQuery(GUARD_STATUS); }
 
     private android.content.ContentValues guardQuery(Uri uri) {
@@ -2290,22 +2290,22 @@ public final class FeedPage extends LinearLayout {
     }
 
     private void guardSend(String action, Intent extras) {
-        // the verified connection first (Groveguard 1.2+ refuses unsigned broadcasts), the old broadcast as a fallback
+        // the verified connection first (Bastion 1.2+ refuses unsigned broadcasts), the old broadcast as a fallback
         if (Guard.control(getContext(), action, extras == null ? null : extras.getExtras())) return;
         Intent i = new Intent(action).setComponent(new android.content.ComponentName(GUARD, GUARD + ".fw.AutomationReceiver"));
         if (extras != null) i.putExtras(extras);
-        try { getContext().sendBroadcast(i); } catch (Exception e) { Ui.toast(getContext(), "Couldn't reach Grove Guard"); }
+        try { getContext().sendBroadcast(i); } catch (Exception e) { Ui.toast(getContext(), "Couldn't reach Bastion"); }
     }
 
     private void fillGuard(final LinearLayout col) {
         final Context c = getContext();
         col.removeAllViews();
         if (!installed(GUARD)) {
-            col.addView(Ui.text(c, "Grove Guard isn't installed. Install the Grove Guard APK to see its protection here.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Bastion isn't installed. Install the Bastion APK to see its protection here.", 13, pal.subtext));
             return;
         }
-        // ask Grove Guard off the main thread: waiting for it here froze the launcher when Guard was busy
-        col.addView(Ui.text(c, "Reading Grove Guard\u2026", 13, pal.subtext));
+        // ask Bastion off the main thread: waiting for it here froze the launcher when Guard was busy
+        col.addView(Ui.text(c, "Reading Bastion\u2026", 13, pal.subtext));
         App.IO.execute(new Runnable() {
             @Override public void run() {
                 final android.content.ContentValues got = guardStatus();
@@ -2541,9 +2541,9 @@ public final class FeedPage extends LinearLayout {
         col.setOnClickListener(new OnClickListener() { @Override public void onClick(View x) { openApp(MEDIA); } });
     }
 
-    /** Groveguard 2.3+: what it blocked — DNS lookups today, the 4 busiest block lists, apps cut off from the internet. */
+    /** Bastion 2.3+: what it blocked — DNS lookups today, the 4 busiest block lists, apps cut off from the internet. */
     private void fillGuardStats(final LinearLayout col, final android.content.ContentValues s) {
-        if (s == null) return; // older Groveguard
+        if (s == null) return; // older Bastion
         final Context c = getContext();
         java.util.Locale L = java.util.Locale.getDefault();
         int at = Math.max(0, col.getChildCount() - 1); // above the buttons
@@ -2562,7 +2562,7 @@ public final class FeedPage extends LinearLayout {
         dnsRow.addView(big);
         TextView dnsSub = Ui.text(c, dnsOn
                 ? String.format(L, "  blocked today of %,d lookups%s\n  %,d blocked in total", qT, pct == null ? "" : String.format(L, " (%.1f%%)", pct), bAll)
-                : "  DNS filter is off \u2014 tap to turn it on in Groveguard", 12, pal.subtext);
+                : "  DNS filter is off \u2014 tap to turn it on in Bastion", 12, pal.subtext);
         dnsRow.addView(dnsSub, new LinearLayout.LayoutParams(0, -2, 1));
         dnsRow.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { openGuardTab(12); } });
         box.addView(dnsRow);
@@ -2626,7 +2626,7 @@ public final class FeedPage extends LinearLayout {
         return l == null ? 0 : l;
     }
 
-    /** Open Groveguard on a tab: 12 DNS protection, 1 firewall, 16 block lists. */
+    /** Open Bastion on a tab: 12 DNS protection, 1 firewall, 16 block lists. */
     private void openGuardTab(int tab) {
         Intent i = new Intent().setComponent(new android.content.ComponentName(GUARD, GUARD + ".MainActivity"))
                 .putExtra("tab", tab).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -2636,9 +2636,9 @@ public final class FeedPage extends LinearLayout {
     private void fillGuardWith(final LinearLayout col, final android.content.ContentValues st) {
         final Context c = getContext();
         if (st == null) {
-            col.addView(Ui.text(c, "Open Grove Guard once so it can share its status with Canopy.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Open Bastion once so it can share its status with Canopy.", 13, pal.subtext));
             LinearLayout r = buttonRow();
-            addButton(r, "Open Grove Guard", true, new Runnable() { @Override public void run() { openApp(GUARD); } });
+            addButton(r, "Open Bastion", true, new Runnable() { @Override public void run() { openApp(GUARD); } });
             col.addView(r);
             return;
         }
@@ -2692,7 +2692,7 @@ public final class FeedPage extends LinearLayout {
         }
         LinearLayout r = buttonRow();
         addButton(r, "Scan", true, new Runnable() {
-            @Override public void run() { guardSend("org.grove.guard.SCAN", null); Ui.toast(c, "Grove Guard is scanning"); }
+            @Override public void run() { guardSend("org.grove.guard.SCAN", null); Ui.toast(c, "Bastion is scanning"); }
         });
         addButton(r, "Update", false, new Runnable() {
             @Override public void run() { guardSend("org.grove.guard.UPDATE", null); Ui.toast(c, "Updating signatures"); }
@@ -2726,7 +2726,7 @@ public final class FeedPage extends LinearLayout {
         final Context c = getContext();
         final EditText in = Ui.tintField(c, new EditText(c));
         in.setSingleLine(true);
-        in.setHint("Profile name, as in Grove Guard");
+        in.setHint("Profile name, as in Bastion");
         String last = sp.getString("guard_profile", null);
         if (last != null) in.setText(last);
         android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);

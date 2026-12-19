@@ -479,7 +479,7 @@ public class SettingsActivity extends Activity {
         webBackground();
         if (more()) {
             toggle("Web tabs: play videos automatically", "web_autoplay", true);
-            both("Web tabs: block ads & trackers (Grove Guard)", "web_adblock", "use_groveguard");
+            both("Web tabs: block ads & trackers (Bastion)", "web_adblock", "use_groveguard");
             toggle("Web tabs: block pop-ups and redirects", "web_block_popups", true);
             browserChoices();
             toggle("Share bookmarks & history with Grove Browser", "browser_link", true);
@@ -495,10 +495,10 @@ public class SettingsActivity extends Activity {
                     });
                 }
             });
-            action("Ad filter lists & rules", "In Grove Guard", new Runnable() {
+            action("Ad filter lists & rules", "In Bastion", new Runnable() {
                 @Override public void run() {
                     try { startActivity(new Intent().setClassName("org.grove.guard", "org.grove.guard.MainActivity")); }
-                    catch (Exception e) { Ui.toast(SettingsActivity.this, "Grove Guard isn't installed"); }
+                    catch (Exception e) { Ui.toast(SettingsActivity.this, "Bastion isn't installed"); }
                 }
             });
         }

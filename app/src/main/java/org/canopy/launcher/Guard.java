@@ -10,9 +10,9 @@ import android.net.Uri;
 import android.os.Bundle;
 
 /**
- * Connection to Groveguard (Grove's malware scanner / firewall / web filter). When it's installed and "Use Groveguard"
- * is on, the feed browser asks Groveguard about every page and request, so ads, trackers, 18+ sites, dangerous sites and
- * your own allow/block rules are all controlled — and logged — in Groveguard's web tab. Android tells Groveguard which
+ * Connection to Bastion (Grove's malware scanner / firewall / web filter). When it's installed and "Use Bastion"
+ * is on, the feed browser asks Bastion about every page and request, so ads, trackers, 18+ sites, dangerous sites and
+ * your own allow/block rules are all controlled — and logged — in Bastion's web tab. Android tells Bastion which
  * app is asking, so only Grove Launcher can use this.
  */
 public final class Guard {
@@ -29,7 +29,7 @@ public final class Guard {
         try { c.getPackageManager().getPackageInfo(PKG, 0); return true; } catch (Exception e) { return false; }
     }
 
-    /** Groveguard handles web filtering right now (installed, switched on, and answering). */
+    /** Bastion handles web filtering right now (installed, switched on, and answering). */
     public static boolean active(Context c) {
         if (!wanted(c)) return false;
         if (System.currentTimeMillis() - failedAt < 30000) return false; // don't hammer it after a failure
@@ -37,7 +37,7 @@ public final class Guard {
     }
 
     static Bundle call(Context c, String method, String arg, Bundle extras) {
-        // never wait for Groveguard on the main thread: a slow answer would freeze the launcher ("not responding")
+        // never wait for Bastion on the main thread: a slow answer would freeze the launcher ("not responding")
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return null;
         try {
             ContentProviderClient cl = client;
@@ -53,7 +53,7 @@ public final class Guard {
         }
     }
 
-    /** Asks Groveguard about one page or request. Null if Groveguard can't answer (then the launcher's own blocker is used). */
+    /** Asks Bastion about one page or request. Null if Bastion can't answer (then the launcher's own blocker is used). */
     public static Bundle check(Context c, String url, String pageHost, boolean main, String type) {
         Bundle e = new Bundle();
         e.putString("page", pageHost);
@@ -62,13 +62,13 @@ public final class Guard {
         return call(c, "checkRequest", url, e);
     }
 
-    /** CSS that hides known ads on this site, from Groveguard's lists. */
+    /** CSS that hides known ads on this site, from Bastion's lists. */
     public static String css(Context c, String pageHost) {
         Bundle b = call(c, "css", pageHost, null);
         return b == null ? null : b.getString("css");
     }
 
-    /** Everything for one page from Groveguard 1.10+: "css", "js" (scriptlets that switch off ad scripts), "ex" (exceptions), "v". Null with older versions. */
+    /** Everything for one page from Bastion 1.10+: "css", "js" (scriptlets that switch off ad scripts), "ex" (exceptions), "v". Null with older versions. */
     public static Bundle cosmetic(Context c, String pageHost) {
         Bundle b = call(c, "cosmetic", pageHost, null);
         return b == null || !b.containsKey("ex") ? null : b;
@@ -92,7 +92,7 @@ public final class Guard {
         return surveyor;
     }
 
-    /** Sends a control command (realtime on/off, scan, update…) without needing Groveguard's automation key. */
+    /** Sends a control command (realtime on/off, scan, update…) without needing Bastion's automation key. */
     public static boolean control(final Context c, final String action, final Bundle extras) {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             App.IO.execute(new Runnable() { @Override public void run() { control(c, action, extras); } });
@@ -105,9 +105,9 @@ public final class Guard {
     /** Windows-Phone-style page shown instead of a blocked website. */
     public static String blockPage(String kind, String host, String why) {
         String title = "adult".equals(kind) ? "18+ site blocked" : "you".equals(kind) ? "site blocked" : "dangerous site blocked";
-        String text = "adult".equals(kind) ? "This site is on an adult-content list switched on in Groveguard."
-                : "you".equals(kind) ? "You added this site to your block list in Groveguard."
-                : "This site is on Groveguard's list of malware, phishing, tracker and ad sites. Don't enter passwords or card details.";
+        String text = "adult".equals(kind) ? "This site is on an adult-content list switched on in Bastion."
+                : "you".equals(kind) ? "You added this site to your block list in Bastion."
+                : "This site is on Bastion's list of malware, phishing, tracker and ad sites. Don't enter passwords or card details.";
         String h = host == null ? "" : host.replace("&", "&amp;").replace("<", "&lt;").replace(".", "[.]");
         String w = why == null || why.isEmpty() ? ("adult".equals(kind) ? "18+ list" : "you".equals(kind) ? "your block list" : "dangerous-site list") : why;
         w = w.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
@@ -118,8 +118,8 @@ public final class Guard {
                 + "p{color:#ddd;font-size:16px;line-height:1.45}.h{font-size:22px;color:#fff;word-break:break-all}"
                 + ".w{border-left:3px solid " + ("adult".equals(kind) ? "#a05ad8" : "#e51400") + ";padding:4px 0 4px 12px;color:#fff}"
                 + "button{font:inherit;font-size:18px;color:#fff;background:#e51400;border:0;padding:12px 22px;margin-top:14px}</style></head>"
-                + "<body><main><div class=a>GROVEGUARD</div><h1>" + title + "</h1><div class=h>" + h + "</div><p>" + text
-                + "</p><p class=w>Reason: " + w + "</p><p style='color:#8a8a8a'>Change this in Groveguard → web.</p>"
+                + "<body><main><div class=a>BASTION</div><h1>" + title + "</h1><div class=h>" + h + "</div><p>" + text
+                + "</p><p class=w>Reason: " + w + "</p><p style='color:#8a8a8a'>Change this in Bastion → web.</p>"
                 + "<button onclick='history.length>1?history.back():location.replace(\"about:blank\")'>go back</button></main></body></html>";
     }
 }

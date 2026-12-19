@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.82.1
+- **Grove Guard is now called Bastion** everywhere in Canopy: the feed card, settings, the web tabs' block page and messages. It still connects to the same app.
+
 ### What's new in 1.82.0
 - **Scrigno replaces Jot.** The feed's notes and tasks, the Quick Settings note tile and "Open in Scrigno" now use Scrigno. Jot support is removed. Without Scrigno, notes and tasks stay in the launcher itself.
 

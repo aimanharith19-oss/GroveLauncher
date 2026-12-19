@@ -336,7 +336,7 @@ final class FeedWeb {
      */
     static final class CardWebView extends WebView {
         volatile String pageHost;
-        /** Groveguard's cosmetic filters and scriptlets for the page being loaded, and the site they are for. */
+        /** Bastion's cosmetic filters and scriptlets for the page being loaded, and the site they are for. */
         android.os.Bundle cos;
         String cosHost;
         final String id;
@@ -491,7 +491,7 @@ final class FeedWeb {
         wv.setWebViewClient(new WebViewClient() {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                // Groveguard installed: it decides every page and request (and logs them in its web tab)
+                // Bastion installed: it decides every page and request (and logs them in its web tab)
                 if (Guard.active(a) && u.getScheme() != null && u.getScheme().startsWith("http")) {
                     String page = r.isForMainFrame() ? u.getHost() : wv.pageHost;
                     android.os.Bundle b = Guard.check(a, u.toString(), page, r.isForMainFrame(), r.isForMainFrame() ? "page" : null);
@@ -550,7 +550,7 @@ final class FeedWeb {
                 wv.blocked.set(0);
                 String fix = AdBlock.enabled(a) ? siteFix(wv.pageHost) : null;
                 if (fix != null) v.evaluateJavascript(fix, null);
-                // Groveguard: this page's cosmetic filters and scriptlets (the scriptlets go in now, before the page's own scripts)
+                // Bastion: this page's cosmetic filters and scriptlets (the scriptlets go in now, before the page's own scripts)
                 wv.cos = null; wv.cosHost = null;
                 if (Guard.active(a) && wv.pageHost != null) {
                     final String ph = wv.pageHost;

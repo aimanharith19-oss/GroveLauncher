@@ -12,8 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Ad & tracker blocking now belongs to Grove Guard (its web tab holds the filter lists, your rules and the log).
- * This only asks it, remembering the answers so pages stay quick. Without Grove Guard nothing is blocked.
+ * Ad & tracker blocking now belongs to Bastion (its web tab holds the filter lists, your rules and the log).
+ * This only asks it, remembering the answers so pages stay quick. Without Bastion nothing is blocked.
  */
 public final class AdBlock {
     private AdBlock() { }
@@ -35,7 +35,7 @@ public final class AdBlock {
         return r;
     }
 
-    /** Tells Grove Guard a page was opened, for its web tab → History. */
+    /** Tells Bastion a page was opened, for its web tab → History. */
     public static void visit(final Context c, final String url, final String title) {
         if (!Guard.active(c)) return;
         App.IO.execute(new Runnable() {

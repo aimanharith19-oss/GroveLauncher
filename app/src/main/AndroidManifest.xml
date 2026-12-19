@@ -54,7 +54,7 @@
         <!-- GroveMedia's stats and pictures for the feed's media card -->
         <package android:name="com.grove.music" />
         <provider android:authorities="com.grove.music.mediastats" />
-        <!-- Grove Guard's status for the feed card -->
+        <!-- Bastion's status for the feed card -->
         <provider android:authorities="org.grove.guard.status" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
