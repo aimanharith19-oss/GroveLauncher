@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.83.2
+- **The Notes card stays short.** It shows 3 notes (the ones in your notification shade first), with "Show all N notes" to expand it and "Open Scrigno" for everything. Long notes scroll inside their box instead of stretching the feed. "Clear all" is hidden when your notes live in Scrigno, so 20+ notes can't be wiped by one tap.
+
 ### What's new in 1.83.1
 - **Open folders follow the launcher's light or dark theme.** The sheet and the dimmed screen behind it are dark in dark theme and light in light theme. The custom open-folder background colour option is removed, and the opacity slider stays.
 

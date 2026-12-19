@@ -1640,13 +1640,23 @@ public final class FeedPage extends LinearLayout {
     }
 
     /** Notes: many small notes, each a little card inside this card; each can also sit in the notification shade. */
+    /** Notes shown before "Show all"; the rest stay a tap away (or in Scrigno). */
+    private static final int NOTES_SHOWN = 3;
+    private boolean notesExpanded;
+
     private View notesBody() {
         final Context c = getContext();
         final LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
         final List<Notes.Note> list = Notes.all(c);
         Notes.setOnExternalChange(refreshLater);
-        for (final Notes.Note n : list) {
+        // only a few notes show (the ones in the notification shade first), so 20+ notes don't make the feed endless
+        List<Notes.Note> shown = new java.util.ArrayList<>();
+        for (Notes.Note n : list) if (n.notify) shown.add(n);
+        for (Notes.Note n : list) if (!n.notify) shown.add(n);
+        final int hiddenCount = notesExpanded ? 0 : Math.max(0, shown.size() - NOTES_SHOWN);
+        if (hiddenCount > 0) shown = shown.subList(0, NOTES_SHOWN);
+        for (final Notes.Note n : shown) {
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 2));
@@ -1661,6 +1671,7 @@ public final class FeedPage extends LinearLayout {
             e.setBackground(null);
             e.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 2));
             e.setGravity(Gravity.TOP | Gravity.START);
+            e.setMaxLines(6); // a long note scrolls inside itself instead of stretching the feed
             if (n.list) { // a Scrigno checklist: tap to tick and edit it there
                 e.setFocusable(false);
                 e.setOnClickListener(detached13(c, n));
@@ -1719,11 +1730,23 @@ public final class FeedPage extends LinearLayout {
             cl.bottomMargin = Ui.dp(c, 8);
             body.addView(card, cl);
         }
+        if (hiddenCount > 0 || (notesExpanded && list.size() > NOTES_SHOWN)) {
+            TextView more = Ui.text(c, hiddenCount > 0 ? "Show all " + list.size() + " notes" : "Show fewer", 14, pal.accent);
+            more.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            more.setGravity(Gravity.CENTER);
+            more.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 12));
+            more.setBackground(Ui.pressable(c, 0, Ui.dp(c, 14)));
+            more.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) { notesExpanded = !notesExpanded; refresh(); }
+            });
+            body.addView(more, new LinearLayout.LayoutParams(-1, -2));
+        }
         LinearLayout r = buttonRow();
         addButton(r, "+ New note", true, new Runnable() {
             @Override public void run() { askNotifPermission(); Notes.add(c, "", true); refresh(); }
         });
-        if (!list.isEmpty()) addButton(r, "Clear all", false, new Runnable() {
+        if (ScrignoLink.on(c)) addButton(r, "Open Scrigno", false, ScrignoLink.opener(c));
+        if (!list.isEmpty() && !ScrignoLink.on(c)) addButton(r, "Clear all", false, new Runnable() {
             @Override public void run() {
                 Ui.dialog(c).setTitle("Clear all notes?").setMessage("Deletes " + list.size() + (list.size() == 1 ? " note" : " notes") + ", from the feed and the notification shade.")
                         .setPositiveButton("Clear all", new android.content.DialogInterface.OnClickListener() {

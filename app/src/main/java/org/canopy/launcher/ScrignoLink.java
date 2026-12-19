@@ -153,6 +153,15 @@ final class ScrignoLink {
 
     static void newNote(Context c) { open(c, null); }
 
+    static Runnable opener(final Context c) { return new Runnable() { @Override public void run() { openApp(c); } }; }
+
+    /** Scrigno's main screen, with all your notes. */
+    static void openApp(Context c) {
+        Intent i = c.getPackageManager().getLaunchIntentForPackage(PKG);
+        try { if (i == null) throw new android.content.ActivityNotFoundException("Scrigno not installed"); c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (RuntimeException e) { CrashLog.quiet(e); Ui.toast(c, "Couldn't open Scrigno"); }
+    }
+
     // ------------------------------------------------------------------ tasks (the feed keeps them as {t, d} objects)
 
     private static final List<String> TASK_KEYS = new ArrayList<>();
