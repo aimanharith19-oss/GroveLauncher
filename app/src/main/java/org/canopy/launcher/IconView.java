@@ -122,9 +122,6 @@ public class IconView extends View {
                 tp.setShadowLayer(Ui.dp(c, 3), 0, Ui.dp(c, 1), dark ? 0x66FFFFFF : 0xAA000000);
             }
             folderPaint.setColor(dark ? 0x55000000 : 0x66FFFFFF);
-        } else if (style == STYLE_FOLDER && Prefs.folderBgColor(c) != 0) {
-            tp.setColor(Ui.textOn(Prefs.folderBgColor(c)));
-            folderPaint.setColor(pal.surfaceAlt);
         } else if (style == STYLE_DRAWER) {
             Ui.Palette dp = Ui.drawerPalette(c); // readable on the drawer's own background
             tp.setColor(dp.text);

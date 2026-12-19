@@ -41,7 +41,7 @@ final class Homepacks {
     static final String FORMAT = "canopy-look-1";
     /** Settings that make up a look (not your notes, history or accounts). */
     static final String[] KEYS = {"home_style", "transition", "open_anim", "theme", "theme_from", "theme_to", "accent_fixed", "accent", "icon_pack", "icon_shape",
-            "wrap_legacy", "folder_shape", "folder_preview", "folder_cols", "folder_icon_color", "folder_bg_color", "folder_bg_alpha",
+            "wrap_legacy", "folder_shape", "folder_preview", "folder_cols", "folder_icon_color", "folder_bg_alpha",
             "show_labels", "dock_labels", "drawer_labels", "label_size", "label_color", "label_shadow", "grid_cols", "grid_rows",
             "icon_scale", "dock_enabled", "dock_count", "dock_bg", "search_bar", "page_indicator", "feed_bg", "feed_dim", "feed_color",
             "drawer_bg", "drawer_opacity", "drawer_cols", "drawer_icon_scale", "glass_text", "depth_blur", "transition", "anim_speed",

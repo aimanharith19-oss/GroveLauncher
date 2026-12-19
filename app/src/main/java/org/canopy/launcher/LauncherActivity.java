@@ -2189,10 +2189,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         showMenuFor(v, entries);
     }
 
-    /** Folder colours (all folders): icon colour, open-folder background, or back to default. */
+    /** Folder colours (all folders): icon colour, or back to default. (An open folder always follows light / dark.) */
     void folderColours() {
         final Context c = this;
-        Ui.dialog(c).setTitle("Folder colours").setItems(new String[]{"Folder icon colour\u2026", "Open folder background\u2026", "Back to default colours"},
+        Ui.dialog(c).setTitle("Folder colours").setItems(new String[]{"Folder icon colour\u2026", "Back to default colours"},
                 detached6(c)).show();
     }
 
@@ -3546,9 +3546,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             @Override public void onClick(DialogInterface d, int w) {
                 if (w == 0) FeedBackground.pickColor(c, "Folder icon colour", "folder_icon_color",
                         Prefs.folderIconColor(c) == 0 ? Ui.palette(c).accent : Prefs.folderIconColor(c), null);
-                else if (w == 1) FeedBackground.pickColor(c, "Open folder background", "folder_bg_color",
-                        Prefs.folderBgColor(c) == 0 ? Ui.palette(c).surface : Prefs.folderBgColor(c), null);
-                else Prefs.sp(c).edit().remove("folder_icon_color").remove("folder_bg_color").remove("folder_bg_alpha").apply();
+                else Prefs.sp(c).edit().remove("folder_icon_color").remove("folder_bg_alpha").apply();
             }
         };
     }

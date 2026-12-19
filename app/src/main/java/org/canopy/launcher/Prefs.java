@@ -84,13 +84,11 @@ public final class Prefs {
 
     /** Folder icon colour (0 = your accent colour). */
     public static int folderIconColor(Context c) { return sp(c).getInt("folder_icon_color", 0); }
-    /** Open-folder background (0 = the normal light/dark card), and how solid it is (0–100). */
-    public static int folderBgColor(Context c) { return sp(c).getInt("folder_bg_color", 0); }
+    /** How solid an open folder is (0–100); its colour follows light / dark. */
     public static int folderBgOpacity(Context c) { return sp(c).getInt("folder_bg_alpha", 100); }
     /** The open folder's background as drawn. */
     public static int folderBg(Context c) {
-        int col = folderBgColor(c);
-        if (col == 0) col = Ui.palette(c).surface;
+        int col = Ui.palette(c).surface; // follows the launcher's light / dark theme
         return Ui.alpha(col, Math.round(Math.max(20, Math.min(100, folderBgOpacity(c))) * 2.55f));
     }
 

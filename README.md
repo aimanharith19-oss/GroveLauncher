@@ -28,6 +28,9 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.83.1
+- **Open folders follow the launcher's light or dark theme.** The sheet and the dimmed screen behind it are dark in dark theme and light in light theme. The custom open-folder background colour option is removed, and the opacity slider stays.
+
 ### What's new in 1.83.0
 - **New folder design.** An open folder is now one big rounded sheet in the middle of the screen that grows out of the folder icon. At the top is its name (tap it or the pencil to rename) with the number of apps under it. Icons are bigger (58 dp) with clearer labels, and they no longer shrink with the home screen icon size. Columns adapt to how many apps it holds (2, 3 or 4), and the setting Folder columns still lets you pick.
 

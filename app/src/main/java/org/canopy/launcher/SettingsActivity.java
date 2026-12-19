@@ -1097,9 +1097,9 @@ public class SettingsActivity extends Activity {
     }
 
     /** Swatches + a hex field for the feed's plain background colour. */
-    /** Folders: icon colour, open-folder background colour and how see-through it is. */
+    /** Folders: icon colour and how see-through an open folder is (its colour follows light / dark). */
     private void folderColours() {
-        int ic = Prefs.folderIconColor(this), bg = Prefs.folderBgColor(this);
+        int ic = Prefs.folderIconColor(this);
         action("Folder icon colour", ic == 0 ? "Accent colour" : String.format("#%06X", ic & 0xFFFFFF), new Runnable() {
             @Override public void run() {
                 Ui.dialog(SettingsActivity.this).setTitle("Folder icon colour").setItems(new String[]{"Accent colour (default)", "Choose a colour\u2026"},
@@ -1108,19 +1108,6 @@ public class SettingsActivity extends Activity {
                                 if (w == 0) { sp.edit().remove("folder_icon_color").apply(); build(); }
                                 else FeedBackground.pickColor(SettingsActivity.this, "Folder icon colour", "folder_icon_color",
                                         Prefs.folderIconColor(SettingsActivity.this) == 0 ? Ui.palette(SettingsActivity.this).accent : Prefs.folderIconColor(SettingsActivity.this),
-                                        new Runnable() { @Override public void run() { build(); } });
-                            }
-                        }).show();
-            }
-        });
-        action("Open folder background", bg == 0 ? "Default (follows light / dark theme)" : String.format("#%06X", bg & 0xFFFFFF), new Runnable() {
-            @Override public void run() {
-                Ui.dialog(SettingsActivity.this).setTitle("Open folder background").setItems(new String[]{"Default (follows light / dark theme)", "Choose a colour\u2026"},
-                        new android.content.DialogInterface.OnClickListener() {
-                            @Override public void onClick(android.content.DialogInterface d, int w) {
-                                if (w == 0) { sp.edit().remove("folder_bg_color").apply(); build(); }
-                                else FeedBackground.pickColor(SettingsActivity.this, "Open folder background", "folder_bg_color",
-                                        Prefs.folderBgColor(SettingsActivity.this) == 0 ? Ui.palette(SettingsActivity.this).surface : Prefs.folderBgColor(SettingsActivity.this),
                                         new Runnable() { @Override public void run() { build(); } });
                             }
                         }).show();

@@ -41,7 +41,7 @@ public class FolderView extends FrameLayout {
         if (folder != null) entries.addAll(folder.children);
         else for (AppInfo a : AppRepository.get(launcher).visible()) if (group.apps.contains(a.key)) entries.add(a);
         Ui.Palette pal = Ui.palette(launcher);
-        setBackgroundColor(0x80000000);
+        setBackgroundColor(pal.night ? 0x99000000 : 0x66FFFFFF); // the dim behind: dark in dark theme, light in light
         setClickable(true);
         setOnClickListener(detached1(launcher));
 
@@ -53,8 +53,7 @@ public class FolderView extends FrameLayout {
         int cols = fixed > 0 ? fixed : n <= 4 ? 2 : n <= 9 ? 3 : 4;
         cols = Math.max(1, Math.min(cols, maxCols));
         int bg = Prefs.folderBg(launcher);
-        int ink = Prefs.folderBgColor(launcher) != 0 ? Ui.textOn(Prefs.folderBgColor(launcher)) : pal.text;
-        int sub = Prefs.folderBgColor(launcher) != 0 ? Ui.alpha(ink, 0xAA) : pal.subtext;
+        int ink = pal.text, sub = pal.subtext; // the sheet follows the launcher's light / dark theme
 
         // the card: one big rounded sheet, its own size whatever the home screen's icons are
         card = new LinearLayout(launcher);
