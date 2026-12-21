@@ -146,6 +146,7 @@ public final class Ui {
     private static Palette buildPalette(Context c) { return buildPalette(c, night(c)); }
 
     private static Palette buildPalette(Context c, boolean forceNight) {
+        square = Looks.magazine(c); // the magazine look draws every card and button with square corners
         if (Looks.paints(c)) return lookPalette(Looks.current(c)); // a look sets every colour, light or dark
         Palette p = new Palette();
         final boolean night = forceNight;
@@ -300,7 +301,7 @@ public final class Ui {
 
     /** A solid tonal surface with rounded corners (M3: no outlines, no shadows needed). */
     public static final class Surface extends GradientDrawable {
-        public Surface(int color, float radiusPx) { setColor(color); setCornerRadius(radiusPx); }
+        public Surface(int color, float radiusPx) { setColor(color); setCornerRadius(square ? 0 : radiusPx); }
     }
 
     public static Drawable surface(Context c, int color, float radiusPx) { return new Surface(color, radiusPx); }
@@ -360,16 +361,19 @@ public final class Ui {
 
     public static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
 
+    /** Square corners everywhere (the magazine look); set when the palette is built. */
+    static volatile boolean square;
+
     public static GradientDrawable round(int color, float radiusPx) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
-        g.setCornerRadius(radiusPx);
+        g.setCornerRadius(square ? 0 : radiusPx);
         return g;
     }
 
     /** Pressable background with individual corner radii (top-left, top-right, bottom-right, bottom-left). */
     public static Drawable pressable(Context c, int color, float tl, float tr, float br, float bl) {
-        float[] r = {tl, tl, tr, tr, br, br, bl, bl};
+        float[] r = square ? new float[8] : new float[]{tl, tl, tr, tr, br, br, bl, bl};
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(color);
         bg.setCornerRadii(r);

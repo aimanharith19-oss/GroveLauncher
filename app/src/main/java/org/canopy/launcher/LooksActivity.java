@@ -163,7 +163,9 @@ public class LooksActivity extends Activity {
         c.setContentDescription(name);
         c.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Prefs.sp(LooksActivity.this).edit().putString("home_style", key).apply();
+                android.content.SharedPreferences.Editor ed = Prefs.sp(LooksActivity.this).edit().putString("home_style", key);
+                if ("magazine".equals(key)) ed.putString("transition", "flipup").putString("open_anim", "blinds"); // pages flip like a magazine
+                ed.apply();
                 Ui.toast(LooksActivity.this, "classic".equals(key) ? "Back to your icons and widgets" : "Look applied — your icons and widgets are kept for Classic");
                 recreate();
             }

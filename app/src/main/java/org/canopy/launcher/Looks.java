@@ -45,6 +45,7 @@ final class Looks {
 
     /** key|name|layout|bg|card|ink|sub|accent|accent2|swatch,…|display font|body font */
     private static final String[] ORIGINALS = {
+            "magazine|Magazine|cover|F6F4F0|FFFFFF|141414|6B6660|E12828|141414|E12828,141414,1F3A5F,0E8A5F,7A4E2D,3A3A3A|serif-bold|",
             "bento|Bento|bento|E9E6DF|FFFFFF|1D1D1F|6B6B70|C8401F|F6C445|F6C445,C8401F,1D1D1F,FFFFFF|sans-serif-black|",
             "words|Words only|words|0C0C0D|1A1A1C|F2F2F2|8A8A8F|F2F2F2|8A8A8F|F2F2F2|sans-serif-light|",
             "orbit|Orbit|orbit|16123A|2A2550|FFFFFF|B3B0CC|C8FF5A|FFFFFF|C8FF5A|sans-serif-medium|",
@@ -108,7 +109,7 @@ final class Looks {
         for (String s : ORIGINALS) {
             String[] p = s.split("\\|", -1);
             Look l = make(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11]);
-            l.family = "Originals";
+            l.family = "magazine".equals(l.key) ? "Magazine" : "Originals";
             out.add(l);
         }
         int t = 0;
@@ -159,6 +160,9 @@ final class Looks {
     }
 
     static Look current(Context c) { return get(Prefs.sp(c).getString("home_style", "classic")); }
+
+    /** The magazine look (Flipboard style): square corners everywhere, a cover home screen, pages that flip. */
+    static boolean magazine(Context c) { return "magazine".equals(current(c).key); }
 
     static boolean themed(Context c) { return !"classic".equals(current(c).key); }
 

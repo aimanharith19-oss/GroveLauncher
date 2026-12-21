@@ -44,7 +44,7 @@ import java.util.Locale;
 final class StyleHome extends FrameLayout {
     static String key(Context c) { return Looks.current(c).key; }
     static boolean active(Context c) { return Looks.themed(c); }
-    static int background(String k) { Looks.Look l = Looks.get(k); return "glass".equals(l.layout) ? 0 : l.bg; } // glass: the wallpaper
+    static int background(String k) { Looks.Look l = Looks.get(k); return "glass".equals(l.layout) || "cover".equals(l.layout) ? 0 : l.bg; } // glass: the wallpaper
     /** Does the look have a light background (dark status bar icons)? null = follow the wallpaper. */
     static Boolean light(String k) { int b = background(k); return b == 0 ? null : Ui.isLight(b); }
 
@@ -305,6 +305,7 @@ final class StyleHome extends FrameLayout {
             case "tiles": tiles(); break;
             case "timeline": timeline(); break;
             case "glass": glass(); break;
+            case "cover": cover(); break;
             case "stack": stack(); break;
             case "terminal": terminal(); break;
             case "brutal": brutal(); break;
@@ -519,6 +520,100 @@ final class StyleHome extends FrameLayout {
         if (mc != null && mc.getSessionActivity() != null) {
             try { mc.getSessionActivity().send(); } catch (android.app.PendingIntent.CanceledException e) { CrashLog.quiet(e); }
         }
+    }
+
+    /**
+     * The magazine cover (Flipboard style): your wallpaper as the cover photo, darkened at the bottom; a red
+     * masthead; the time as the cover headline; up next and now playing under red and white rules; a white dock strip.
+     */
+    private void cover() {
+        setBackgroundColor(Color.TRANSPARENT);
+        View shade = new View(getContext());
+        shade.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x59000000, 0x00000000, 0x00000000, 0xD1000000, 0xEB000000}));
+        addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        Typeface black = tf("sans-serif-black", Typeface.NORMAL), serif = d(tf("serif", Typeface.BOLD));
+        // masthead
+        LinearLayout mast = row();
+        mast.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = t("C", 16, 0xFFFFFFFF, black);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackgroundColor(L.accent);
+        mast.addView(mark, lp(px(30), px(30)));
+        TextView name = t("CANOPY", 15, 0xFFFFFFFF, black);
+        name.setLetterSpacing(0.2f);
+        name.setPadding(px(10), 0, 0, 0);
+        mast.addView(name, lpw(1));
+        mast.addView(glyph(R.drawable.ic_search, 0xFFFFFFFF, 20, box(0x29FFFFFF, 22), "search"), lp(px(44), px(44)));
+        FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+        ml.leftMargin = ml.rightMargin = px(22);
+        ml.topMargin = px(14);
+        addView(mast, ml);
+        // the cover story: the time
+        LinearLayout story = col();
+        TextView tag = t(("COVER STORY · " + new java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(new java.util.Date())).toUpperCase(Locale.getDefault()), 11, 0xFFFFFFFF, black);
+        tag.setLetterSpacing(0.15f);
+        tag.setBackgroundColor(L.accent);
+        tag.setPadding(px(9), px(5), px(9), px(5));
+        story.addView(tag, lp(-2, -2));
+        TextClock tc = clock("HH:mm", 104, 0xFFFFFFFF, black);
+        tc.setLetterSpacing(-0.04f);
+        story.addView(tc, lpm(-2, -2, 10));
+        story.addView(t(greeting() + ".", 30, 0xFFFFFFFF, serif), lpm(-1, -2, 10));
+        int b = battery();
+        story.addView(t(new java.text.SimpleDateFormat("d MMMM", Locale.getDefault()).format(new java.util.Date()) + (b >= 0 ? " · Battery " + b + "%" : ""), 15, 0xD1FFFFFF, null), lpm(-1, -2, 10));
+        // up next / now playing, under red and white rules
+        LinearLayout pair = row();
+        pair.setBaselineAligned(false);
+        String ev = nextEvent();
+        String[] s = song();
+        pair.addView(rule("UP NEXT", ev != null ? ev : "Nothing soon", L.accent), lpw(1));
+        View gap = new View(getContext());
+        pair.addView(gap, lp(px(10), 1));
+        View np = rule("NOW PLAYING", s.length > 0 ? s[0] + " · " + s[1] : "Nothing playing", 0xFFFFFFFF);
+        if (l != null) np.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { openPlayer(); } });
+        pair.addView(np, lpw(1));
+        story.addView(pair, lpm(-1, -2, 26));
+        TextView hint = t("SWIPE UP FOR YOUR APPS ↑", 11, 0xBFFFFFFF, tf("sans-serif-medium", Typeface.NORMAL));
+        hint.setLetterSpacing(0.15f);
+        hint.setGravity(Gravity.CENTER);
+        story.addView(hint, lpm(-1, -2, 22));
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        sl.leftMargin = sl.rightMargin = px(22);
+        sl.bottomMargin = px(118);
+        addView(story, sl);
+        // the white dock strip, square icons with names
+        LinearLayout dock = row();
+        dock.setBackgroundColor(0xFFFFFFFF);
+        dock.setPadding(px(8), px(12), px(8), px(10));
+        for (AppInfo a : apps(5)) {
+            LinearLayout cell = col();
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.addView(icon(a, 48, 0.9f, null, false, 0), lp(px(48), px(48)));
+            TextView n = t(a.label, 11, 0xFF141414, tf("sans-serif-medium", Typeface.NORMAL));
+            n.setSingleLine(true);
+            n.setEllipsize(TextUtils.TruncateAt.END);
+            n.setGravity(Gravity.CENTER);
+            cell.addView(n, lpm(-1, -2, 6));
+            dock.addView(cell, lpw(1));
+        }
+        addView(dock, new FrameLayout.LayoutParams(-1, px(104), Gravity.BOTTOM));
+    }
+
+    /** A short story under a coloured rule: a small-caps label and one bold line. */
+    private View rule(String label, String text, int color) {
+        LinearLayout c = col();
+        View bar = new View(getContext());
+        bar.setBackgroundColor(color);
+        c.addView(bar, lp(-1, px(3)));
+        TextView lab = t(label, 10, 0xB3FFFFFF, tf("sans-serif-medium", Typeface.NORMAL));
+        lab.setLetterSpacing(0.16f);
+        c.addView(lab, lpm(-2, -2, 9));
+        TextView v = t(text, 15, 0xFFFFFFFF, tf("sans-serif", Typeface.BOLD));
+        v.setMaxLines(2);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        c.addView(v, lpm(-1, -2, 3));
+        return c;
     }
 
     private void glass() {

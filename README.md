@@ -28,6 +28,14 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.84.0
+- **Magazine style (Flipboard look).** Turn it on in Settings › Appearance › Magazine style, or pick it under Looks › Magazine.
+  - **Home:** a cover with your wallpaper as the cover photo, a red masthead, the time as the headline, your greeting and Up next and Now playing under red and white rules, plus a white dock strip.
+  - **Everywhere else:** square cards and buttons in a paper-white, black and red palette that the feed, app drawer, folders and settings all follow.
+  - **Folders:** open with a red cover holding the folder's name.
+  - **Animations:** pages flip and apps open like blinds.
+  - **Turning it off** goes back to Classic.
+
 ### What's new in 1.83.3
 - **The Notes card is a scrolling box.** All your notes are in it, and the box is never taller than about half the screen. Drag up or down inside it to scroll your notes. At its top or bottom, the feed scrolls on, and a sideways swipe still changes pages. The notes in your notification shade come first. "Show all" and "Clear all" are gone.
 

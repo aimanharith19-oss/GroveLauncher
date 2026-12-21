@@ -87,6 +87,24 @@ public class FolderView extends FrameLayout {
         android.widget.ImageView pen = Ui.iconButton(launcher, R.drawable.ic_edit, sub, renamer(title));
         pen.setContentDescription("Rename folder");
         head.addView(pen, new LinearLayout.LayoutParams(Ui.dp(launcher, 40), Ui.dp(launcher, 40)));
+        if (Looks.magazine(launcher)) { // magazine look: the name is a cover in the look's red, full width
+            card.setPadding(0, 0, 0, Ui.dp(launcher, 14));
+            head.setBackgroundColor(pal.accent);
+            head.setGravity(Gravity.BOTTOM);
+            head.setPadding(Ui.dp(launcher, 14), Ui.dp(launcher, 40), Ui.dp(launcher, 6), Ui.dp(launcher, 16));
+            names.removeAllViews();
+            count.setText(("FOLDER · " + count.getText()).toUpperCase(java.util.Locale.getDefault()));
+            count.setTextColor(pal.onAccent);
+            count.setLetterSpacing(0.15f);
+            count.setTextSize(11);
+            names.addView(count);
+            title.setTextColor(pal.onAccent);
+            title.setTextSize(40);
+            title.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
+            title.setPadding(Ui.dp(launcher, 6), Ui.dp(launcher, 8), 0, 0);
+            names.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            pen.setImageDrawable(Ui.tinted(launcher, R.drawable.ic_edit, pal.onAccent));
+        }
         card.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         GridView grid = new GridView(launcher);
@@ -128,6 +146,7 @@ public class FolderView extends FrameLayout {
         int gridH = shown * cellH + (shown - 1) * Ui.dp(launcher, 6);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, gridH);
         glp.topMargin = Ui.dp(launcher, 14);
+        if (Looks.magazine(launcher)) glp.leftMargin = glp.rightMargin = p;
         card.addView(grid, glp);
 
         int cardW = Math.max(Ui.dp(launcher, 280), cellW * cols + 2 * p);

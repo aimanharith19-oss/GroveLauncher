@@ -504,6 +504,9 @@ public class SettingsActivity extends Activity {
         }
 
         header("Appearance");
+        final boolean mag = Looks.magazine(this);
+        action("Magazine style", mag ? "On \u2014 a Flipboard-style cover, square cards, pages that flip. Tap to go back to Classic"
+                : "Off \u2014 tap for a Flipboard-style cover, square cards and pages that flip", magazineSwitch(this, mag));
         action("Looks & homepacks", Looks.current(this).name + " \u2014 " + Looks.all().size() + " looks for home, feed and drawer; save and share them", new Runnable() {
             @Override public void run() { startActivity(new Intent(SettingsActivity.this, LooksActivity.class)); }
         });
@@ -1206,6 +1209,19 @@ public class SettingsActivity extends Activity {
     private static DialogInterface.OnMultiChoiceClickListener detached5(final boolean[] checked) {
         return new DialogInterface.OnMultiChoiceClickListener() {
             @Override public void onClick(DialogInterface d, int which, boolean isChecked) { checked[which] = isChecked; }
+        };
+    }
+
+    /** Magazine style on (cover home, square corners, flip transition) or back to Classic. */
+    private static Runnable magazineSwitch(final SettingsActivity a, final boolean on) {
+        return new Runnable() {
+            @Override public void run() {
+                android.content.SharedPreferences.Editor ed = Prefs.sp(a).edit();
+                if (on) ed.putString("home_style", "classic").putString("transition", "slide").putString("open_anim", "system");
+                else ed.putString("home_style", "magazine").putString("transition", "flipup").putString("open_anim", "blinds");
+                ed.apply();
+                a.recreate();
+            }
         };
     }
 }
