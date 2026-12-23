@@ -90,7 +90,9 @@ final class Homepacks {
     /** Your wallpaper as a JPEG, or nothing (empty) when Android won't hand it over. */
     private static byte[] wallpaperJpeg(Context c) {
         try {
-            Drawable d = WallpaperManager.getInstance(c).getDrawable();
+            WallpaperManager wmgr = WallpaperManager.getInstance(c);
+            Drawable d = wmgr.getDrawable();
+            wmgr.forgetLoadedWallpaper(); // the drawable keeps its bitmap; Android's own extra copy is let go
             if (d == null) return new byte[0];
             Bitmap b;
             if (d instanceof BitmapDrawable && ((BitmapDrawable) d).getBitmap() != null) b = ((BitmapDrawable) d).getBitmap();

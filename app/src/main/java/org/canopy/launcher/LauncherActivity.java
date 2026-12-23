@@ -1596,13 +1596,63 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         boolean need = blurOn && amt > 0.01f && !windowBlurWorks();
         if (!need) { if (blurLayer.getVisibility() != View.GONE) blurLayer.setVisibility(View.GONE); return; }
         if (blurLayer.getDrawable() == null) { // made once (and again after the wallpaper changes, see onResume)
-            android.graphics.Bitmap b = FeedBackground.blurredWallpaper(this);
-            if (b == null) { blurLayer.setVisibility(View.GONE); return; }
-            blurLayer.setImageBitmap(b);
+            // reading the wallpaper is slow and briefly needs a lot of memory: never on the screen's thread
+            if (!blurLoading) {
+                blurLoading = true;
+                new Thread(blurLoader(this, getApplicationContext()), "canopy-blur").start();
+            }
+            blurLayer.setVisibility(View.GONE);
+            return;
         }
         blurLayer.setVisibility(View.VISIBLE);
         blurLayer.setAlpha(Math.min(1f, amt));
     }
+    private boolean blurLoading;
+
+    /** Makes the blurred wallpaper in the background, then shows it if a folder / the feed / the drawer is still open. */
+    private static Runnable blurLoader(final LauncherActivity a, final Context app) {
+        return new Runnable() {
+            @Override public void run() {
+                android.graphics.Bitmap b = null;
+                try { b = FeedBackground.blurredWallpaper(app); }
+                catch (OutOfMemoryError e) { CrashLog.quiet(e); } // too little memory right now: just no blur this time
+                final android.graphics.Bitmap done = b;
+                a.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        a.blurLoading = false;
+                        if (done == null || a.blurLayer == null || a.isDestroyed()) return;
+                        a.blurLayer.setImageBitmap(done);
+                        a.applyDepth();
+                    }
+                });
+            }
+        };
+    }
+
+    /**
+     * Android is short of memory: give back what can be rebuilt (hidden web tabs, Android's copy of the wallpaper),
+     * so it doesn't have to close Canopy (which then had to start again from nothing when you came home).
+     */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            try { android.app.WallpaperManager.getInstance(this).forgetLoadedWallpaper(); } catch (RuntimeException e) { CrashLog.quiet(e); }
+        }
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) releaseHiddenWebTabs();
+    }
+
+    /** Closes web tabs that aren't on screen or playing; each opens again (reloads) when you go back to it. */
+    private void releaseHiddenWebTabs() {
+        java.util.Iterator<java.util.Map.Entry<String, android.webkit.WebView>> it = webViews.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<String, android.webkit.WebView> e = it.next();
+            android.webkit.WebView wv = e.getValue();
+            if (wv.getParent() != null || isPlaying(e.getKey()) || e.getKey().equals(pipTab)) continue;
+            it.remove();
+            try { wv.destroy(); } catch (RuntimeException ex) { CrashLog.quiet(ex); }
+        }
+    }
+
     private String feedBgMode = "dark";
     private int feedBgColor = 0xFF101418;
 
@@ -2619,7 +2669,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         String t = fv.currentTitle();
         if (fv.drawerGroup != null) {
             if (!t.equals(fv.drawerGroup.name)) drawer.renameGroup(fv.drawerGroup.id, false, t);
-        } else if (!t.equals(fv.folder.title)) {
+        } else if (!t.equals(fv.folder.title == null ? "Folder" : fv.folder.title.trim())) {
             fv.folder.title = t;
             store.commit();
             requestBind();

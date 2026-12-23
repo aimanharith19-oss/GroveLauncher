@@ -28,6 +28,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 1.84.1
+- **Opening a folder no longer runs Canopy out of memory.** The first folder, feed or drawer opened read your full-size wallpaper on the screen's thread to blur it, and Android then kept that copy (tens of MB) inside Canopy. Now it's read in the background, shrunk, and Android's copy is let go straight away.
+- **Canopy gives memory back when Android runs short.** Hidden web tabs close (they reload when you open them) and the wallpaper copy is dropped, so Android doesn't kill Canopy and make it start from scratch when you come home.
+- **Folders:** the name no longer grabs the keyboard when a folder opens (tap the name or the pencil to rename). Closing a folder you didn't rename no longer rebuilds every home page.
+
 ### What's new in 1.84.0
 - **Magazine style (Flipboard look).** Turn it on in Settings › Appearance › Magazine style, or pick it under Looks › Magazine.
   - **Home:** a cover with your wallpaper as the cover photo, a red masthead, the time as the headline, your greeting and Up next and Now playing under red and white rules, plus a white dock strip.

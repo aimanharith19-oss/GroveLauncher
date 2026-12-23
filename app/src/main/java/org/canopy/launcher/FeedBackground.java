@@ -115,6 +115,9 @@ final class FeedBackground {
                         d.setBounds(0, 0, w, h);
                         d.draw(cv);
                     }
+                    // Android keeps the full-size wallpaper it just decoded (tens of MB) in this app until told to
+                    // let go: holding it is what pushed Canopy out of memory after opening a folder or the feed
+                    wm.forgetLoadedWallpaper();
                 }
             } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }

@@ -79,6 +79,9 @@ public class FolderView extends FrameLayout {
         title.setSingleLine(true);
         title.setSelectAllOnFocus(true);
         title.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        // the name doesn't grab focus (and the keyboard) when the folder opens: tap it, or the pencil, to rename
+        title.setFocusableInTouchMode(false);
+        title.setOnClickListener(renamer(title));
         names.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         android.widget.TextView count = Ui.text(launcher, entries.size() == 1 ? "1 app" : entries.size() + " apps", 13, sub);
         count.setPadding(Ui.dp(launcher, 6), Ui.dp(launcher, 2), 0, 0);
@@ -186,6 +189,7 @@ public class FolderView extends FrameLayout {
     private static OnClickListener renamer(final EditText t) {
         return new OnClickListener() {
             @Override public void onClick(View v) {
+                t.setFocusableInTouchMode(true);
                 t.requestFocus();
                 t.selectAll();
                 android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) t.getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
