@@ -45,7 +45,7 @@ final class PageEditor extends FrameLayout {
         store = s;
         pal = Ui.palette(a);
         selected = Math.max(0, Math.min(s.pageCount() - 1, start));
-        setBackgroundColor(Ui.alpha(pal.bg, 0xF2));
+        setBackgroundColor(pal.bg);
         setClickable(true);
 
         final LinearLayout col = new LinearLayout(a);
@@ -54,12 +54,11 @@ final class PageEditor extends FrameLayout {
 
         LinearLayout top = new LinearLayout(a);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 12), Ui.dp(a, 8));
-        TextView title = Ui.text(a, "Home screens", 22, pal.text);
+        int side = Ui.side(a);
+        top.setPadding(side, Ui.dp(a, 24), side, Ui.dp(a, 8));
+        TextView title = Ui.title(a, "Home screens");
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView done = Ui.text(a, "Done", 15, pal.onAccent);
-        done.setBackground(Ui.round(pal.accent, Ui.dp(a, 20)));
-        done.setPadding(Ui.dp(a, 20), Ui.dp(a, 8), Ui.dp(a, 20), Ui.dp(a, 8));
+        TextView done = Ui.button(a, "Done", true);
         done.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { host.closePageEditor(selected); } });
         top.addView(done);
         col.addView(top);
@@ -68,17 +67,18 @@ final class PageEditor extends FrameLayout {
         hs.setHorizontalScrollBarEnabled(false);
         cards = new LinearLayout(a);
         cards.setGravity(Gravity.CENTER_VERTICAL);
-        cards.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
+        cards.setPadding(side, 0, side, 0);
         hs.addView(cards, new HorizontalScrollView.LayoutParams(-2, -1));
         col.addView(hs, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        TextView wl = Ui.text(a, "Widgets — tap one to add it to the selected screen", 13, pal.subtext);
-        wl.setPadding(Ui.dp(a, 20), Ui.dp(a, 4), Ui.dp(a, 20), Ui.dp(a, 6));
+        TextView wl = Ui.label(a, "Tap a widget to add it to the selected screen");
+        wl.setPadding(side, Ui.dp(a, 16), side, Ui.dp(a, 8));
+        wl.setBackground(Ui.edge(a, 0, Ui.TOP));
         col.addView(wl);
         HorizontalScrollView ws = new HorizontalScrollView(a);
         ws.setHorizontalScrollBarEnabled(false);
         widgetRow = new LinearLayout(a);
-        widgetRow.setPadding(Ui.dp(a, 12), 0, Ui.dp(a, 12), 0);
+        widgetRow.setPadding(side, 0, side, 0);
         ws.addView(widgetRow, new HorizontalScrollView.LayoutParams(-2, -2));
         col.addView(ws, new LinearLayout.LayoutParams(-1, Ui.dp(a, 150)));
 
@@ -99,7 +99,6 @@ final class PageEditor extends FrameLayout {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         if (cl == null || cl.getWidth() == 0) return b;
         Canvas c = new Canvas(b);
-        c.drawColor(0x33FFFFFF);
         c.scale(w / (float) cl.getWidth(), h / (float) cl.getHeight());
         try { cl.draw(c); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         return b;
@@ -117,20 +116,11 @@ final class PageEditor extends FrameLayout {
             ImageView iv = new ImageView(a);
             iv.setImageBitmap(thumb(page, cw, ch));
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
-            card.setBackground(Ui.round(pal.thick, Ui.dp(a, 18)));
-            Ui.roundCorners(iv, Ui.dp(a, 16));
-            iv.setClipToOutline(true);
             card.addView(iv, new LayoutParams(cw, ch));
-            if (page == selected) {
-                android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-                ring.setCornerRadius(Ui.dp(a, 18));
-                ring.setStroke(Ui.dp(a, 3), pal.accent);
-                ring.setColor(0);
-                card.setForeground(ring);
-            }
+            card.setForeground(new Ui.Edge(0, page == selected ? pal.accent : pal.divider, Ui.dp(a, page == selected ? 2 : 1), Ui.ALL, 0));
             ImageView home = new ImageView(a);
             home.setImageDrawable(Ui.tinted(a, R.drawable.ic_home, page == main ? pal.onAccent : pal.text));
-            home.setBackground(Ui.round(page == main ? pal.accent : Ui.alpha(pal.bg, 0xCC), Ui.dp(a, 16)));
+            home.setBackground(Ui.fill(page == main ? pal.accent : pal.bg));
             home.setPadding(Ui.dp(a, 6), Ui.dp(a, 6), Ui.dp(a, 6), Ui.dp(a, 6));
             home.setContentDescription("Make this the main home screen");
             home.setOnClickListener(new OnClickListener() {
@@ -142,7 +132,7 @@ final class PageEditor extends FrameLayout {
             if (store.pageCount() > 1) {
                 ImageView x = new ImageView(a);
                 x.setImageDrawable(Ui.tinted(a, R.drawable.ic_close, pal.text));
-                x.setBackground(Ui.round(Ui.alpha(pal.bg, 0xCC), Ui.dp(a, 16)));
+                x.setBackground(Ui.fill(pal.bg));
                 x.setPadding(Ui.dp(a, 7), Ui.dp(a, 7), Ui.dp(a, 7), Ui.dp(a, 7));
                 x.setContentDescription("Delete this home screen");
                 x.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { delete(page); } });
@@ -158,7 +148,7 @@ final class PageEditor extends FrameLayout {
             cards.addView(card, lp);
         }
         FrameLayout plus = new FrameLayout(a);
-        plus.setBackground(Ui.round(pal.thick, Ui.dp(a, 18)));
+        plus.setBackground(Ui.pressEdge(a, 0, Ui.ALL));
         ImageView pi = new ImageView(a);
         pi.setImageDrawable(Ui.tinted(a, R.drawable.ic_add, pal.text));
         plus.addView(pi, new LayoutParams(Ui.dp(a, 36), Ui.dp(a, 36), Gravity.CENTER));
@@ -198,7 +188,7 @@ final class PageEditor extends FrameLayout {
             tile.setOrientation(LinearLayout.VERTICAL);
             tile.setGravity(Gravity.CENTER_HORIZONTAL);
             tile.setPadding(Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8), Ui.dp(a, 8));
-            tile.setBackground(Ui.pressable(a, pal.thick, Ui.dp(a, 14)));
+            tile.setBackground(Ui.press(pal.raised));
             final ImageView pv = new ImageView(a);
             pv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             tile.addView(pv, new LinearLayout.LayoutParams(Ui.dp(a, 96), Ui.dp(a, 72)));

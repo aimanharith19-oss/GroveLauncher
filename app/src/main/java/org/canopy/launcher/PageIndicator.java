@@ -12,25 +12,20 @@ import android.view.View;
 /** Dots under the home screen. The Glance page is shown as a small ring. */
 public class PageIndicator extends View {
     private int count;
-    private boolean glance;
-    private int home = -1;
     private float position;
-    private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final float r, gap;
+    private final Paint dash = new Paint();
+    private final int wide, high, gap, ink;
 
     public PageIndicator(Context c) {
         super(c);
-        r = Ui.dp(c, 3);
-        gap = Ui.dp(c, 12);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(Ui.dp(c, 1.5f));
+        wide = Ui.dp(c, 14);
+        high = Ui.dp(c, 2);
+        gap = Ui.dp(c, 6);
+        ink = Ui.onHome(c);
     }
 
-    public void setup(int count, boolean glance, int homeIndex) {
-        this.count = count;
-        this.glance = glance;
-        this.home = homeIndex;
+    public void setup(int pages) {
+        count = pages;
         invalidate();
     }
 
@@ -41,25 +36,12 @@ public class PageIndicator extends View {
 
     @Override protected void onDraw(Canvas c) {
         if (count <= 1) return;
-        float total = (count - 1) * gap;
-        float sx = (getWidth() - total) / 2f, cy = getHeight() / 2f;
+        float x = (getWidth() - (count * wide + (count - 1) * gap)) / 2f, y = (getHeight() - high) / 2f;
         for (int i = 0; i < count; i++) {
-            float d = Math.min(1f, Math.abs(position - i));
-            int a = (int) (255 - 150 * d);
-            float x = sx + i * gap;
-            if (i == 0 && glance) {
-                ring.setColor((a << 24) | 0xFFFFFF);
-                c.drawCircle(x, cy, r, ring);
-            } else {
-                dot.setColor((a << 24) | 0xFFFFFF);
-                float rr = r * (1.35f - 0.35f * d);
-                if (i == home) {
-                    // main page: a small rounded "house" square
-                    c.drawRoundRect(x - rr, cy - rr, x + rr, cy + rr, rr * 0.4f, rr * 0.4f, dot);
-                } else {
-                    c.drawCircle(x, cy, rr, dot);
-                }
-            }
+            float near = 1f - Math.min(1f, Math.abs(position - i));
+            dash.setColor(Ui.alpha(ink, Math.round(0x40 + near * 0xBF)));
+            c.drawRect(x, y, x + wide, y + high, dash);
+            x += wide + gap;
         }
     }
 }

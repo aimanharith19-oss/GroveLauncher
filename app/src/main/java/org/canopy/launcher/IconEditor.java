@@ -14,7 +14,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.text.Editable;
@@ -148,14 +147,14 @@ public final class IconEditor {
         final Ui.Palette pal = Ui.palette(L);
         LinearLayout box = new LinearLayout(L);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        int p = Ui.dp(L, 20);
+        box.setGravity(Gravity.START);
+        int p = Ui.dp(L, Ui.SIDE);
         box.setPadding(p, Ui.dp(L, 12), p, 0);
         if (preview != null) {
             ImageView iv = new ImageView(L);
             iv.setImageDrawable(preview);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setBackground(Ui.round(pal.surfaceAlt, Ui.dp(L, 20)));
+            iv.setBackground(null);
             int ip = Ui.dp(L, 6);
             iv.setPadding(ip, ip, ip, ip);
             box.addView(iv, new LinearLayout.LayoutParams(Ui.dp(L, 84), Ui.dp(L, 84)));
@@ -163,8 +162,7 @@ public final class IconEditor {
         TextView hint = Ui.text(L, "Type a new name", 12, pal.subtext);
         hint.setPadding(0, Ui.dp(L, 6), 0, Ui.dp(L, 10));
         box.addView(hint);
-        final EditText name = new EditText(L);
-        Ui.tintField(L, name);
+        final EditText name = Ui.lineField(L);
         name.setSingleLine(true);
         name.setText(current);
         name.setSelectAllOnFocus(true);
@@ -217,20 +215,19 @@ public final class IconEditor {
         final Ui.Palette pal = Ui.palette(L);
         LinearLayout box = new LinearLayout(L);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        int p = Ui.dp(L, 20);
+        box.setGravity(Gravity.START);
+        int p = Ui.dp(L, Ui.SIDE);
         box.setPadding(p, Ui.dp(L, 12), p, 0);
         ImageView iv = new ImageView(L);
         iv.setImageDrawable(icon);
-        iv.setBackground(Ui.pressable(L, pal.surfaceAlt, Ui.dp(L, 20)));
+        iv.setBackground(Ui.press(0));
         int ip = Ui.dp(L, 10);
         iv.setPadding(ip, ip, ip, ip);
         box.addView(iv, new LinearLayout.LayoutParams(Ui.dp(L, 84), Ui.dp(L, 84)));
         TextView hint = Ui.text(L, "Tap the icon to change it", 12, pal.subtext);
         hint.setPadding(0, Ui.dp(L, 6), 0, Ui.dp(L, 10));
         box.addView(hint);
-        final EditText name = new EditText(L);
-        Ui.tintField(L, name);
+        final EditText name = Ui.lineField(L);
         name.setSingleLine(true);
         name.setText(label(L, key) != null ? label(L, key) : label);
         name.setSelectAllOnFocus(true);
@@ -310,14 +307,11 @@ public final class IconEditor {
         try { res = L.getPackageManager().getResourcesForApplication(pkg); } catch (Exception e) { Ui.toast(L, "Can't open icon pack"); return; }
         final List<String> all = IconPackManager.drawableNames(L, pkg, comp);
         if (all.isEmpty()) { Ui.toast(L, "This icon pack has no icon list"); return; }
-        final Ui.Palette pal = Ui.palette(L);
         final List<String> shown = new ArrayList<>(all);
         LinearLayout box = new LinearLayout(L);
         box.setOrientation(LinearLayout.VERTICAL);
-        final EditText search = new EditText(L);
-        Ui.tintField(L, search);
+        final EditText search = Ui.lineField(L);
         search.setHint("Search " + all.size() + " icons");
-        Ui.styleField(L, search, pal);
         // not focused when the dialog opens: no keyboard popping up and moving the grid, so the first icon is where it looks like it is
         search.setFocusableInTouchMode(false);
         search.setOnTouchListener(new View.OnTouchListener() {
@@ -338,7 +332,7 @@ public final class IconEditor {
         grid.setPadding(Ui.dp(L, 12), Ui.dp(L, 6), Ui.dp(L, 12), Ui.dp(L, 8));
         grid.setClipToPadding(false);
         grid.setVerticalSpacing(Ui.dp(L, 4));
-        grid.setSelector(Ui.pressable(L, 0x00000000, Ui.dp(L, 14)));
+        grid.setSelector(Ui.press(0));
         grid.setDrawSelectorOnTop(false);
         final int cell = Ui.dp(L, 64);
         final View.OnClickListener[] pick = new View.OnClickListener[1];

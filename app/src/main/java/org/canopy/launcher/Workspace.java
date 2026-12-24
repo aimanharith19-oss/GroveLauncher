@@ -14,7 +14,6 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.OverScroller;
 
 /**
@@ -63,7 +62,7 @@ public class Workspace extends ViewGroup {
         // Free-placed widgets may hang past a page's grid, right up to the screen edge.
         setClipChildren(false);
         setClipToPadding(false);
-        scroller = new OverScroller(c, Anim.fluid(c) ? Anim.SOFT : new DecelerateInterpolator(1.6f));
+        scroller = new OverScroller(c, Anim.OUT);
         ViewConfiguration vc = ViewConfiguration.get(c);
         slop = vc.getScaledTouchSlop();
         minFling = vc.getScaledMinimumFlingVelocity() * 6;
@@ -111,7 +110,7 @@ public class Workspace extends ViewGroup {
             View v = getChildAt(i);
             // The feed doesn't share the home pages' bottom space (dock, search bar): it runs down to the navigation bar.
             int vh = v instanceof FeedPage ? Math.max(0, h - getPaddingTop() - feedBottom) : ch;
-            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(vh, MeasureSpec.EXACTLY));
+            v.measure(MeasureSpec.makeMeasureSpec(v instanceof FeedPage ? w : cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(vh, MeasureSpec.EXACTLY));
         }
         setMeasuredDimension(w, h);
     }
@@ -129,7 +128,7 @@ public class Workspace extends ViewGroup {
         int w = r - l;
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            int left = i * w + getPaddingLeft();
+            int left = i * w + (v instanceof FeedPage ? 0 : getPaddingLeft());
             v.layout(left, getPaddingTop(), left + v.getMeasuredWidth(), getPaddingTop() + v.getMeasuredHeight());
         }
         if (scroller.isFinished() && mode != HORIZ) scrollTo(current * getWidth(), 0);
@@ -148,7 +147,7 @@ public class Workspace extends ViewGroup {
         int dx = p * getWidth() - getScrollX();
         current = p;
         int dist = Math.abs(dx);
-        int dur = (int) Anim.dur(getContext(), Anim.fluid(getContext()) ? Math.min(560, 300 + dist / 3) : Math.min(420, 180 + dist / 3));
+        int dur = (int) Anim.dur(getContext(), Math.min(480, 260 + dist / 3));
         scroller.startScroll(getScrollX(), 0, dx, 0, dur);
         postInvalidateOnAnimation();
     }
@@ -195,7 +194,6 @@ public class Workspace extends ViewGroup {
         }
     }
 
-    private int lastHomeBlur = -1;
     private String liveTransition;
 
     /** Read live, so a new page transition works at once (no restart needed). */
@@ -211,10 +209,6 @@ public class Workspace extends ViewGroup {
         int w = getWidth();
         if (w <= 0) return;
         float dens = getResources().getDisplayMetrics().density;
-        if (getScrollX() >= w && lastHomeBlur > 0 && getChildCount() > 1 && android.os.Build.VERSION.SDK_INT >= 31) {
-            getChildAt(1).setRenderEffect(null);
-            lastHomeBlur = 0;
-        }
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
             float off = (getScrollX() - i * w) / (float) w; // > 0: page is to the left of the screen
@@ -243,14 +237,6 @@ public class Workspace extends ViewGroup {
                 if (v.getLayerType() != lt) v.setLayerType(lt, null);
                 int vis = f >= 0.999f ? View.INVISIBLE : View.VISIBLE;
                 if (v.getVisibility() != vis) v.setVisibility(vis);
-                if (android.os.Build.VERSION.SDK_INT >= 31 && Prefs.sp(getContext()).getBoolean("depth_blur", true) && Prefs.sp(getContext()).getBoolean("home_blur", false)) {
-                    int br = f >= 0.999f ? Math.round(dens * 20) : 0; // blur only once settled: re-blurring a whole page every frame was a stutter
-                    if (Math.abs(br - lastHomeBlur) >= 2 || (br == 0 && lastHomeBlur != 0)) {
-                        lastHomeBlur = br;
-                        v.setRenderEffect(br > 0 ? android.graphics.RenderEffect.createBlurEffect(br, br,
-                                android.graphics.Shader.TileMode.CLAMP) : null);
-                    }
-                }
                 continue;
             }
             if (i == 0 && cb.isGlancePage(0)) {
@@ -260,7 +246,7 @@ public class Workspace extends ViewGroup {
                 if (v.getElevation() != 0) v.setElevation(0);
                 int lt = f > 0f && f < 1f && cb.feedLayerOk() ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
                 if (v.getLayerType() != lt) v.setLayerType(lt, null);
-                if (f > 0f && f < 1f && !Anim.minimal(getContext())) {
+                if (f > 0f && f < 1f) {
                     // swinging away to the home screen: the feed hinges on its right edge, shrinks and fades
                     float p = 1f - f;
                     v.setCameraDistance(9000 * dens);

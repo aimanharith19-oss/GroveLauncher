@@ -7,7 +7,7 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 * Android 12+ (API 31), targets Android 17 (API 37)
 * About 150 KB. The only dependency is the Android framework.
 
-## Home screen (Nova-style)
+## Home screen
 - Pages with an adjustable grid (3–8 columns, 3–9 rows), icon size, label size, and labels on or off.
 - **Page transitions**: slide, cube, card stack, zoom, rotate and flip. **Infinite scroll** is optional, and the wallpaper scrolls with the pages.
 - Drag and drop. Drop one app on another to make a **folder**, and drag apps out again. Folders and apps can be renamed.
@@ -21,12 +21,23 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 - Back up and restore your layout and settings.
 
 ### Animations
-- **Fluid** (default) is springy and physical: icons squish when pressed and spring back, the drawer rises with a spring and its icons ripple in one after another, pages settle with a slight overshoot, and apps launch by scaling up from their icon. It's an original take on the feel of Niagara Launcher, which is closed source.
-- **Classic** gives Nova-like slides. **Minimal** reduces motion.
+- One quick, soft motion for everything. **Reduce motion** turns movement into short fades.
 - Plus an animation speed setting (50–200%) and a haptics on/off switch.
 
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
+
+### What's new in 2.0.0 — black
+- **A new interface from the ground up.** Pure black, white text, a hairline between things, everything edge to edge. No cards, rounded boxes, tints, glass or blur, on any screen: home, app drawer, folders, search, feed, long-press menu, widget picker, home screen editor, notes, settings and every dialog.
+- Long-press menus and dialogs are sheets as wide as the screen that rise from the bottom, within thumb reach.
+- Folders open as a black page with a large name and large icons.
+- Feed: today's date in large type, then plain sections across the full width.
+- Settings: a plain list in large type, no icons.
+- New app icon: a white round tree on black.
+- **Home is black too.** Settings › Home screen › Show wallpaper brings your wallpaper back (choosing one from the long-press menu turns it on).
+- **Fixed: the home screen was rebuilt every time you came back from an app** (since 1.79.0, the battery log triggered it). That cost memory, battery and speed.
+- Removed: looks and homepacks, Magazine style, light and dark themes, accent colours, background, opacity and blur settings, folder and label colours, the feed's picture and quotes.
+- Removed the "set wallpaper" permission: Canopy no longer sets wallpapers itself.
 
 ### What's new in 1.84.1
 - **Opening a folder no longer runs Canopy out of memory.** The first folder, feed or drawer opened read your full-size wallpaper on the screen's thread to blur it, and Android then kept that copy (tens of MB) inside Canopy. Now it's read in the background, shrunk, and Android's copy is let go straight away.

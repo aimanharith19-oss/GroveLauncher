@@ -4,7 +4,6 @@
  */
 package org.canopy.launcher;
 
-import android.accessibilityservice.AccessibilityService;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -35,7 +34,7 @@ public class DockView extends LinearLayout {
     final CellLayout row1, row2;
     private final LinearLayout expanded;
     private final View handle;
-    private final boolean expandable, background;
+    private final boolean expandable;
     private boolean isExpanded;
     private float downX, downY;
     private final int slop;
@@ -51,15 +50,14 @@ public class DockView extends LinearLayout {
         pal = Ui.palette(c);
         setOrientation(VERTICAL);
         expandable = Prefs.dockExpandable(c);
-        background = Prefs.dockBackground(c);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
 
         handle = new View(c);
-        handle.setBackground(Ui.round(0x99FFFFFF, Ui.dp(c, 2)));
-        LayoutParams hlp = new LayoutParams(Ui.dp(c, 32), Ui.dp(c, 4));
+        handle.setBackground(Ui.fill(Ui.alpha(Ui.onHome(c), 0x66)));
+        LayoutParams hlp = new LayoutParams(Ui.dp(c, 24), Ui.dp(c, 2));
         hlp.gravity = Gravity.CENTER_HORIZONTAL;
         hlp.topMargin = Ui.dp(c, 6);
-        hlp.bottomMargin = Ui.dp(c, 2);
+        hlp.bottomMargin = Ui.dp(c, 4);
         handle.setVisibility(expandable ? VISIBLE : GONE);
         handle.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { setExpanded(!isExpanded); } });
         addView(handle, hlp);
@@ -83,17 +81,13 @@ public class DockView extends LinearLayout {
         updateBackground();
     }
 
+    /** Nothing behind the dock; opened, it is a black sheet with a hairline on top. */
     private void updateBackground() {
-        // glass dock: a see-through panel with a bright rim and shine
-        if (isExpanded) setBackground(Ui.surface(getContext(), pal.thick, Ui.dp(getContext(), 34)));
-        else setBackground(background ? Ui.surface(getContext(), Ui.alpha(pal.surface, 0xCC), Ui.dp(getContext(), 34)) : null);
-        int label = isExpanded ? pal.text : Ui.onWallpaper(getContext());
-        if (toggles != null) for (int i = 0; i < toggles.getChildCount(); i++) {
-            View t = toggles.getChildAt(i);
-            View lab = t instanceof LinearLayout && ((LinearLayout) t).getChildCount() > 1 ? ((LinearLayout) t).getChildAt(1) : null;
-            if (lab instanceof TextView) ((TextView) lab).setTextColor(label);
-        }
+        setBackground(isExpanded ? Ui.edge(getContext(), pal.bg, Ui.TOP) : null);
     }
+
+    /** Room the little line above the icons takes. */
+    static int handleHeight(Context c) { return Ui.dp(c, 12); }
 
     public boolean isExpanded() { return isExpanded; }
 
@@ -105,10 +99,7 @@ public class DockView extends LinearLayout {
         if (e) refreshToggles();
         updateBackground();
         if (e) {
-            expanded.setAlpha(0f);
-            expanded.setTranslationY(Ui.dp(getContext(), 30));
-            expanded.animate().alpha(1f).translationY(0).setDuration(Anim.dur(getContext(), Anim.fluid(getContext()) ? 460 : 200))
-                    .setInterpolator(Anim.open(getContext())).start();
+            Anim.rise(expanded);
         }
     }
 
@@ -161,13 +152,13 @@ public class DockView extends LinearLayout {
         HorizontalScrollView hs = new HorizontalScrollView(c);
         hs.setHorizontalScrollBarEnabled(false);
         toggles = new LinearLayout(c);
-        toggles.setPadding(Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 4));
+        toggles.setPadding(Ui.dp(c, 12), Ui.dp(c, 16), Ui.dp(c, 12), Ui.dp(c, 8));
         hs.addView(toggles);
         expanded.addView(hs, new LayoutParams(-1, -2));
 
         LinearLayout br = new LinearLayout(c);
         br.setGravity(Gravity.CENTER_VERTICAL);
-        br.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 4));
+        br.setPadding(Ui.side(c), Ui.dp(c, 8), Ui.dp(c, 12), Ui.dp(c, 12));
         ImageView bi = new ImageView(c);
         bi.setImageDrawable(Ui.tinted(c, R.drawable.ic_brightness, pal.subtext));
         br.addView(bi, new LayoutParams(Ui.dp(c, 20), Ui.dp(c, 20)));
@@ -200,12 +191,14 @@ public class DockView extends LinearLayout {
         iv.setImageDrawable(Ui.tinted(c, icon, active ? pal.onAccent : pal.text));
         int p = Ui.dp(c, 12);
         iv.setPadding(p, p, p, p);
-        iv.setBackground(Ui.pressable(c, active ? pal.accent : pal.surfaceAlt, Ui.dp(c, 24)));
+        iv.setBackground(active ? Ui.press(pal.accent) : Ui.pressEdge(c, 0, Ui.ALL));
         t.addView(iv, new LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
-        TextView tv = Ui.text(c, label, 11, pal.text);
+        TextView tv = Ui.text(c, label, 11, pal.subtext);
+        tv.setSingleLine(true);
+        tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(0, Ui.dp(c, 4), 0, 0);
-        t.addView(tv, new LayoutParams(Ui.dp(c, 60), -2));
+        t.addView(tv, new LayoutParams(Ui.dp(c, 64), -2));
         iv.setOnClickListener(l);
         toggles.addView(t);
     }
@@ -267,7 +260,6 @@ public class DockView extends LinearLayout {
         addToggle(R.drawable.ic_settings, "Settings", false, new OnClickListener() {
             @Override public void onClick(View v) { launcher.safeStart(new Intent(Settings.ACTION_SETTINGS)); }
         });
-        updateBackground();
         try {
             brightness.setProgress(Settings.System.getInt(c.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS));
         } catch (Exception ignored) { CrashLog.quiet(ignored); }

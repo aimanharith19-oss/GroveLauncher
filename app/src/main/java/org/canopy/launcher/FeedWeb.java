@@ -5,20 +5,15 @@
 package org.canopy.launcher;
 
 import android.annotation.SuppressLint;
-import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.text.InputType;
-import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
@@ -29,7 +24,6 @@ import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 
 /**
@@ -474,14 +468,13 @@ final class FeedWeb {
         // becomes a new tab instead (see onCreateWindow).
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(!blockPopups(a));
-        boolean night = Ui.night(a);
-        if (night && Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33) {
             try { s.setAlgorithmicDarkeningAllowed(true); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(wv, true); // needed for some sign-in pages
-        wv.setBackgroundColor(Ui.palette(a).surface);
+        wv.setBackgroundColor(Ui.palette(a).bg);
         wv.addJavascriptInterface(new MediaBridge(a, id), "CanopyMedia");
         wv.addJavascriptInterface(new PullBridge(wv), "CanopyPull");
         final android.webkit.WebResourceResponse empty = null;
@@ -700,14 +693,13 @@ final class FeedWeb {
     interface Callback { void onPicked(String url, String title); }
 
     static void askUrl(final Context c, String current, final Callback cb) {
-        final EditText e = new EditText(c);
-        Ui.tintField(c, e);
+        final EditText e = Ui.lineField(c);
         e.setHint("example.com");
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         if (current != null) { e.setText(current); e.setSelectAllOnFocus(true); }
         FrameLayout wrap = new FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
+        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
         wrap.addView(e);
         Ui.dialog(c).setTitle("Web address").setView(wrap)
                 .setPositiveButton("OK", new DialogInterface.OnClickListener() {

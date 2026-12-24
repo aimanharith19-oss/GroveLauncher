@@ -5,7 +5,6 @@
 package org.canopy.launcher;
 
 import android.content.Context;
-import android.net.Uri;
 import android.os.Bundle;
 
 import java.util.LinkedHashMap;

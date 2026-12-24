@@ -20,23 +20,23 @@ public class AlphabetWave extends View {
 
     private String[] letters = new String[0];
     private Listener listener;
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), big = new Paint(Paint.ANTI_ALIAS_FLAG), bubble = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), big = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float touchY = -1;
     private int current = -1;
     private final float wave, base;
 
-    public AlphabetWave(Context c, int textColor, int accent) {
+    public AlphabetWave(Context c, int textColor) {
         super(c);
         base = Ui.dp(c, 11);
         wave = Ui.dp(c, 46);
         p.setColor(textColor);
         p.setTextAlign(Paint.Align.CENTER);
         p.setTextSize(base);
-        big.setColor(Ui.isLight(accent) ? 0xFF101010 : 0xFFFFFFFF);
+        big.setColor(0xFFFFFFFF);
+        big.setShadowLayer(Ui.dp(c, 24), 0, 0, 0xFF000000);
         big.setTextAlign(Paint.Align.CENTER);
-        big.setTextSize(Ui.dp(c, 30));
-        big.setFakeBoldText(true);
-        bubble.setColor(accent);
+        big.setTextSize(Ui.dp(c, 72));
+        big.setTypeface(Ui.LIGHT);
     }
 
     void setLetters(String[] l) { letters = l; invalidate(); }
@@ -65,8 +65,7 @@ public class AlphabetWave extends View {
             c.drawText(letters[i], w - Ui.dp(getContext(), 12) - shift, y + p.getTextSize() / 3f, p);
         }
         if (current >= 0 && current < letters.length && touchY >= 0) {
-            float cx = w - wave - Ui.dp(getContext(), 46), r = Ui.dp(getContext(), 26);
-            c.drawCircle(cx, touchY, r, bubble);
+            float cx = w - wave - Ui.dp(getContext(), 56);
             c.drawText(letters[current], cx, touchY + big.getTextSize() / 3f, big);
         }
     }

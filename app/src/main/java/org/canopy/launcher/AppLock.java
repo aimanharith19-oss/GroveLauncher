@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 The Grove Launcher authors
+ * Copyright 2026 The Canopy Launcher authors
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package org.canopy.launcher;
@@ -8,7 +8,6 @@ import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Typeface;
 import android.os.CancellationSignal;
 import android.view.Gravity;
 import android.view.View;
@@ -19,7 +18,7 @@ import android.widget.TextView;
 
 /**
  * App lock: fingerprint / face, with the phone's PIN, pattern or password as the way in when they don't work.
- * Uses only the system's own prompt; nothing is stored or sent. "Settings only" keeps Grove's settings closed
+ * Uses only the system's own prompt; nothing is stored or sent. "Settings only" keeps Canopy's settings closed
  * (so the lock can't be switched off by someone else, wherever the settings are opened from, including the
  * notification panel); "Launcher and settings" also covers the home screen.
  */
@@ -51,7 +50,7 @@ final class AppLock {
         Object decorRaw = a.getWindow().getDecorView();
         if (!(decorRaw instanceof ViewGroup)) return; // (checked, not assumed)
         final ViewGroup decor = (ViewGroup) decorRaw;
-        View old = decor.findViewWithTag("grove:lock");
+        View old = decor.findViewWithTag("canopy:lock");
         if (!wanted(a, settings) || System.currentTimeMillis() - unlockedAt < GRACE) {
             if (old != null) decor.removeView(old);
             return;
@@ -59,19 +58,17 @@ final class AppLock {
         if (old != null) return; // already asking
         final Ui.Palette pal = Ui.palette(a);
         final FrameLayout cover = new FrameLayout(a);
-        cover.setTag("grove:lock");
+        cover.setTag("canopy:lock");
         cover.setBackgroundColor(pal.bg);
         cover.setClickable(true);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        TextView t = Ui.text(a, "Canopy is locked", 22, pal.text);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        col.addView(t);
-        TextView b = Ui.text(a, "Unlock", 16, pal.onAccent);
-        b.setBackground(Ui.round(pal.accent, Ui.dp(a, 24)));
-        b.setPadding(Ui.dp(a, 28), Ui.dp(a, 12), Ui.dp(a, 28), Ui.dp(a, 12));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
+        col.setGravity(Gravity.BOTTOM);
+        int side = Ui.side(a);
+        col.setPadding(side, 0, side, Ui.dp(a, 72));
+        col.addView(Ui.title(a, "Locked"));
+        TextView b = Ui.button(a, "Unlock", true);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, Ui.dp(a, 52));
         blp.topMargin = Ui.dp(a, 24);
         col.addView(b, blp);
         cover.addView(col, new FrameLayout.LayoutParams(-1, -1));

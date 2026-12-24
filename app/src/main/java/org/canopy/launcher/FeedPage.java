@@ -47,14 +47,12 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.view.MotionEvent;
 import android.widget.ScrollView;
-import android.widget.TextClock;
 import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
@@ -77,12 +75,10 @@ public final class FeedPage extends LinearLayout {
 
     private final LauncherActivity launcher;
     private final Ui.Palette pal;
-    /** Card colour: tinted with the wallpaper's colours (Material You) so the feed's cards visibly match it. */
-    private final int surf;
     private final LinearLayout cards;
     /** Browser-style tabs: "feed" (the cards) or a web tab id. */
     private final LinearLayout tabBar;
-    private View selChip; // the tab (or the icon inside a group) the strip's pill sits on
+    private View selChip; // the tab (or the icon inside a group) the strip's line sits under
     private final android.widget.HorizontalScrollView tabScroll;
     private final ScrollView cardsScroll;
     private final LinearLayout webPane;
@@ -92,21 +88,18 @@ public final class FeedPage extends LinearLayout {
     FeedPage(LauncherActivity c) {
         super(c);
         launcher = c;
-        pal = Ui.drawerPalette(c); // the app drawer's colours, so the feed looks the same
-        surf = pal.surface; // Material You surface container cards
+        pal = Ui.palette(c);
+        setBackgroundColor(pal.bg);
         gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         sp = Prefs.sp(c);
         setOrientation(VERTICAL);
         tabScroll = new android.widget.HorizontalScrollView(c);
         tabScroll.setHorizontalScrollBarEnabled(false);
-        tabBar = new PillStrip(c);
-        // one bright glass bubble that springs from tab to tab, behind the tab names
-        // exactly the app drawer's tab bar: a glass strip, the current tab a solid pill that springs between tabs
-        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
-        ((PillStrip) tabBar).setSlot(Ui.round(pal.surfaceAlt, Ui.dp(c, 100))); // resting pills drawn under the moving one
-        // each tab is its own glass pill (not one shared bar); the open tab is the solid pill
+        tabBar = new TabStrip(c);
+        ((TabStrip) tabBar).setMark(Ui.tabMark(c));
         tabBar.setGravity(Gravity.CENTER_VERTICAL);
-        tabBar.setPadding(Ui.dp(c, 12), Ui.dp(c, 6), Ui.dp(c, 12), Ui.dp(c, 8));
+        tabBar.setPadding(Ui.side(c), 0, Ui.dp(c, 12), 0);
+        tabScroll.setBackground(Ui.edge(c, 0, Ui.BOTTOM));
         tabScroll.addView(tabBar);
         tabScroll.setClipToPadding(false);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
@@ -119,7 +112,6 @@ public final class FeedPage extends LinearLayout {
         cardsScroll.setOverScrollMode(OVER_SCROLL_NEVER);
         cards = new LinearLayout(c);
         cards.setOrientation(LinearLayout.VERTICAL);
-        cards.setPadding(Ui.dp(c, 14), Ui.dp(c, 2), Ui.dp(c, 14), Ui.dp(c, 28));
         cardsScroll.addView(cards);
         content.addView(cardsScroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
         webPane = new LinearLayout(c);
@@ -158,162 +150,49 @@ public final class FeedPage extends LinearLayout {
         return sp.getBoolean("card_" + id, def);
     }
 
-    // ------------------------------------------------------------------ profile header (you + a motivating line)
+    // ------------------------------------------------------------------ the top of the feed
 
-    static final String PROFILE_KEY = "__feed_profile__";
-    private TextView quoteView;
-
-    /** Short motivating lines, written for Canopy. A new one shows each time you swipe to the feed. */
-    private static final String[] QUOTES = {
-            "Small steps still move you forward.",
-            "Do the next right thing. Then the next.",
-            "Progress, not perfection.",
-            "You've handled hard days before. You'll handle this one.",
-            "Start where you are. Use what you have.",
-            "One focused hour beats a distracted day.",
-            "Be kind to yourself today.",
-            "Your future self is cheering you on.",
-            "Discipline is remembering what you want most.",
-            "Make today a little better than yesterday.",
-            "Rest is part of the work.",
-            "Hard things become easy by doing them.",
-            "Show up. That's half of it.",
-            "Choose courage over comfort.",
-            "Little by little, a little becomes a lot.",
-            "Focus on what you can control.",
-            "You are allowed to begin again.",
-            "Done is better than perfect.",
-            "Breathe. Then begin.",
-            "Every expert was once a beginner.",
-            "Quiet effort builds loud results.",
-            "Be the energy you want to attract.",
-            "Your pace is still progress.",
-            "Today is a good day to try.",
-            "Keep going. You're closer than you think.",
-            "Don't count the days; make the days count.",
-            "Consistency beats intensity.",
-            "Dream big, start small, act now.",
-            "Mistakes are proof you are trying.",
-            "Stay curious. Stay kind. Keep moving.",
-            "The best time to start was yesterday. The next best is now.",
-            "You don't have to see the whole road to take a step.",
-            "Grow through what you go through.",
-            "Be proud of how far you've come.",
-            "Make it simple, then make it happen.",
-            "Energy flows where focus goes.",
-            "A calm mind sees the way.",
-            "Win the morning, win the day.",
-            "Believe you can, then prove it quietly.",
-            "Good things take time \u2014 and effort.",
-    };
-
-    private String nextQuote() {
-        int i = (gp.getInt("quote_i", -1) + 1 + RNG.nextInt(3)) % QUOTES.length;
-        gp.edit().putInt("quote_i", i).apply();
-        return QUOTES[i];
+    /** Today, large; and under it who it is greeting (tap to set your name). */
+    private View today() {
+        Context c = getContext();
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(VERTICAL);
+        int side = Ui.side(c);
+        col.setPadding(side, Ui.dp(c, 28), side, Ui.dp(c, 32));
+        dateView = Ui.title(c, "");
+        col.addView(dateView);
+        helloView = Ui.text(c, "", 15, pal.subtext);
+        helloView.setPadding(0, Ui.dp(c, 6), 0, 0);
+        helloView.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { editName(); } });
+        col.addView(helloView);
+        onShown();
+        return col;
     }
 
-    /** Called each time the feed slides into view: a fresh line. */
+    private TextView dateView, helloView;
+
+    /** Called each time the feed slides into view: the date and greeting as they are now. */
     public void onShown() {
-        if (quoteView == null) return;
-        final String q = nextQuote();
-        quoteView.animate().alpha(0f).setDuration(Anim.dur(getContext(), 120)).withEndAction(new Runnable() {
-            @Override public void run() {
-                quoteView.setText(q);
-                quoteView.setTranslationY(Ui.dp(getContext(), 6));
-                quoteView.animate().alpha(1f).translationY(0).setDuration(Anim.dur(getContext(), 260)).start();
-            }
-        }).start();
-    }
-
-    private View profileHeader() {
-        final Context c = getContext();
-        LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 8));
-
-        // your picture (or your initial), round
-        ImageView avatar = new ImageView(c);
-        android.graphics.drawable.Drawable pic = IconEditor.icon(c, PROFILE_KEY);
-        String name = Prefs.userName(c);
-        if (pic != null) avatar.setImageDrawable(pic);
-        else avatar.setImageDrawable(initialDrawable(TextUtils.isEmpty(name) ? "+" : name.substring(0, 1).toUpperCase(java.util.Locale.getDefault())));
-        avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        avatar.setOutlineProvider(detached1());
-        avatar.setClipToOutline(true);
-        avatar.setElevation(Ui.dp(c, 3));
-        avatar.setContentDescription("Your picture");
-        avatar.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) {
-                Ui.dialog(c).setTitle("Your picture").setItems(new String[]{"Choose a photo", "Remove photo"}, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) {
-                        if (w == 0) launcher.pickIconImage(PROFILE_KEY);
-                        else { IconEditor.resetIcon(c, PROFILE_KEY); refresh(); }
-                    }
-                }).show();
-            }
-        });
-        int as = Ui.dp(c, 56);
-        row.addView(avatar, new LinearLayout.LayoutParams(as, as));
-
-        // your name (tap to edit)
-        LinearLayout who = new LinearLayout(c);
-        who.setOrientation(VERTICAL);
-        who.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 10), 0);
+        if (dateView == null) return;
+        dateView.setText(android.text.format.DateFormat.format("EEEE d", System.currentTimeMillis()));
         int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        String g = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-        int fg = Ui.feedFg(c), sh = Ui.feedShadow(c);
-        TextView hello = Ui.text(c, g, 13, Ui.alpha(fg, 0xDD));
-        hello.setShadowLayer(Ui.dp(c, 3), 0, Ui.dp(c, 1), sh);
-        who.addView(hello);
-        TextView nm = Ui.text(c, TextUtils.isEmpty(name) ? "Tap to add your name" : name, 22, fg);
-        nm.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        nm.setShadowLayer(Ui.dp(c, 4), 0, Ui.dp(c, 1), sh);
-        nm.setSingleLine(true);
-        nm.setEllipsize(TextUtils.TruncateAt.END);
-        who.addView(nm);
-        who.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { editName(); }
-        });
-        row.addView(who, new LinearLayout.LayoutParams(0, -2, 1.1f));
-
-        // a motivating line on the right
-        quoteView = Ui.text(c, QUOTES[Math.max(0, gp.getInt("quote_i", 0)) % QUOTES.length], 14, Ui.alpha(fg, 0xF2));
-        quoteView.setTypeface(Typeface.create("serif", Typeface.ITALIC));
-        quoteView.setShadowLayer(Ui.dp(c, 3), 0, Ui.dp(c, 1), sh);
-        quoteView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        quoteView.setMaxLines(4);
-        quoteView.setEllipsize(TextUtils.TruncateAt.END);
-        quoteView.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { onShown(); } });
-        row.addView(quoteView, new LinearLayout.LayoutParams(0, -2, 1f));
-        return row;
+        String hi = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+        String name = Prefs.userName(getContext());
+        helloView.setText(TextUtils.isEmpty(name) ? hi : hi + ", " + name);
     }
 
     private void editName() {
         final Context c = getContext();
-        final EditText e = Ui.tintField(c, new EditText(c));
-        e.setSingleLine(true);
+        final EditText e = Ui.lineField(c);
         e.setHint("Your name");
         e.setText(Prefs.userName(c));
         e.setSelectAllOnFocus(true);
-        android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
-        wrap.addView(e);
-        Ui.dialog(c).setTitle("Your name").setView(wrap).setPositiveButton("Save", new DialogInterface.OnClickListener() {
+        Ui.dialog(c).setTitle("Your name").setView(Ui.inSheet(c, e)).setPositiveButton("Save", new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
                 sp.edit().putString("user_name", e.getText().toString().trim()).apply();
             }
         }).setNegativeButton("Cancel", null).show();
     }
-
-    private android.graphics.drawable.Drawable initialDrawable(final String letter) {
-        final int bg = pal.accent, fg = pal.onAccent;
-        return detached2(bg, fg, letter);
-    }
-
-
-    /** Text on the current tab's solid pill (as in the app drawer). */
-    private int selText() { return pal.onAccent; }
 
     public void setBottomInset(int px) {
         cardsScroll.setPadding(0, 0, 0, px);
@@ -391,7 +270,7 @@ public final class FeedPage extends LinearLayout {
         Context c = getContext();
         tabBar.removeAllViews();
         selChip = null;
-        View fc = tabChip("feed", FeedWeb.prefs(c).getString("feed_tab_name", "Feed"), null, R.drawable.ic_feed);
+        View fc = tabChip("feed", FeedWeb.prefs(c).getString("feed_tab_name", "Feed"), null);
         fc.setTag(R.id.tab_id, "feed");
         tabBar.addView(fc);
         List<String> tabs = FeedWeb.tabs(c);
@@ -399,25 +278,21 @@ public final class FeedPage extends LinearLayout {
         for (String id : tabs) {
             String g = FeedWeb.groupOf(c, id);
             if (g != null) {
-                // Chrome-style group: its tabs shown as icons side by side in one pill
+                // Chrome-style group: its tabs shown as icons side by side
                 if (shownGroups.add(g)) { View gc = groupChip(g, FeedWeb.groupMembers(c, g)); gc.setTag(R.id.tab_id, FeedWeb.groupMembers(c, g)); tabBar.addView(gc); }
                 continue;
             }
-            View tc = FeedWeb.isAppTab(id) ? appChip(id) : tabChip(id, FeedWeb.title(c, id), stableIcon(c, id), 0);
+            View tc = FeedWeb.isAppTab(id) ? appChip(id) : tabChip(id, FeedWeb.title(c, id), stableIcon(c, id));
             tc.setTag(R.id.tab_id, id);
             tabBar.addView(tc);
         }
-        ImageView plus = Ui.iconButton(c, R.drawable.ic_add, 0xFFFFFFFF, new OnClickListener() {
+        ImageView plus = Ui.iconButton(c, R.drawable.ic_add, pal.subtext, new OnClickListener() {
             @Override public void onClick(View v) { newWebTab(); }
         });
         plus.setContentDescription("New tab");
         plus.setTooltipText("New tab");
-        plus.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
-        plus.setImageTintList(ColorStateList.valueOf(pal.text));
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36));
-        plp.leftMargin = Ui.dp(c, 4);
-        tabBar.addView(plus, plp);
-        ((PillStrip) tabBar).select(selChip);
+        tabBar.addView(plus, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 48)));
+        ((TabStrip) tabBar).select(selChip);
     }
 
     private android.graphics.drawable.Drawable tabIcon(String id, boolean on) {
@@ -435,10 +310,9 @@ public final class FeedPage extends LinearLayout {
     /** A group: icons only, side by side; the open one gets a ring. Tap an icon to open that tab. */
     private View groupChip(final String gid, List<String> members) {
         Context c = getContext();
-        LinearLayout pill = new LinearLayout(c);
-        pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setPadding(Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4));
-        pill.setBackground(null); // the strip draws the group's pill
+        LinearLayout group = new LinearLayout(c);
+        group.setGravity(Gravity.CENTER_VERTICAL);
+        group.setPadding(Ui.dp(c, 6), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 4));
         for (final String id : members) {
             boolean on = id.equals(current);
             ImageView iv = new ImageView(c);
@@ -458,15 +332,15 @@ public final class FeedPage extends LinearLayout {
             iv.setOnLongClickListener(new OnLongClickListener() {
                 @Override public boolean onLongClick(View v) { tabMenu(id); return true; }
             });
-            pill.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30)));
+            group.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30)));
         }
-        pill.setOnLongClickListener(new OnLongClickListener() {
+        group.setOnLongClickListener(new OnLongClickListener() {
             @Override public boolean onLongClick(View v) { groupMenu(gid); return true; }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = Ui.dp(c, 6);
-        pill.setLayoutParams(lp);
-        return pill;
+        lp.rightMargin = Ui.dp(c, 18);
+        group.setLayoutParams(lp);
+        return group;
     }
 
     /** An app tab: the app's icon; tap opens the app (in a window where the phone supports it). */
@@ -476,7 +350,7 @@ public final class FeedPage extends LinearLayout {
         iv.setImageDrawable(tabIcon(id, false));
         int p = Ui.dp(c, 6);
         iv.setPadding(p, p, p, p);
-        iv.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
+        iv.setBackground(Ui.press(0));
         AppInfo a = FeedWeb.appOf(c, id);
         iv.setContentDescription(a != null ? a.label : "App");
         iv.setTooltipText(a != null ? a.label : "App");
@@ -507,12 +381,12 @@ public final class FeedPage extends LinearLayout {
         Ui.dialog(c).setTitle(name).setItems(new String[]{"Name group", "Ungroup", "Close all tabs in group"}, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
                 if (w == 0) {
-                    final EditText e = Ui.tintField(c, new EditText(c));
+                    final EditText e = Ui.lineField(c);
                     e.setSingleLine(true);
                     e.setText(FeedWeb.groupName(c, gid));
                     e.setSelectAllOnFocus(true);
                     android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
-                    wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
+                    wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
                     wrap.addView(e);
                     Ui.dialog(c).setTitle("Group name").setView(wrap).setPositiveButton("Save", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d2, int w2) { FeedWeb.prefs(c).edit().putString("gname_" + gid, e.getText().toString().trim()).apply(); }
@@ -541,41 +415,34 @@ public final class FeedPage extends LinearLayout {
         } else buildTabs();
     }
 
-    private View tabChip(final String id, String label, android.graphics.Bitmap favicon, int iconRes) {
+    private View tabChip(final String id, String label, android.graphics.Bitmap favicon) {
         Context c = getContext();
         boolean on = id.equals(current);
         LinearLayout chip = new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
-        final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
-        boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
-        chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
-        chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
+        chip.setMinimumHeight(Ui.dp(c, 48));
+        chip.setBackground(Ui.press(0));
         if (on) selChip = chip;
-        ImageView iv = new ImageView(c);
-        if (favicon != null) iv.setImageBitmap(favicon);
-        else if (iconRes != 0) iv.setImageDrawable(Ui.tinted(c, iconRes, on ? selText() : pal.text));
-        else iv.setImageDrawable(letterIcon(label, on));
-        chip.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 18), Ui.dp(c, 18)));
-        TextView t = Ui.text(c, label, 14, on ? selText() : pal.text);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        boolean site = !"feed".equals(id);
+        if (site) {
+            ImageView iv = new ImageView(c);
+            if (favicon != null) iv.setImageBitmap(favicon); else iv.setImageDrawable(letterIcon(label, on));
+            iv.setAlpha(on ? 1f : 0.6f);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 16), Ui.dp(c, 16));
+            ilp.rightMargin = Ui.dp(c, 8);
+            chip.addView(iv, ilp);
+        }
+        TextView t = Ui.text(c, label, 15, on ? pal.text : pal.subtext);
         t.setSingleLine(true);
         t.setMaxWidth(Ui.dp(c, 120));
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setPadding(Ui.dp(c, 8), 0, 0, 0);
-        if (!iconOnly) chip.addView(t);
-        else chip.setContentDescription(label);
-        if (closable) {
-            // ✕ to close the tab, like a browser
-            ImageView x = new ImageView(c);
-            x.setImageDrawable(Ui.tinted(c, R.drawable.ic_close, on ? selText() : pal.subtext));
-            int xp = Ui.dp(c, 3);
+        chip.addView(t);
+        if (site && on) { // only the open tab shows its close button
+            ImageView x = Ui.iconButton(c, R.drawable.ic_close, pal.subtext, new OnClickListener() { @Override public void onClick(View v) { closeTab(id); } });
+            int xp = Ui.dp(c, 8);
             x.setPadding(xp, xp, xp, xp);
-            x.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 12)));
             x.setContentDescription("Close tab");
-            x.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { closeTab(id); } });
-            LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22));
-            xlp.leftMargin = Ui.dp(c, 4);
-            chip.addView(x, xlp);
+            chip.addView(x, new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 40)));
         }
         chip.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) {
@@ -594,7 +461,7 @@ public final class FeedPage extends LinearLayout {
             }
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.rightMargin = Ui.dp(c, 6);
+        lp.rightMargin = Ui.dp(c, 24);
         chip.setLayoutParams(lp);
         return chip;
     }
@@ -638,7 +505,7 @@ public final class FeedPage extends LinearLayout {
         if (in == cardsScroll) {
             in.setTranslationX(dir * w * 0.35f);
             in.setAlpha(0f);
-            in.animate().translationX(0).alpha(1f).setDuration(Anim.dur(c, 240)).setInterpolator(Anim.SOFT).withLayer().start();
+            in.animate().translationX(0).alpha(1f).setDuration(Anim.dur(c, 240)).setInterpolator(Anim.OUT).withLayer().start();
         } else {
             // a web page is shown at once: fading / sliding a WebView made it draw blank for seconds on some phones
             in.animate().cancel();
@@ -659,9 +526,9 @@ public final class FeedPage extends LinearLayout {
             ph.setOrientation(VERTICAL);
             ph.setGravity(Gravity.CENTER);
             ImageView pi = new ImageView(c);
-            pi.setImageDrawable(Ui.tinted(c, R.drawable.ic_pip, Ui.feedFg(c)));
+            pi.setImageDrawable(Ui.tinted(c, R.drawable.ic_pip, pal.text));
             ph.addView(pi, new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
-            TextView pt = Ui.text(c, "Playing in the pop-up player", 16, Ui.feedFg(c));
+            TextView pt = Ui.text(c, "Playing in the pop-up player", 16, pal.text);
             pt.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 14));
             ph.addView(pt);
             webPane.addView(ph, new LinearLayout.LayoutParams(-1, -1));
@@ -672,7 +539,6 @@ public final class FeedPage extends LinearLayout {
 
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.surface(c, pal.thick, Ui.dp(c, 100))); // the address bar: solid frosted glass, readable over any page
         bar.setPadding(Ui.dp(c, 4), 0, Ui.dp(c, 4), 0);
         int b = Ui.dp(c, 38);
         bar.addView(FeedWeb.tool(c, R.drawable.ic_back, pal.text, "Back", detached4(wv)), new LinearLayout.LayoutParams(b, b));
@@ -697,7 +563,6 @@ public final class FeedPage extends LinearLayout {
             @Override public void onClick(View v) { tabMenu(id); }
         }), new LinearLayout.LayoutParams(b, b));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
-        blp.setMargins(Ui.dp(c, 10), 0, Ui.dp(c, 10), Ui.dp(c, 4));
         webPane.addView(bar, blp);
         wv.setTag(R.drawable.ic_more, address); // the address text follows the page
 
@@ -706,17 +571,14 @@ public final class FeedPage extends LinearLayout {
         pb.setProgressTintList(ColorStateList.valueOf(pal.accent));
         pb.setVisibility(wv.getProgress() >= 100 ? GONE : VISIBLE);
         wv.setTag(pb);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 3));
-        plp.setMargins(Ui.dp(c, 18), 0, Ui.dp(c, 18), 0);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 2));
         webPane.addView(pb, plp);
 
         android.widget.FrameLayout frame = new android.widget.FrameLayout(c);
-        frame.setBackground(Ui.layer(c, surf, 18));
-        frame.setClipToOutline(true);
+        frame.setBackground(Ui.fill(pal.bg));
         frame.addView(wv, new android.widget.FrameLayout.LayoutParams(-1, -1));
         attachPullToRefresh(frame, wv);
         LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, 0, 1);
-        flp.setMargins(Ui.dp(c, 6), 0, Ui.dp(c, 6), Ui.dp(c, 6));
         webPane.addView(frame, flp);
         launcher.showingWeb(wv);
     }
@@ -731,8 +593,7 @@ public final class FeedPage extends LinearLayout {
         ind.setImageDrawable(Ui.tinted(c, R.drawable.ic_refresh, pal.accent));
         int p = Ui.dp(c, 9);
         ind.setPadding(p, p, p, p);
-        ind.setBackground(Ui.round(surf, size / 2f));
-        ind.setElevation(Ui.dp(c, 6));
+        ind.setBackground(Ui.fill(pal.bg));
         ind.setTranslationY(-size - Ui.dp(c, 8));
         ind.setVisibility(INVISIBLE);
         android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
@@ -789,12 +650,12 @@ public final class FeedPage extends LinearLayout {
 
     private void renameFeedTab() {
         final Context c = getContext();
-        final EditText e = Ui.tintField(c, new EditText(c));
+        final EditText e = Ui.lineField(c);
         e.setSingleLine(true);
         e.setText(FeedWeb.prefs(c).getString("feed_tab_name", "Feed"));
         e.setSelectAllOnFocus(true);
         android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
+        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
         wrap.addView(e);
         Ui.dialog(c).setTitle("Tab name").setView(wrap).setPositiveButton("Save", new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
@@ -866,12 +727,12 @@ public final class FeedPage extends LinearLayout {
             labels.add("Rename tab");
             acts.add(new Runnable() {
                 @Override public void run() {
-                    final EditText e = Ui.tintField(c, new EditText(c));
+                    final EditText e = Ui.lineField(c);
                     e.setSingleLine(true);
                     e.setText(FeedWeb.title(c, id));
                     e.setSelectAllOnFocus(true);
                     android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
-                    wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
+                    wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
                     wrap.addView(e);
                     Ui.dialog(c).setTitle("Tab name").setView(wrap).setPositiveButton("Save", new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d2, int w2) {
@@ -1020,8 +881,7 @@ public final class FeedPage extends LinearLayout {
 
     /** Cards rise into place when the feed is opened (fluid animation style). */
     public void animateIn() {
-        if (!Anim.fluid(getContext())) return;
-        for (int i = 0; i < cards.getChildCount(); i++) Anim.stagger(cards.getChildAt(i), i);
+        Anim.rise(cards);
     }
 
     // ------------------------------------------------------------------ build
@@ -1046,10 +906,8 @@ public final class FeedPage extends LinearLayout {
         cards.removeAllViews();
         dropSmartspacer();
 
-        cards.addView(profileHeader());
-        // big screens: a comfortable reading width, and two columns of cards when there's room (tablet / unfolded / landscape)
-        int side = Math.max(Ui.dp(c, 14), Ui.sideFor(c, Ui.widthDp(c) >= 840 ? 1100 : 680));
-        cards.setPadding(side, cards.getPaddingTop(), side, cards.getPaddingBottom());
+        cards.addView(today());
+        // big screens get two columns
         final boolean twoCols = Ui.widthDp(c) >= 840;
         LinearLayout colA = null, colB = null;
         if (twoCols) {
@@ -1058,8 +916,6 @@ public final class FeedPage extends LinearLayout {
             colA = new LinearLayout(c); colA.setOrientation(VERTICAL);
             colB = new LinearLayout(c); colB.setOrientation(VERTICAL);
             LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(0, -2, 1), lb = new LinearLayout.LayoutParams(0, -2, 1);
-            la.rightMargin = Ui.dp(c, 8);
-            lb.leftMargin = Ui.dp(c, 8);
             row.addView(colA, la);
             row.addView(colB, lb);
             cards.addView(row, new LinearLayout.LayoutParams(-1, -2));
@@ -1090,20 +946,16 @@ public final class FeedPage extends LinearLayout {
         }
 
         LinearLayout actions = new LinearLayout(c);
-        actions.setGravity(Gravity.CENTER);
-        actions.setPadding(0, Ui.dp(c, 16), 0, 0);
-        TextView add = Ui.button(c, "+ Add widget", pal.surfaceAlt, pal.text);
-        add.setTextSize(14);
+        int side = Ui.side(c);
+        actions.setPadding(side, Ui.dp(c, 24), side, Ui.dp(c, 24));
+        actions.setBackground(Ui.edge(c, 0, Ui.TOP));
+        TextView add = Ui.button(c, "Add widget", false), edit = Ui.button(c, "Edit feed", false);
         add.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { launcher.showWidgetPicker(true); } });
-        actions.addView(add);
-
-        TextView edit = Ui.button(c, "Edit feed", pal.surfaceAlt, pal.text);
-        edit.setTextSize(14);
         edit.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { editFeed(); } });
-        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-2, -2);
+        actions.addView(add, new LinearLayout.LayoutParams(0, Ui.dp(c, 48), 1));
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, Ui.dp(c, 48), 1);
         elp.leftMargin = Ui.dp(c, 10);
         actions.addView(edit, elp);
-        // (the feed background is chosen in Settings > Feed > Background)
         cards.addView(actions);
 
         // tabs + the open web page (re-attached after a rebuild, without reloading it)
@@ -1121,40 +973,27 @@ public final class FeedPage extends LinearLayout {
         }
     }
 
+    /** One section of the feed: a hairline across the screen, its name, then its content. */
     private View card(final String id, View body) {
         Context c = getContext();
+        int side = Ui.side(c);
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Ui.layer(c, surf, 22)); // solid, so the wallpaper behind never greys it
-        int p = Ui.dp(c, 14);
-        card.setPadding(p, Ui.dp(c, 6), Ui.dp(c, 4), p);
+        card.setBackground(Ui.edge(c, 0, Ui.TOP));
+        card.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 24));
         LinearLayout head = new LinearLayout(c);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t;
-        if (true) { // glass: sentence-case, bold card title
-            t = Ui.text(c, labelOf(id), 14, pal.text);
-            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            t.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), 0, Ui.dp(c, 4));
-        } else {
-            t = Ui.text(c, labelOf(id).toUpperCase(java.util.Locale.getDefault()), 12, pal.accent);
-            t.setTypeface(Typeface.DEFAULT_BOLD);
-            t.setLetterSpacing(0.08f);
-        }
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView more = Ui.text(c, "⋮", 18, pal.subtext);
-        more.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), Ui.dp(c, 4));
-        more.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { cardMenu(id); } });
-        head.addView(more);
+        head.setPadding(side, 0, side - Ui.dp(c, 13), 0);
+        head.addView(Ui.label(c, labelOf(id)), new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView more = Ui.iconButton(c, R.drawable.ic_more, pal.subtext, new OnClickListener() { @Override public void onClick(View v) { cardMenu(id); } });
+        more.setPadding(Ui.dp(c, 13), Ui.dp(c, 13), Ui.dp(c, 13), Ui.dp(c, 13));
+        more.setContentDescription(labelOf(id) + " options");
+        head.addView(more, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         head.setOnLongClickListener(new OnLongClickListener() { @Override public boolean onLongClick(View v) { cardMenu(id); return true; } });
         card.addView(head);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
-        blp.rightMargin = Ui.dp(c, 10);
+        blp.leftMargin = blp.rightMargin = side;
         card.addView(body, blp);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = Ui.dp(c, 12);
-        card.setLayoutParams(lp);
         return card;
     }
 
@@ -1286,7 +1125,7 @@ public final class FeedPage extends LinearLayout {
     // ------------------------------------------------------------------ built-in cards
 
     private TextView smallButton(String label, OnClickListener l) {
-        TextView b = Ui.button(getContext(), label, pal.accent, pal.onAccent);
+        TextView b = Ui.button(getContext(), label, false);
         b.setTextSize(13);
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -1327,7 +1166,7 @@ public final class FeedPage extends LinearLayout {
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.setPadding(0, Ui.dp(c, 5), 0, Ui.dp(c, 5));
                     View dot = new View(c);
-                    dot.setBackground(Ui.round(color | 0xFF000000, Ui.dp(c, 3)));
+                    dot.setBackground(Ui.fill(color | 0xFF000000));
                     row.addView(dot, new LinearLayout.LayoutParams(Ui.dp(c, 4), Ui.dp(c, 30)));
                     LinearLayout t = new LinearLayout(c);
                     t.setOrientation(LinearLayout.VERTICAL);
@@ -1404,19 +1243,17 @@ public final class FeedPage extends LinearLayout {
             int px = Ui.dp(c, 9);
             x.setPadding(px, px, px, px);
             x.setContentDescription("Delete task");
-            x.setBackground(Ui.pressable(c, 0, Ui.dp(c, 18)));
+            x.setBackground(Ui.press(0));
             x.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) { list.remove(o); saveTasks(list); refresh(); }
             });
             tr.addView(x, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
             body.addView(tr);
         }
-        final EditText add = new EditText(c);
-        Ui.tintField(c, add);
-        add.setHint("+ Add a task");
-        add.setTextColor(pal.text);
-        add.setHintTextColor(pal.subtext);
-        add.setBackground(null);
+        final EditText add = Ui.field(c);
+        add.setHint("Add a task");
+        add.setTextSize(16);
+        add.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
         add.setSingleLine(true);
         add.setImeOptions(EditorInfo.IME_ACTION_DONE);
         add.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -1482,8 +1319,8 @@ public final class FeedPage extends LinearLayout {
             }));
             return body;
         }
-        final TextView total = Ui.text(c, "…", 26, pal.text);
-        total.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        final TextView total = Ui.text(c, "…", 36, pal.text);
+        total.setTypeface(Ui.LIGHT);
         body.addView(total);
         final LinearLayout top = new LinearLayout(c);
         top.setOrientation(LinearLayout.VERTICAL);
@@ -1567,7 +1404,7 @@ public final class FeedPage extends LinearLayout {
         col.setOrientation(VERTICAL);
         final List<String[]> list = FeedWeb.bookmarks(c);
         if (list.isEmpty()) {
-            TextView t = Ui.text(c, "Save websites here: tap + below, or in a web tab use \u22EE \u2192 Bookmark this page.", 13, pal.subtext);
+            TextView t = Ui.text(c, "Save websites here: add one below, or in a web tab use \u22EE \u2192 Bookmark this page.", 13, pal.subtext);
             col.addView(t);
         }
         int perRow = 4;
@@ -1583,7 +1420,7 @@ public final class FeedPage extends LinearLayout {
             cell.setOrientation(VERTICAL);
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
             cell.setPadding(Ui.dp(c, 2), Ui.dp(c, 8), Ui.dp(c, 2), Ui.dp(c, 8));
-            cell.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 14)));
+            cell.setBackground(Ui.press(0));
             ImageView iv = new ImageView(c);
             final String shown = looksLikeAddress(b[1]) ? siteName(b[0]) : b[1]; // the website's name, never its address
             iv.setImageDrawable(letterIcon(shown, true));
@@ -1602,12 +1439,12 @@ public final class FeedPage extends LinearLayout {
                             if (w == 3) launcher.addWebToHome(b[0], shown);
                             else if (w == 0) launcher.openBookmark(b[0]);
                             else if (w == 1) {
-                                final EditText e = Ui.tintField(c, new EditText(c));
+                                final EditText e = Ui.lineField(c);
                                 e.setSingleLine(true);
                                 e.setText(shown);
                                 e.setSelectAllOnFocus(true);
                                 android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
-                                wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
+                                wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
                                 wrap.addView(e);
                                 Ui.dialog(c).setTitle("Bookmark name").setView(wrap).setPositiveButton("Save", new DialogInterface.OnClickListener() {
                                     @Override public void onClick(DialogInterface d2, int w2) {
@@ -1629,7 +1466,7 @@ public final class FeedPage extends LinearLayout {
             row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
         if (row != null) for (int i = row.getChildCount(); i < perRow; i++) row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1));
-        col.addView(smallButton("+ Add bookmark", new OnClickListener() {
+        col.addView(smallButton("Add bookmark", new OnClickListener() {
             @Override public void onClick(View v) {
                 FeedWeb.askUrl(c, null, new FeedWeb.Callback() {
                     @Override public void onPicked(String url, String title) { FeedWeb.addBookmark(c, url, null); refresh(); }
@@ -1655,16 +1492,12 @@ public final class FeedPage extends LinearLayout {
         for (final Notes.Note n : shown) {
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 2));
-            card.setBackground(Ui.layer(c, Ui.alpha(pal.text, 0x0D), 14));
-            final EditText e = new EditText(c);
-            Ui.tintField(c, e);
+            card.setPadding(0, Ui.dp(c, 6), 0, Ui.dp(c, 2));
+            if (body.getChildCount() > 0) card.setBackground(Ui.edge(c, 0, Ui.TOP));
+            final EditText e = Ui.field(c);
             e.setText(n.text);
             e.setHint("Note…");
-            e.setTextColor(pal.text);
-            e.setHintTextColor(pal.subtext);
-            e.setTextSize(14);
-            e.setBackground(null);
+            e.setTextSize(16);
             e.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 2));
             e.setGravity(Gravity.TOP | Gravity.START);
             if (n.list) { // a Scrigno checklist: tap to tick and edit it there
@@ -1680,9 +1513,7 @@ public final class FeedPage extends LinearLayout {
             card.addView(e, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout bar = new LinearLayout(c);
             bar.setGravity(Gravity.CENTER_VERTICAL);
-            final TextView bell = Ui.text(c, n.notify ? "In notifications" : "Show in notifications", 12, n.notify ? pal.accent : pal.subtext);
-            bell.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(c, R.drawable.ic_bell, n.notify ? pal.accent : pal.subtext), null, null, null);
-            bell.setCompoundDrawablePadding(Ui.dp(c, 6));
+            final TextView bell = Ui.text(c, n.notify ? "In notifications" : "Show in notifications", 12, pal.subtext);
             bell.setPadding(0, Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8));
             bell.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
@@ -1700,7 +1531,7 @@ public final class FeedPage extends LinearLayout {
             int pd = Ui.dp(c, 8);
             del.setPadding(pd, pd, pd, pd);
             del.setContentDescription("Note options");
-            del.setBackground(Ui.pressable(c, 0, Ui.dp(c, 18)));
+            del.setBackground(Ui.press(0));
             del.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
                     android.widget.PopupMenu pm = new android.widget.PopupMenu(c, del);
@@ -1721,9 +1552,7 @@ public final class FeedPage extends LinearLayout {
             });
             bar.addView(del, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
             card.addView(bar);
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-            cl.bottomMargin = Ui.dp(c, 8);
-            body.addView(card, cl);
+            body.addView(card, new LinearLayout.LayoutParams(-1, -2));
         }
         if (!shown.isEmpty()) {
             BoxScroll box = new BoxScroll(c, Math.round(getResources().getDisplayMetrics().heightPixels * 0.45f));
@@ -1734,10 +1563,10 @@ public final class FeedPage extends LinearLayout {
             outer.addView(box, new LinearLayout.LayoutParams(-1, -2));
         }
         LinearLayout r = buttonRow();
-        addButton(r, "+ New note", true, new Runnable() {
+        addButton(r, "New note", new Runnable() {
             @Override public void run() { askNotifPermission(); Notes.add(c, "", true); refresh(); }
         });
-        if (ScrignoLink.on(c)) addButton(r, "Open Scrigno", false, ScrignoLink.opener(c));
+        if (ScrignoLink.on(c)) addButton(r, "Open Scrigno", ScrignoLink.opener(c));
         outer.addView(r);
         return outer;
     }
@@ -1844,7 +1673,7 @@ public final class FeedPage extends LinearLayout {
         if (!notificationAccess()) {
             col.addView(Ui.text(c, "Allow notification access and every notification you get is kept here \u2014 even after you clear it.", 13, pal.subtext));
             LinearLayout r = buttonRow();
-            addButton(r, "Allow access", true, detached15(c));
+            addButton(r, "Allow access", detached15(c));
             col.addView(r);
             return;
         }
@@ -1871,8 +1700,8 @@ public final class FeedPage extends LinearLayout {
         for (final NotifHistory.Entry e : list) {
             LinearLayout r = new LinearLayout(c);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(Ui.dp(c, 6), 0, Ui.dp(c, 6), 0);
-            r.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 12)));
+            r.setPadding(0, Ui.dp(c, 4), 0, Ui.dp(c, 4));
+            r.setBackground(Ui.press(0));
             ImageView ic = new ImageView(c);
             ic.setImageDrawable(appIcon(c, e.pkg));
             ic.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { showNotifs(e.pkg); } });
@@ -1881,7 +1710,7 @@ public final class FeedPage extends LinearLayout {
             tx.setOrientation(VERTICAL);
             tx.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 6), 0);
             TextView t = Ui.text(c, e.title.isEmpty() ? appLabel(e.pkg) : e.title, 14, pal.text);
-            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setTypeface(Ui.MEDIUM);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             tx.addView(t);
@@ -1946,18 +1775,17 @@ public final class FeedPage extends LinearLayout {
             String day = dayLabel(e.when);
             if (!day.equals(lastDay)) {
                 lastDay = day;
-                TextView d = Ui.text(c, day, 12, dp.accent);
-                d.setTypeface(Typeface.DEFAULT_BOLD);
+                TextView d = Ui.label(c, day);
                 d.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 2));
                 box.addView(d);
             }
             LinearLayout r = new LinearLayout(c);
             r.setOrientation(VERTICAL);
-            r.setPadding(Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8));
-            r.setBackground(Ui.pressable(c, Ui.alpha(dp.text, 0x0C), Ui.dp(c, 12)));
+            r.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
+            r.setBackground(Ui.press(0));
             LinearLayout top = new LinearLayout(c);
             TextView t = Ui.text(c, e.title.isEmpty() ? appLabel(e.pkg) : e.title, 14, dp.text);
-            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setTypeface(Ui.MEDIUM);
             top.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             top.addView(Ui.text(c, tf.format(new java.util.Date(e.when)), 11, dp.subtext));
             r.addView(top);
@@ -2013,7 +1841,7 @@ public final class FeedPage extends LinearLayout {
         String[] labels = {"Open app", "Clear app", "Close"};
         for (int i = 0; i < labels.length; i++) {
             final int which = i;
-            TextView b = Ui.button(c, labels[i], i == 0 ? Ui.alpha(dp.accent, 0x40) : Ui.alpha(dp.text, 0x14), dp.text);
+            TextView b = Ui.button(c, labels[i], false);
             b.setTextSize(13);
             b.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
@@ -2082,7 +1910,7 @@ public final class FeedPage extends LinearLayout {
         cell.setOrientation(VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
         cell.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 2));
-        cell.setBackground(Ui.pressable(c, on ? Ui.alpha(pal.accent, 0x33) : 0x00000000, Ui.dp(c, 14)));
+        cell.setBackground(Ui.press(0));
         final boolean plus = initials == null;
         final int ring = on ? pal.accent : 0;
         final ImageView iv = new ImageView(c);
@@ -2119,7 +1947,7 @@ public final class FeedPage extends LinearLayout {
                 p.setColor(color);
                 cv.drawCircle(cx, cy, rad, p);
                 p.setColor(plus ? pal.text : Ui.textOn(color));
-                p.setTypeface(Typeface.DEFAULT_BOLD);
+                p.setTypeface(Ui.MEDIUM);
                 p.setTextAlign(Paint.Align.CENTER);
                 String t = plus ? "+" : initials;
                 p.setTextSize(rad * (plus ? 1.1f : t.length() > 1 ? 0.72f : 0.9f));
@@ -2138,7 +1966,7 @@ public final class FeedPage extends LinearLayout {
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, Ui.dp(c, 3), 0, 0);
-        if (on) t.setTypeface(Typeface.DEFAULT_BOLD);
+        if (on) t.setTypeface(Ui.MEDIUM);
         cell.addView(t, new LinearLayout.LayoutParams(Ui.dp(c, 60), -2));
         row.addView(cell);
         return cell;
@@ -2152,6 +1980,7 @@ public final class FeedPage extends LinearLayout {
 
     private View dnsIcon(final android.widget.HorizontalScrollView hs, final LinearLayout row, final String name, final String host,
                          final String what, int color, String site, final boolean mine, boolean on) {
+        if (site == null) color = on ? pal.accent : pal.lift; // no logo: plain, white when chosen
         String ini = "off".equals(host) ? "\u2715" : "auto".equals(host) ? "A" : initialsOf(name);
         LinearLayout cell = dnsCell(row, name, ini, color, site, on);
         cell.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { setDns(hs, row, host, name); } });
@@ -2173,10 +2002,10 @@ public final class FeedPage extends LinearLayout {
 
     private void askDnsProvider(final android.widget.HorizontalScrollView hs, final LinearLayout row) {
         final Context c = getContext();
-        final EditText name = Ui.tintField(c, new EditText(c));
+        final EditText name = Ui.lineField(c);
         name.setSingleLine(true);
         name.setHint("Short name (e.g. NextDNS)");
-        final EditText host = Ui.tintField(c, new EditText(c));
+        final EditText host = Ui.lineField(c);
         host.setSingleLine(true);
         host.setHint("Hostname (e.g. abc123.dns.nextdns.io)");
         host.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -2233,9 +2062,9 @@ public final class FeedPage extends LinearLayout {
         return r;
     }
 
-    private void addButton(LinearLayout row, String text, boolean primary, final Runnable r) {
+    private void addButton(LinearLayout row, String text, final Runnable r) {
         Context c = getContext();
-        TextView b = Ui.button(c, text, primary ? Ui.alpha(pal.accent, 0x40) : Ui.alpha(pal.text, 0x14), pal.text);
+        TextView b = Ui.button(c, text, false); // white buttons are for sheets: several in one feed shout
         b.setTextSize(13);
         b.setOnClickListener(detached20(r));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -2322,12 +2151,12 @@ public final class FeedPage extends LinearLayout {
         });
     }
 
-    // ------------------------------------------------------------------ GroveMedia stats
+    // ------------------------------------------------------------------ Mosaic stats
 
     static final String MEDIA = "com.grove.music";
     private static final Uri MEDIA_STATS = Uri.parse("content://com.grove.music.mediastats/stats");
 
-    /** GroveMedia's simple overall stats: time on music, videos, comics and books for a period, with the top of each. */
+    /** Mosaic's simple overall stats: time on music, videos, comics and books for a period, with the top of each. */
     private View mediaBody() {
         final LinearLayout col = new LinearLayout(getContext());
         col.setOrientation(VERTICAL);
@@ -2359,7 +2188,7 @@ public final class FeedPage extends LinearLayout {
 
     private android.graphics.Bitmap mediaSongArt, mediaArtistArt;
 
-    /** A picture GroveMedia serves (album cover / artist photo), decoded small. Off the main thread. */
+    /** A picture Mosaic serves (album cover / artist photo), decoded small. Off the main thread. */
     private android.graphics.Bitmap loadArt(String uri) {
         if (uri == null || uri.isEmpty()) return null;
         try {
@@ -2380,22 +2209,20 @@ public final class FeedPage extends LinearLayout {
         Context c = getContext();
         LinearLayout t = new LinearLayout(c);
         t.setOrientation(VERTICAL);
-        t.setGravity(Gravity.CENTER_HORIZONTAL);
-        t.setPadding(Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10));
-        t.setBackground(Ui.round(Ui.alpha(pal.text, 0x0D), Ui.dp(c, 14)));
+        t.setPadding(0, Ui.dp(c, 10), 0, 0);
         android.widget.ImageView iv = new android.widget.ImageView(c);
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         iv.setClipToOutline(true);
-        iv.setBackground(Ui.round(Ui.alpha(pal.accent, 0x33), round ? Ui.dp(c, 60) : Ui.dp(c, 10)));
+        iv.setBackground(Ui.fill(pal.lift));
         if (bm != null) iv.setImageBitmap(bm);
         else { iv.setImageDrawable(Ui.tinted(c, round ? R.drawable.ic_person : R.drawable.ic_music, pal.accent)); iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE); }
         t.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 96)));
         TextView a = Ui.text(c, title, 13, pal.text);
-        a.setSingleLine(true); a.setEllipsize(TextUtils.TruncateAt.END); a.setGravity(Gravity.CENTER);
+        a.setSingleLine(true); a.setEllipsize(TextUtils.TruncateAt.END);
         a.setPadding(0, Ui.dp(c, 8), 0, 0);
         t.addView(a, new LinearLayout.LayoutParams(-1, -2));
         TextView b = Ui.text(c, sub, 11, pal.subtext);
-        b.setSingleLine(true); b.setEllipsize(TextUtils.TruncateAt.END); b.setGravity(Gravity.CENTER);
+        b.setSingleLine(true); b.setEllipsize(TextUtils.TruncateAt.END);
         t.addView(b, new LinearLayout.LayoutParams(-1, -2));
         return t;
     }
@@ -2431,7 +2258,7 @@ public final class FeedPage extends LinearLayout {
             String err = lastQueryError;
             if (err != null) col.addView(spaced(Ui.text(c, err, 11, pal.subtext), 4));
             LinearLayout r = buttonRow();
-            addButton(r, "Open Mosaic", true, new Runnable() { @Override public void run() { openApp(MEDIA); } });
+            addButton(r, "Open Mosaic", new Runnable() { @Override public void run() { openApp(MEDIA); } });
             col.addView(r);
             return;
         }
@@ -2441,9 +2268,8 @@ public final class FeedPage extends LinearLayout {
         for (int i = 0; i < ids.length; i++) {
             final String id = ids[i];
             boolean on = id.equals(period);
-            TextView ch = Ui.text(c, names[i], 12, on ? pal.accent : pal.subtext);
-            ch.setPadding(Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10), Ui.dp(c, 6));
-            ch.setBackground(Ui.pressable(c, on ? Ui.alpha(pal.accent, 0x26) : 0x00000000, Ui.dp(c, 14)));
+            TextView ch = Ui.text(c, names[i], 14, on ? pal.accent : pal.subtext);
+            ch.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 18), Ui.dp(c, 6));
             ch.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View x) { sp.edit().putString("media_period", id).apply(); fillMedia(col); }
             });
@@ -2455,10 +2281,8 @@ public final class FeedPage extends LinearLayout {
         // total + split bar
         LinearLayout head = new LinearLayout(c);
         head.setOrientation(VERTICAL);
-        head.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 10));
-        head.setBackground(Ui.round(Ui.alpha(pal.accent, 0x1F), Ui.dp(c, 14)));
-        TextView tt = Ui.text(c, hrs(total), 26, pal.text);
-        tt.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView tt = Ui.text(c, hrs(total), 36, pal.text);
+        tt.setTypeface(Ui.LIGHT);
         head.addView(tt);
         head.addView(Ui.text(c, "total time", 12, pal.subtext));
         LinearLayout bar = new LinearLayout(c);
@@ -2470,7 +2294,7 @@ public final class FeedPage extends LinearLayout {
             bar.addView(seg, new LinearLayout.LayoutParams(0, -1, parts[i]));
         }
         if (total == 0) bar.setBackgroundColor(Ui.alpha(pal.text, 0x14));
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 6));
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 3));
         bl.topMargin = Ui.dp(c, 8);
         head.addView(bar, bl);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
@@ -2485,8 +2309,7 @@ public final class FeedPage extends LinearLayout {
                 int i = r * 2 + j;
                 LinearLayout t = new LinearLayout(c);
                 t.setOrientation(VERTICAL);
-                t.setPadding(Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8));
-                t.setBackground(Ui.round(Ui.alpha(pal.text, 0x0D), Ui.dp(c, 12)));
+                t.setPadding(0, Ui.dp(c, 8), 0, 0);
                 TextView tv = Ui.text(c, hrs(parts[i]), 17, pal.text);
                 t.addView(tv);
                 TextView lb = Ui.text(c, labels[i], 11, pal.subtext);
@@ -2528,8 +2351,7 @@ public final class FeedPage extends LinearLayout {
         for (String[] t : tops) {
             if (t[1] == null || t[1].isEmpty()) continue;
             if (!any) {
-                TextView h = Ui.text(c, "Top", 12, pal.accent);
-                h.setTypeface(Typeface.DEFAULT_BOLD);
+                TextView h = Ui.label(c, "Top");
                 h.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 2));
                 col.addView(h);
                 any = true;
@@ -2556,16 +2378,15 @@ public final class FeedPage extends LinearLayout {
         int at = Math.max(0, col.getChildCount() - 1); // above the buttons
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(VERTICAL);
-        box.setPadding(Ui.dp(c, 12), Ui.dp(c, 10), Ui.dp(c, 12), Ui.dp(c, 10));
-        box.setBackground(Ui.round(Ui.alpha(pal.accent, 0x14), Ui.dp(c, 14)));
+        box.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 10));
         // DNS
         long qT = val(s, "dns_queries_today"), bT = val(s, "dns_blocked_today"), bAll = val(s, "dns_blocked_total");
         Double pct = s.getAsDouble("dns_blocked_pct");
         boolean dnsOn = on(s, "dns_on");
         LinearLayout dnsRow = new LinearLayout(c);
         dnsRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView big = Ui.text(c, String.format(L, "%,d", bT), 24, pal.text);
-        big.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView big = Ui.text(c, String.format(L, "%,d", bT), 36, pal.text);
+        big.setTypeface(Ui.LIGHT);
         dnsRow.addView(big);
         TextView dnsSub = Ui.text(c, dnsOn
                 ? String.format(L, "  blocked today of %,d lookups%s\n  %,d blocked in total", qT, pct == null ? "" : String.format(L, " (%.1f%%)", pct), bAll)
@@ -2584,8 +2405,7 @@ public final class FeedPage extends LinearLayout {
             String name = s.getAsString("top" + i + "_name");
             if (name == null || name.isEmpty()) continue;
             if (!header) {
-                TextView h = Ui.text(c, anyToday ? "Top block lists today" : "Top block lists", 12, pal.accent);
-                h.setTypeface(Typeface.DEFAULT_BOLD);
+                TextView h = Ui.label(c, anyToday ? "Top block lists today" : "Top block lists");
                 h.setPadding(0, Ui.dp(c, 10), 0, Ui.dp(c, 4));
                 box.addView(h);
                 header = true;
@@ -2601,14 +2421,14 @@ public final class FeedPage extends LinearLayout {
             box.addView(row);
             // a bar for the share
             android.widget.FrameLayout track = new android.widget.FrameLayout(c);
-            track.setBackground(Ui.round(Ui.alpha(pal.text, 0x14), Ui.dp(c, 3)));
+            track.setBackground(Ui.fill(Ui.alpha(pal.text, 0x14)));
             View fill = new View(c);
-            fill.setBackground(Ui.round(pal.accent, Ui.dp(c, 3)));
+            fill.setBackground(Ui.fill(pal.accent));
             track.addView(fill, new android.widget.FrameLayout.LayoutParams(-1, -1));
             final float share = Math.max(0.02f, Math.min(1f, n / (float) max));
             fill.setPivotX(0);
             fill.setScaleX(share);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 5));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, Ui.dp(c, 2));
             tl.topMargin = Ui.dp(c, 3);
             tl.bottomMargin = Ui.dp(c, 6);
             box.addView(track, tl);
@@ -2645,14 +2465,14 @@ public final class FeedPage extends LinearLayout {
         if (st == null) {
             col.addView(Ui.text(c, "Open Bastion once so it can share its status with Canopy.", 13, pal.subtext));
             LinearLayout r = buttonRow();
-            addButton(r, "Open Bastion", true, new Runnable() { @Override public void run() { openApp(GUARD); } });
+            addButton(r, "Open Bastion", new Runnable() { @Override public void run() { openApp(GUARD); } });
             col.addView(r);
             return;
         }
         String summary = st.getAsString("summary");
         if (summary != null && !summary.isEmpty()) {
             TextView sum = Ui.text(c, summary, 15, pal.text);
-            sum.setTypeface(Typeface.DEFAULT_BOLD);
+            sum.setTypeface(Ui.MEDIUM);
             col.addView(sum);
         }
         // realtime scanning: a switch (no notification needed — the status lives here)
@@ -2691,21 +2511,21 @@ public final class FeedPage extends LinearLayout {
             String last = st.getAsString("last_threat");
             TextView t = Ui.text(c, "\u26A0 " + threats + (threats == 1 ? " threat" : " threats") + (last != null ? ": " + last : "") + " \u2014 tap to review", 13, pal.text);
             t.setPadding(Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 10), Ui.dp(c, 6));
-            t.setBackground(Ui.round(Ui.alpha(0xFFE5484D, 0x26), Ui.dp(c, 10)));
+            t.setBackground(Ui.edge(c, 0, Ui.ALL));
             t.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { openApp(GUARD); } });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Ui.dp(c, 6);
             col.addView(t, lp);
         }
         LinearLayout r = buttonRow();
-        addButton(r, "Scan", true, new Runnable() {
+        addButton(r, "Scan", new Runnable() {
             @Override public void run() { guardSend("org.grove.guard.SCAN", null); Ui.toast(c, "Bastion is scanning"); }
         });
-        addButton(r, "Update", false, new Runnable() {
+        addButton(r, "Update", new Runnable() {
             @Override public void run() { guardSend("org.grove.guard.UPDATE", null); Ui.toast(c, "Updating signatures"); }
         });
-        addButton(r, "Profile\u2026", false, new Runnable() { @Override public void run() { guardProfile(); } });
-        addButton(r, "Open", false, new Runnable() { @Override public void run() { openApp(GUARD); } });
+        addButton(r, "Profile\u2026", new Runnable() { @Override public void run() { guardProfile(); } });
+        addButton(r, "Open", new Runnable() { @Override public void run() { openApp(GUARD); } });
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(c);
         hs.setHorizontalScrollBarEnabled(false);
         hs.addView(r);
@@ -2723,6 +2543,7 @@ public final class FeedPage extends LinearLayout {
         tx.addView(Ui.text(c, sub, 12, pal.subtext));
         row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
         android.widget.Switch sw = new android.widget.Switch(c);
+        Ui.tintSwitch(sw);
         sw.setChecked(checked);
         sw.setOnCheckedChangeListener(detached21(toggle));
         row.addView(sw);
@@ -2731,13 +2552,13 @@ public final class FeedPage extends LinearLayout {
 
     private void guardProfile() {
         final Context c = getContext();
-        final EditText in = Ui.tintField(c, new EditText(c));
+        final EditText in = Ui.lineField(c);
         in.setSingleLine(true);
         in.setHint("Profile name, as in Bastion");
         String last = sp.getString("guard_profile", null);
         if (last != null) in.setText(last);
         android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
+        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
         wrap.addView(in);
         Ui.dialog(c).setTitle("Switch firewall profile").setView(wrap)
                 .setPositiveButton("Switch", new DialogInterface.OnClickListener() {
@@ -2783,7 +2604,7 @@ public final class FeedPage extends LinearLayout {
         if (!notificationAccess()) {
             col.addView(Ui.text(c, "Canopy learns the music you play most from what's playing in your music apps. "
                     + "Allow notification access to turn this on (it stays on this phone).", 13, pal.subtext));
-            TextView b = Ui.button(c, "Allow access", Ui.alpha(pal.accent, 0x33), pal.text);
+            TextView b = Ui.button(c, "Allow access", false);
             b.setTextSize(13);
             b.setOnClickListener(detached22(c));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
@@ -2806,14 +2627,14 @@ public final class FeedPage extends LinearLayout {
                 try { art.setImageDrawable(c.getPackageManager().getApplicationIcon(mc.getPackageName())); } catch (Exception ignored) { CrashLog.quiet(ignored); }
             }
             art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            art.setBackground(Ui.round(Ui.alpha(pal.text, 0x14), Ui.dp(c, 10)));
+            art.setBackground(Ui.fill(Ui.alpha(pal.text, 0x14)));
             art.setClipToOutline(true);
             row.addView(art, new LinearLayout.LayoutParams(Ui.dp(c, 54), Ui.dp(c, 54)));
             LinearLayout info = new LinearLayout(c);
             info.setOrientation(VERTICAL);
             info.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 6), 0);
             TextView t = Ui.text(c, MusicHistory.title(md), 15, pal.text);
-            t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            t.setTypeface(Ui.MEDIUM);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             info.addView(t);
@@ -2870,7 +2691,7 @@ public final class FeedPage extends LinearLayout {
             LinearLayout r = new LinearLayout(c);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(0, Ui.dp(c, 5), 0, Ui.dp(c, 5));
-            r.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 10)));
+            r.setBackground(Ui.press(0));
             TextView n = Ui.text(c, String.valueOf(i + 1), 15, pal.accent);
             n.setGravity(Gravity.CENTER);
             r.addView(n, new LinearLayout.LayoutParams(Ui.dp(c, 22), -2));
@@ -2905,7 +2726,7 @@ public final class FeedPage extends LinearLayout {
                 chip.setOrientation(VERTICAL);
                 chip.setGravity(Gravity.CENTER_HORIZONTAL);
                 chip.setPadding(Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4), Ui.dp(c, 4));
-                chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 14)));
+                chip.setBackground(Ui.press(0));
                 chip.addView(musicPic(null, ar[0], true, Ui.dp(c, 64)),
                         new LinearLayout.LayoutParams(Ui.dp(c, 64), Ui.dp(c, 64)));
                 TextView an = Ui.text(c, ar[0], 12, pal.text);
@@ -2956,13 +2777,13 @@ public final class FeedPage extends LinearLayout {
 
     private static final java.util.concurrent.ExecutorService NET = java.util.concurrent.Executors.newFixedThreadPool(2);
 
-    /** Album cover (square) or artist photo (round) for the music list: saved from players, GroveMedia, or looked up online. Off the main thread. */
+    /** Album cover (square) or artist photo (round) for the music list: saved from players, Mosaic, or looked up online. Off the main thread. */
     private View musicPic(final MusicHistory.Track song, final String artist, final boolean round, int size) {
         final Context c = getContext();
         final android.widget.ImageView iv = new android.widget.ImageView(c);
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         iv.setClipToOutline(true);
-        iv.setBackground(Ui.round(Ui.alpha(pal.accent, 0x26), round ? size : Ui.dp(c, 8)));
+        iv.setBackground(Ui.fill(pal.lift));
         final String key = artist != null ? "a:" + artist.toLowerCase(java.util.Locale.ROOT) : "s:" + song.key;
         android.graphics.Bitmap hit = PICS.get(key);
         if (hit != null) { iv.setImageBitmap(hit); return iv; }
@@ -2974,7 +2795,7 @@ public final class FeedPage extends LinearLayout {
                 try {
                     if (artist != null) {
                         java.io.File f = MusicArt.artistFile(c, artist);
-                        if (!f.exists()) { // GroveMedia's own artist photo first
+                        if (!f.exists()) { // Mosaic's own artist photo first
                             if (Ui.groveProvider(c, MEDIA_STATS.getAuthority(), MEDIA)) try (android.database.Cursor cur = c.getContentResolver().query(MEDIA_STATS.buildUpon().path("artist").appendQueryParameter("name", artist).build(), null, null, null, null)) {
                                 if (cur != null && cur.moveToFirst()) MusicArt.keep(f, loadArt(cur.getString(0)));
                             } catch (Throwable ignored) { CrashLog.quiet(ignored); }
@@ -2994,8 +2815,7 @@ public final class FeedPage extends LinearLayout {
     }
 
     private TextView heading(String s) {
-        TextView h = Ui.text(getContext(), s, 12, pal.accent);
-        h.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        TextView h = Ui.label(getContext(), s);
         return h;
     }
 
@@ -3007,7 +2827,7 @@ public final class FeedPage extends LinearLayout {
     private TextView control(String glyph, final Runnable r) {
         TextView b = Ui.text(getContext(), glyph, 20, pal.text);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(Ui.pressable(getContext(), 0x00000000, Ui.dp(getContext(), 20)));
+        b.setBackground(Ui.press(0));
         b.setOnClickListener(detached26(r));
         b.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(getContext(), 40), Ui.dp(getContext(), 40)));
         return b;
@@ -3044,33 +2864,6 @@ public final class FeedPage extends LinearLayout {
 
 
     /** Made in a static method so it holds no reference to the outer object. */
-    private static android.view.ViewOutlineProvider detached1() {
-        return new android.view.ViewOutlineProvider() {
-            @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
-        };
-    }
-
-    /** Made in a static method so it holds no reference to the outer object. */
-    private static android.graphics.drawable.Drawable detached2(final int bg, final int fg, final String letter) {
-        return new android.graphics.drawable.Drawable() {
-            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override public void draw(android.graphics.Canvas cv) {
-                android.graphics.Rect r = getBounds();
-                p.setColor(bg);
-                cv.drawRect(r, p);
-                p.setColor(fg);
-                p.setTextSize(r.height() * 0.45f);
-                p.setTextAlign(Paint.Align.CENTER);
-                p.setTypeface(Typeface.DEFAULT_BOLD);
-                cv.drawText(letter, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
-            }
-            @Override public void setAlpha(int a) { }
-            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
-            @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
-        };
-    }
-
-    /** Made in a static method so it holds no reference to the outer object. */
     private static android.graphics.drawable.Drawable detached3(final int bg, final int fg, final String l) {
         return new android.graphics.drawable.Drawable() {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3081,7 +2874,7 @@ public final class FeedPage extends LinearLayout {
                 p.setColor(fg);
                 p.setTextSize(r.height() * 0.6f);
                 p.setTextAlign(Paint.Align.CENTER);
-                p.setTypeface(Typeface.DEFAULT_BOLD);
+                p.setTypeface(Ui.MEDIUM);
                 cv.drawText(l, r.exactCenterX(), r.exactCenterY() - (p.descent() + p.ascent()) / 2f, p);
             }
             @Override public void setAlpha(int a) { }

@@ -22,7 +22,6 @@ public class CellLayout extends ViewGroup {
     private final Paint hl = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF hlRect = new RectF();
     private boolean hlOn, hlFolder;
-    private final int accent;
 
     public static class LP extends ViewGroup.LayoutParams {
         int x, y, sx, sy;
@@ -43,7 +42,6 @@ public class CellLayout extends ViewGroup {
         this.page = page;
         this.cols = Math.max(1, cols);
         this.rows = Math.max(1, rows);
-        accent = Prefs.accent(c);
         setWillNotDraw(false);
         setClipChildren(false);
         setClipToPadding(false);
@@ -159,12 +157,12 @@ public class CellLayout extends ViewGroup {
     @Override protected void onDraw(Canvas c) {
         if (!hlOn) return;
         if (hlFolder) {
-            hl.setColor(Ui.alpha(accent, 0x99));
+            hl.setColor(0x66FFFFFF);
             float r = Math.min(hlRect.width(), hlRect.height()) / 2f;
             c.drawCircle(hlRect.centerX(), hlRect.centerY(), r, hl);
         } else {
             hl.setColor(Ui.alpha(0xFFFFFFFF, 0x33));
-            c.drawRoundRect(hlRect, Ui.dp(getContext(), 16), Ui.dp(getContext(), 16), hl);
+            c.drawRect(hlRect, hl);
         }
     }
 

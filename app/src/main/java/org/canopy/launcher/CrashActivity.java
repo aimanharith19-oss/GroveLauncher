@@ -9,10 +9,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,47 +25,43 @@ public class CrashActivity extends Activity {
         final String report = CrashLog.read(this) == null ? "No report saved." : CrashLog.read(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF101418);
-        int p = (int) (16 * getResources().getDisplayMetrics().density);
-        root.setPadding(p, p * 2, p, p);
-        TextView t = new TextView(this);
-        t.setText("Canopy crashed");
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(22);
-        root.addView(t);
-        TextView d = new TextView(this);
-        d.setText("Copy the report and send it to me. If it keeps crashing, reset the settings.");
-        d.setTextColor(0xFFB0B8C0);
-        d.setPadding(0, p / 2, 0, p / 2);
+        root.setBackgroundColor(0xFF000000);
+        int p = Ui.side(this);
+        root.setPadding(p, Ui.dp(this, 72), p, Ui.dp(this, 64));
+        root.addView(Ui.title(this, "Canopy crashed"));
+        TextView d = Ui.text(this, "Copy the report and send it to me. If it keeps crashing, reset the settings.", 15, Ui.palette(this).subtext);
+        d.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 20));
         root.addView(d);
         ScrollView sv = new ScrollView(this);
         TextView r = new TextView(this);
         r.setText(report);
-        r.setTextColor(0xFFD0D6DC);
+        r.setTextColor(0xFFC4C4C4);
         r.setTextSize(11);
         r.setTextIsSelectable(true);
         sv.addView(r);
         root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(btn("Copy report", new Runnable() { @Override public void run() {
+        root.addView(btn("Copy report", true, new Runnable() { @Override public void run() {
             ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Canopy crash", report));
             Toast.makeText(CrashActivity.this, "Copied", Toast.LENGTH_SHORT).show();
         } }));
-        root.addView(btn("Reset settings and open", new Runnable() { @Override public void run() {
+        root.addView(btn("Reset settings and open", false, new Runnable() { @Override public void run() {
             CrashLog.fileStep(new File(getApplicationInfo().dataDir, "shared_prefs/" + Prefs.NAME + ".xml").delete(), "delete");
             relaunch();
         } }));
-        root.addView(btn("Reset settings and home layout", new Runnable() { @Override public void run() {
+        root.addView(btn("Reset settings and home layout", false, new Runnable() { @Override public void run() {
             CrashLog.fileStep(new File(getApplicationInfo().dataDir, "shared_prefs/" + Prefs.NAME + ".xml").delete(), "reset settings");
             CrashLog.fileStep(new File(getFilesDir(), "home.json").delete(), "delete");
             relaunch();
         } }));
-        root.addView(btn("Open Canopy", new Runnable() { @Override public void run() { relaunch(); } }));
+        root.addView(btn("Open Canopy", false, new Runnable() { @Override public void run() { relaunch(); } }));
         setContentView(root);
     }
 
-    private Button btn(String s, final Runnable r) {
-        Button b = new Button(this);
-        b.setText(s);
+    private View btn(String s, boolean main, final Runnable r) {
+        TextView b = Ui.button(this, s, main);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 48));
+        lp.topMargin = Ui.dp(this, 10);
+        b.setLayoutParams(lp);
         b.setOnClickListener(detached1(r));
         return b;
     }

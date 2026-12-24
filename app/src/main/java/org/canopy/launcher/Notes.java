@@ -163,7 +163,6 @@ public final class Notes {
                     if (!keep) nm.cancel(s.getId());
                 }
         } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
-        int accent = Prefs.accent(c);
         for (Note n : l) {
             if (!n.notify) { nm.cancel(nid(n.id)); continue; }
             String text = n.text.trim().isEmpty() ? "Empty note" : n.text.trim();
@@ -178,7 +177,7 @@ public final class Notes {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c))
                     .setSmallIcon(R.drawable.ic_edit)
-                    .setColor(accent)
+                    .setColor(0xFF000000)
                     .setContentTitle(title)
                     .setContentText(rest.isEmpty() ? null : rest)
                     .setOngoing(true)

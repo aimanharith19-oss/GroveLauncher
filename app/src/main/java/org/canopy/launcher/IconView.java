@@ -42,24 +42,19 @@ public class IconView extends View {
     private int shownWidth = -1;
     private boolean folder;
     private final List<Drawable> previews = new ArrayList<>();
-    private android.graphics.Shader folderShader;
-    private int folderShaderSize = -1, folderShaderColor;
-    private final Paint folderRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint folderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int iconSize;
-    private final android.graphics.Matrix folderMatrix = new android.graphics.Matrix();
-    private int folderChosen;
-    private String folderPreview = "grid";
+    private final String folderPreview;
     /** Free-placed icons grow and shrink with their frame instead of stopping at the normal icon size. */
     boolean freeSized;
     private final boolean showLabel;
     private final int slop;
 
-    private final String folderShape, pressStyle;
+    private final String folderShape;
     private int checkState = -1; // -1 not selecting, 0 unselected, 1 selected
     private final Paint checkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final boolean haptics, fluid;
+    private final boolean haptics;
 
     /** For items shown inside an open folder: the folder they belong to. */
     HomeItem folderParent;
@@ -81,7 +76,6 @@ public class IconView extends View {
             if (haptics) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             ViewParent p = getParent();
             if (p != null) p.requestDisallowInterceptTouchEvent(true);
-            animateScale(1f);
             host.onIconLongPress(IconView.this);
         }
     };
@@ -100,12 +94,9 @@ public class IconView extends View {
                 || (style == STYLE_DOCK && Prefs.sp(c).getBoolean("dock_labels", false));
         folderShape = Prefs.sp(c).getString("folder_shape", "circle");
         haptics = Anim.haptics(c);
-        pressStyle = "none"; // icon press effects were removed
         checkPaint.setStrokeWidth(Ui.dp(c, 2));
         checkPaint.setStrokeCap(Paint.Cap.ROUND);
         checkPaint.setStrokeJoin(Paint.Join.ROUND);
-        fluid = Anim.fluid(c);
-        folderChosen = Prefs.folderIconColor(c);
         folderPreview = Prefs.sp(c).getString("folder_preview", "grid");
         tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style == STYLE_GLANCE ? 11 : style == STYLE_FOLDER ? 12.5f : Prefs.labelSize(c),
                 c.getResources().getDisplayMetrics()));
@@ -115,20 +106,13 @@ public class IconView extends View {
         badgeText.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10, c.getResources().getDisplayMetrics()));
         badgeText.setFakeBoldText(true);
         if (style == STYLE_HOME || style == STYLE_DOCK) {
-            String lc = Prefs.sp(c).getString("label_color", "auto");
-            boolean dark = "dark".equals(lc) || ("auto".equals(lc) && Ui.wallpaperIsLight(c));
-            tp.setColor(dark ? 0xFF111111 : 0xFFFFFFFF);
-            if (Prefs.sp(c).getBoolean("label_shadow", true)) {
-                tp.setShadowLayer(Ui.dp(c, 3), 0, Ui.dp(c, 1), dark ? 0x66FFFFFF : 0xAA000000);
-            }
-            folderPaint.setColor(dark ? 0x55000000 : 0x66FFFFFF);
-        } else if (style == STYLE_DRAWER) {
-            Ui.Palette dp = Ui.drawerPalette(c); // readable on the drawer's own background
-            tp.setColor(dp.text);
-            folderPaint.setColor(dp.surfaceAlt);
+            boolean light = Ui.wallpaperIsLight(c);
+            tp.setColor(Ui.onHome(c));
+            if (Prefs.wallpaper(c)) tp.setShadowLayer(Ui.dp(c, 3), 0, Ui.dp(c, 1), light ? 0x66FFFFFF : 0xAA000000);
+            folderPaint.setColor(Prefs.wallpaper(c) ? (light ? 0xD9FFFFFF : 0xD9000000) : pal.lift);
         } else {
             tp.setColor(pal.text);
-            folderPaint.setColor(pal.surfaceAlt);
+            folderPaint.setColor(pal.lift);
         }
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         setHapticFeedbackEnabled(true);
@@ -157,6 +141,11 @@ public class IconView extends View {
     }
 
     public int iconSize() { return iconSize; }
+
+    String name() { return label; }
+
+    /** The app icon drawn here (null for a folder). */
+    Drawable shownIcon() { return icon; }
 
     /** Multi-select mark: -1 hidden, 0 empty circle, 1 checked. */
     public void setChecked(int state) {
@@ -208,35 +197,9 @@ public class IconView extends View {
         left = (w - is) / 2f;
         if (folder) {
             float r = is / 2f;
-            // a glossy, accent-tinted disc with a soft shadow and a light rim, so folders stand out from apps
-            int accent = Ui.palette(getContext()).accent;
-            int chosen = folderChosen; // Settings > Folders
-            if (chosen != 0) accent = chosen;
-            if (folderShaderSize != is || folderShaderColor != accent) {
-                folderShaderColor = accent;
-                folderShaderSize = is;
-                folderShader = new android.graphics.LinearGradient(0, 0, 0, is,
-                        new int[]{Ui.alpha(0xFFFFFFFF, 0x8C), Ui.alpha(accent, 0x99)}, null, android.graphics.Shader.TileMode.CLAMP);
-            }
-            folderMatrix.setTranslate(left, top);
-            folderShader.setLocalMatrix(folderMatrix);
-            folderPaint.setShader(folderShader);
-            folderPaint.setShadowLayer(is * 0.07f, 0, is * 0.035f, 0x55000000);
-            folderRim.setStyle(Paint.Style.STROKE);
-            folderRim.setStrokeWidth(Math.max(1f, is * 0.025f));
-            folderRim.setColor(0x80FFFFFF);
-            if ("rounded".equals(folderShape)) {
-                c.drawRoundRect(left, top, left + is, top + is, is * 0.28f, is * 0.28f, folderPaint);
-                c.drawRoundRect(left, top, left + is, top + is, is * 0.28f, is * 0.28f, folderRim);
-            } else if ("square".equals(folderShape)) {
-                c.drawRect(left, top, left + is, top + is, folderPaint);
-                c.drawRect(left, top, left + is, top + is, folderRim);
-            } else if (!"none".equals(folderShape)) {
-                c.drawCircle(left + r, top + r, r, folderPaint);
-                c.drawCircle(left + r, top + r, r - folderRim.getStrokeWidth() / 2f, folderRim);
-            }
-            folderPaint.setShader(null);
-            folderPaint.clearShadowLayer();
+            if ("rounded".equals(folderShape)) c.drawRoundRect(left, top, left + is, top + is, is * 0.28f, is * 0.28f, folderPaint);
+            else if ("square".equals(folderShape)) c.drawRect(left, top, left + is, top + is, folderPaint);
+            else if (!"none".equals(folderShape)) c.drawCircle(left + r, top + r, r, folderPaint);
             String pv = folderPreview;
             if ("grid".equals(pv)) {
                 int n = Math.min(4, previews.size());
@@ -330,41 +293,6 @@ public class IconView extends View {
         }
     }
 
-    /** Quick taps end before the press animation is visible: play press + release in full. */
-    private void pressThenRelease() {
-        if (Anim.minimal(getContext()) || "none".equals(pressStyle)) return;
-        animate().cancel();
-        float target = "bounce".equals(pressStyle) ? 1.12f : fluid ? 0.86f : 0.9f;
-        if ("dim".equals(pressStyle)) {
-            animate().alpha(0.5f).setDuration(70).withEndAction(new Runnable() { @Override public void run() { animateScale(1f); } }).start();
-            return;
-        }
-        animate().scaleX(target).scaleY(target).setDuration(80).setInterpolator(new android.view.animation.DecelerateInterpolator())
-                .withEndAction(new Runnable() { @Override public void run() { animateScale(1f); } }).start();
-    }
-
-    private void animateScale(float s) {
-        if (Anim.minimal(getContext()) || "none".equals(pressStyle)) return;
-        if ("dim".equals(pressStyle)) {
-            animate().alpha(s < 1 ? 0.5f : 1f).setDuration(Anim.dur(getContext(), s < 1 ? 80 : 220)).start();
-            return;
-        }
-        if ("bounce".equals(pressStyle)) {
-            animate().scaleX(s < 1 ? 1.12f : 1f).scaleY(s < 1 ? 1.12f : 1f)
-                    .setDuration(Anim.dur(getContext(), s < 1 ? 120 : 420))
-                    .setInterpolator(s < 1 ? new android.view.animation.DecelerateInterpolator() : Anim.SPRING).start();
-            return;
-        }
-        if (fluid) {
-            // glass press: sinks a little, springs back
-            animate().scaleX(s < 1 ? 0.9f : 1f).scaleY(s < 1 ? 0.9f : 1f)
-                    .setDuration(Anim.dur(getContext(), s < 1 ? 140 : 420))
-                    .setInterpolator(s < 1 ? new android.view.animation.DecelerateInterpolator() : Anim.SPRING).start();
-        } else {
-            animate().scaleX(s).scaleY(s).setDuration(110).start();
-        }
-    }
-
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -373,7 +301,6 @@ public class IconView extends View {
                 longFired = false;
                 dragStarted = false;
                 tracking = true;
-                animateScale(0.9f);
                 postDelayed(longPress, Anim.longPress());
                 return true;
             case MotionEvent.ACTION_MOVE: {
@@ -386,7 +313,6 @@ public class IconView extends View {
                     }
                 } else if (d > slop) {
                     removeCallbacks(longPress);
-                    animateScale(1f);
                 }
                 return true;
             }
@@ -394,8 +320,6 @@ public class IconView extends View {
                 removeCallbacks(longPress);
                 float d = (float) Math.hypot(e.getX() - downX, e.getY() - downY);
                 boolean click = tracking && !longFired && d <= slop;
-                if (click) pressThenRelease(); // a quick tap still shows the whole press effect
-                else animateScale(1f);
                 if (click) {
                     playSoundEffect(SoundEffectConstants.CLICK);
                     host.onIconClick(this);
@@ -405,7 +329,6 @@ public class IconView extends View {
             }
             case MotionEvent.ACTION_CANCEL:
                 removeCallbacks(longPress);
-                animateScale(1f);
                 tracking = false;
                 return true;
         }

@@ -33,7 +33,7 @@ public class App extends Application {
     // a strong reference: SharedPreferences only holds its listeners weakly
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
             new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
-                @Override public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) { Ui.clearPaletteCache(); if ("lag_record".equals(key)) LagMonitor.sync(App.this); }
+                @Override public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) { if ("lag_record".equals(key)) LagMonitor.sync(App.this); }
             };
 
     @Override public void onCreate() {
@@ -41,6 +41,7 @@ public class App extends Application {
         setSInstance(this);
         if (CrashLog.isCrashProcess(this)) return; // the crash screen runs on its own, bare
         CrashLog.install(this);
+        Prefs.dropOldDesigns(this);
         Prefs.sp(this).registerOnSharedPreferenceChangeListener(prefListener);
         KeepAliveService.sync(this);
         LagMonitor.sync(this);

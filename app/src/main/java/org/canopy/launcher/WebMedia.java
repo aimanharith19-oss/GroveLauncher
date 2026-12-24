@@ -5,7 +5,6 @@
 package org.canopy.launcher;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 
 import org.json.JSONObject;
 

@@ -63,15 +63,14 @@ public class DrawerGrid extends ViewGroup {
         this.host = host;
         setWillNotDraw(false);
         setClipChildren(false);
-        int accent = Prefs.accent(c);
         framePaint.setStyle(Paint.Style.STROKE);
         framePaint.setStrokeWidth(Ui.dp(c, 2));
-        framePaint.setColor(accent);
+        framePaint.setColor(0xFFFFFFFF);
         handlePaint.setColor(0xFFFFFFFF);
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeWidth(Ui.dp(c, 2.5f));
-        ringPaint.setColor(accent);
-        xPaint.setColor(0xFFE53935);
+        ringPaint.setColor(0xFFFFFFFF);
+        xPaint.setColor(0xFF000000);
         xPaint.setStrokeWidth(Ui.dp(c, 2));
         xPaint.setStrokeCap(Paint.Cap.ROUND);
         handleR = Ui.dp(c, 9);
