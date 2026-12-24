@@ -1639,6 +1639,14 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private int lastWindowBlur = -1, lastViewBlur = -1, lastChromeBlur = -1;
     private android.animation.ValueAnimator overlayAnim;
 
+    /** The drawer is being pulled down: the home screen returns along with it (1 = drawer fully open). */
+    void dragOverlay(float amt) {
+        if (overlayAnim != null) { overlayAnim.cancel(); overlayAnim = null; }
+        overlayAnimating = true;
+        overlayAmt = amt;
+        applyDepth();
+    }
+
     /** Animates the "something is open over home" depth effect. */
     public void setOverlay(boolean on) {
         root.postDelayed(new Runnable() { @Override public void run() { try { applyStatusBar(); } catch (Throwable ignored) { CrashLog.quiet(ignored); } } }, Anim.dur(this, 340));
@@ -1706,7 +1714,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         updateBlurLayer(amt, blurOn);
         // The feed and drawer show only the (blurred) wallpaper behind them: home icons and widgets fade away.
         // (only switched at the ends, never per frame: per-frame alpha on whole pages made every swipe stutter)
-        float hideHome = drawer != null && drawer.isOpen() ? overlayAmt : 0f;
+        float hideHome = drawer != null && (drawer.isOpen() || drawer.getVisibility() == View.VISIBLE) ? overlayAmt : 0f; // (still sliding away: the dock fades back instead of popping in)
         int wsVis = hideHome >= 0.999f ? View.INVISIBLE : View.VISIBLE;
         if (workspace.getVisibility() != wsVis) workspace.setVisibility(wsVis);
         // Fade the dock / search bar / dots away while the feed is open, so it reads as its own layer.

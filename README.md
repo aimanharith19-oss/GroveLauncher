@@ -27,6 +27,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.1
+- Swiping the app drawer down no longer stutters: its whole list was rebuilt at the moment you let go. That now happens only when needed, after the drawer is gone.
+- While you pull, the drawer moves as one cached picture and the home screen fades back in under your finger.
+- A quick flick down closes the drawer (it used to bounce back), the drawer no longer jumps when the pull starts, and a second finger can't leave it half open.
+
 ### What's new in 2.1.0
 - The classic Canopy design is back. The black 2.0.0 design, the 120 looks, the look picker and homepacks are gone.
 - Low memory: when Android closed a web tab's process, the whole launcher crashed with it. Now only that page is loaded again.

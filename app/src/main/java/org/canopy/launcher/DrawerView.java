@@ -1455,12 +1455,15 @@ public final class DrawerView extends FrameLayout {
         newHint();
         updateSearchButton(); // the chosen app may not have been loaded when the drawer was built
         if (open) return;
+        removeCallbacks(tidy);
+        tidyNow(); // reopened before the last search was cleared away
         open = true;
         Context c = getContext();
         launcher.setOverlay(true);
         setVisibility(VISIBLE);
         float h = getHeight() > 0 ? getHeight() : getResources().getDisplayMetrics().heightPixels;
         animate().cancel();
+        setLayerType(LAYER_TYPE_NONE, null);
         if (Anim.minimal(c)) {
             setTranslationY(0);
             setAlpha(0f);
@@ -1473,7 +1476,7 @@ public final class DrawerView extends FrameLayout {
         }
         scroll.scrollTo(0, 0);
         // rebuilding the grid waits for the slide to finish, so the swipe itself stays smooth
-        if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 560 : 280));
+        if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open && !draggingClose && grid.cellHeight() != rowHeight()) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 560 : 280));
         revealList();
         clearPeek();
         if (focusSearch || Prefs.sp(c).getBoolean("drawer_keyboard", false)) expandSearch(true);
@@ -1499,28 +1502,63 @@ public final class DrawerView extends FrameLayout {
         if (!open && getVisibility() != VISIBLE) return;
         open = false;
         if (grid.isEditing()) grid.finishEdit();
-        if (collapseAnim != null) { collapseAnim.cancel(); collapseAnim = null; }
-        foldNow(); // next time it opens with just the search icon
+        if (collapseAnim != null) { collapseAnim.cancel(); collapseAnim = null; unfold = true; }
+        // Clearing the search and redrawing the list waits until the drawer is gone: done here, every app icon
+        // was rebuilt in the first frame of the slide, which was the stutter.
+        if (selecting || search.length() > 0 || searchMode || !animate) untidy = true;
         if (selecting) { selecting = false; selected.clear(); selectBar.setVisibility(GONE); }
         hideIme();
-        search.setText("");
         search.clearFocus();
         Context c = getContext();
         launcher.setOverlay(false);
         if (!animate) {
             animate().cancel();
+            setLayerType(LAYER_TYPE_NONE, null);
             setVisibility(INVISIBLE);
+            removeCallbacks(tidy);
+            postDelayed(tidy, 700); // the app you opened comes up first
             return;
         }
         float target = Anim.minimal(c) ? 0 : Anim.fluid(c) ? getHeight() * 0.4f : getHeight();
+        animate().cancel();
+        setLayerType(LAYER_TYPE_HARDWARE, null); // slides as one cached picture
         animate().translationY(target).alpha(Anim.fluid(c) || Anim.minimal(c) ? 0f : 0.6f)
                 .setDuration(Anim.dur(c, Anim.fluid(c) ? 240 : 220)).setInterpolator(Anim.close(c))
                 .withEndAction(new Runnable() {
-                    @Override public void run() { if (!open) setVisibility(INVISIBLE); }
+                    @Override public void run() {
+                        if (open) return;
+                        setVisibility(INVISIBLE);
+                        setLayerType(LAYER_TYPE_NONE, null);
+                        removeCallbacks(tidy);
+                        postDelayed(tidy, 120);
+                    }
                 }).start();
     }
 
+    private boolean untidy, unfold;
+    private final Runnable tidy = new Runnable() { @Override public void run() { if (!open) tidyNow(); } };
+
+    /** Back to how the drawer should open next time: full search bar, no search, a fresh list if something changed. */
+    private void tidyNow() {
+        if (collapse != 0f || unfold) { unfold = false; foldNow(); }
+        if (!untidy) return;
+        untidy = false;
+        search.setText(""); // (also redraws the list)
+    }
+
+    /** The pull-down begins: the drawer becomes one cached picture and any opening animation lets go of it. */
+    private void startCloseDrag(MotionEvent ev) {
+        draggingClose = true;
+        downY = ev.getRawY(); // from here, so it doesn't jump by the distance already moved
+        animate().cancel();
+        dragFrom = getTranslationY();
+        setLayerType(LAYER_TYPE_HARDWARE, null);
+        hideIme();
+    }
+    private float dragFrom;
+
     private void hideIme() {
+        if (!search.hasFocus()) return; // no keyboard to hide: asking anyway costs a call to the system mid-swipe
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         imm.hideSoftInputFromWindow(getWindowToken(), 0);
     }
@@ -1788,8 +1826,7 @@ public final class DrawerView extends FrameLayout {
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (ev.getPointerCount() == 1 && shouldStartClose(ev.getRawX() - downX, ev.getRawY() - downY)) {
-                    draggingClose = true;
-                    hideIme();
+                    startCloseDrag(ev);
                     return true;
                 }
                 if (ev.getPointerCount() == 1 && shouldStartTabSwipe(ev.getRawX() - downX, ev.getRawY() - downY)) {
@@ -1804,8 +1841,12 @@ public final class DrawerView extends FrameLayout {
 
     @Override public boolean onTouchEvent(MotionEvent ev) {
         if (vt == null) vt = VelocityTracker.obtain();
-        vt.addMovement(ev);
-        if (pinching || ev.getPointerCount() > 1) {
+        // screen coordinates: the drawer moves with the finger, so its own coordinates always said "not moving" and a quick flick bounced back
+        MotionEvent onScreen = MotionEvent.obtain(ev);
+        onScreen.setLocation(ev.getRawX(), ev.getRawY());
+        vt.addMovement(onScreen);
+        onScreen.recycle();
+        if (pinching || ev.getPointerCount() > 1 && !draggingClose) { // (a second finger during the pull-down left the drawer stuck half open)
             pinching = true;
             pinch.onTouchEvent(ev);
             if (ev.getActionMasked() == MotionEvent.ACTION_UP || ev.getActionMasked() == MotionEvent.ACTION_CANCEL) pinching = false;
@@ -1822,14 +1863,13 @@ public final class DrawerView extends FrameLayout {
                     dragTabs(ev.getRawX() - downX);
                     return true;
                 }
-                if (!draggingClose && shouldStartClose(ev.getRawX() - downX, ev.getRawY() - downY)) {
-                    draggingClose = true;
-                    hideIme();
-                }
+                if (!draggingClose && shouldStartClose(ev.getRawX() - downX, ev.getRawY() - downY)) startCloseDrag(ev);
                 if (draggingClose) {
-                    float dy = Math.max(0, ev.getRawY() - downY);
+                    float dy = Math.max(0, dragFrom + ev.getRawY() - downY);
+                    float left = 1f - Math.min(0.6f, dy / Math.max(1f, getHeight()));
                     setTranslationY(dy);
-                    if (Anim.fluid(getContext())) setAlpha(1f - Math.min(0.6f, dy / Math.max(1f, getHeight())));
+                    if (Anim.fluid(getContext())) setAlpha(left);
+                    launcher.dragOverlay(left); // home comes back under your finger, instead of all at once when you let go
                 }
                 return true;
             case MotionEvent.ACTION_UP:
@@ -1846,8 +1886,14 @@ public final class DrawerView extends FrameLayout {
                 }
                 if (draggingClose) {
                     vt.computeCurrentVelocity(1000);
-                    if (getTranslationY() > getHeight() * 0.15f || vt.getYVelocity() > 1000) close(true);
-                    else animate().translationY(0).alpha(1f).setDuration(Anim.dur(getContext(), 300)).setInterpolator(Anim.gentle(getContext())).start();
+                    boolean go = ev.getActionMasked() == MotionEvent.ACTION_UP && vt.getYVelocity() > -400
+                            && (getTranslationY() > getHeight() * 0.15f || vt.getYVelocity() > 1000);
+                    if (go) close(true);
+                    else {
+                        launcher.setOverlay(true);
+                        animate().translationY(0).alpha(1f).setDuration(Anim.dur(getContext(), 300)).setInterpolator(Anim.gentle(getContext()))
+                                .withEndAction(new Runnable() { @Override public void run() { if (open && !draggingClose) setLayerType(LAYER_TYPE_NONE, null); } }).start();
+                    }
                 }
                 draggingClose = false;
                 return true;
