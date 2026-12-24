@@ -17,6 +17,8 @@
     <!-- Optional: switch Private DNS from the feed (granted via Shizuku or "adb shell pm grant", never by default) -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <!-- Keep a web tab's video/audio playing in the background (with a notification you can stop it from). -->
+    <!-- 3D wallpaper: read your current wallpaper so Canopy can draw it with depth. Android 13+ only offers
+         this through "All files access"; Canopy reads nothing but the wallpaper. Optional. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -31,6 +33,7 @@
     <!-- Optional, each asked for only when you use the feature: -->
     <!-- Agenda card on the Glance tab (reads the calendar on this phone only). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- Contacts results in search (asked only when you tap "Search your contacts too"). -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Brightness slider and auto-rotate toggle in the expanded dock. -->
@@ -142,11 +145,12 @@
             android:excludeFromRecents="true"
             android:process=":crash"
             android:taskAffinity=""
-            android:theme="@style/Theme.Canopy" />
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <!-- "Canopy Settings" appears in the app drawer, like "Nova Settings" -->
         <activity
             android:name=".SettingsActivity"
+            android:theme="@style/Theme.Canopy.Settings"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/settings_name"
@@ -228,7 +232,7 @@
             android:taskAffinity="org.canopy.launcher.pip"
             android:theme="@android:style/Theme.Black.NoTitleBar" />
 
-        <!-- Optional: keeps Canopy from being closed by Android -->
+        <!-- Optional: keeps Grove from being closed by Android -->
         <service
             android:name=".KeepAliveService"
             android:exported="false"

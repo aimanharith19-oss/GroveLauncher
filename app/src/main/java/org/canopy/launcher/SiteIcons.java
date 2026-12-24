@@ -31,8 +31,9 @@ final class SiteIcons {
 
     public interface Done { void done(); }
 
-    private static final Map<String, Bitmap> mem = new HashMap<>();
-    private static final Set<String> loading = new HashSet<>();
+    private static final Map<String, Bitmap> mem = new java.util.concurrent.ConcurrentHashMap<>(); // used from two threads
+    /** Sites being fetched, and everyone waiting for each (a second asker used to be forgotten and kept its letter icon). */
+    private static final Map<String, java.util.List<Done>> loading = new HashMap<>();
     private static final long RETRY = 24L * 3600 * 1000;
     private static final Pattern LINK = Pattern.compile("<link\\b[^>]*>", Pattern.CASE_INSENSITIVE);
     private static final Pattern REL = Pattern.compile("rel\\s*=\\s*[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
@@ -78,8 +79,14 @@ final class SiteIcons {
         final Context c = ctx.getApplicationContext();
         final File f = file(c, site);
         if (f.exists() && f.length() == 0 && System.currentTimeMillis() - f.lastModified() < RETRY) return; // failed recently
-        synchronized (loading) { if (!loading.add(site)) return; }
-        App.IO.execute(new Runnable() {
+        synchronized (loading) {
+            java.util.List<Done> waiting = loading.get(site);
+            if (waiting != null) { if (done != null) waiting.add(done); return; }
+            waiting = new java.util.ArrayList<>();
+            if (done != null) waiting.add(done);
+            loading.put(site, waiting);
+        }
+        App.SLOW.execute(new Runnable() {
             @Override public void run() {
                 Bitmap b = null;
                 try {
@@ -113,10 +120,11 @@ final class SiteIcons {
                         new FileOutputStream(f).close(); // empty marker: don't retry for a day
                     }
                 } catch (Throwable ignored) { CrashLog.quiet(ignored); }
-                synchronized (loading) { loading.remove(site); }
+                final java.util.List<Done> waiting;
+                synchronized (loading) { waiting = loading.remove(site); }
                 final Bitmap fb = b;
                 if (fb != null) App.MAIN.post(new Runnable() {
-                    @Override public void run() { mem.put(site, fb); if (done != null) done.done(); }
+                    @Override public void run() { mem.put(site, fb); if (waiting != null) for (Done d : waiting) d.done(); }
                 });
             }
         });

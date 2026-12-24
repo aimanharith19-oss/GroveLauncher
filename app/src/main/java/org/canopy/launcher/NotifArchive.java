@@ -49,7 +49,7 @@ final class NotifArchive {
     /** Adds these (oldest first) to the archive and refreshes the spreadsheet. Runs on the I/O thread. */
     static void add(final Context c, final List<NotifHistory.Entry> old) {
         if (old.isEmpty()) return;
-        App.IO.execute(new Runnable() {
+        App.SLOW.execute(new Runnable() {
             @Override public void run() {
                 synchronized (LOCK) {
                     try {
@@ -63,7 +63,7 @@ final class NotifArchive {
                     // (each one pushes an old one into the archive): now at most every 6 hours. "Export now" is always current.
                     android.content.SharedPreferences sp = Prefs.sp(c);
                     long now = System.currentTimeMillis();
-                    if (now - sp.getLong("notif_xlsx_at", 0) < 6L * 3600 * 1000) return;
+                    if (now - Prefs.getLong(sp, "notif_xlsx_at", 0) < 6L * 3600 * 1000) return;
                     sp.edit().putLong("notif_xlsx_at", now).apply();
                     export(c);
                 }
@@ -73,7 +73,7 @@ final class NotifArchive {
 
     /** Makes sure the spreadsheet exists in Documents/Grove (empty at first), so you can find it. */
     static void ensure(final Context c) {
-        App.IO.execute(new Runnable() {
+        App.SLOW.execute(new Runnable() {
             @Override public void run() {
                 synchronized (LOCK) {
                     if (!exists(c)) export(c);
@@ -94,7 +94,7 @@ final class NotifArchive {
 
     /** Writes the spreadsheet now with everything: the archive plus the notifications still in the feed. */
     static void exportNow(final Context c, final List<NotifHistory.Entry> current, final Runnable done) {
-        App.IO.execute(new Runnable() {
+        App.SLOW.execute(new Runnable() {
             @Override public void run() {
                 synchronized (LOCK) {
                     File all = new File(c.getCacheDir(), "notification_all.tsv");

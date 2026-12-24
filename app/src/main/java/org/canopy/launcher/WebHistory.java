@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -35,7 +36,7 @@ final class WebHistory {
         File f = file(c);
         if (!f.exists() || f.length() > 4L * 1024 * 1024) return;
         try {
-            JSONArray a = new JSONArray(HomeStore.readAll(new FileInputStream(f)));
+            JSONArray a = new JSONArray(HomeStore.readFile(f));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 items.add(new String[]{o.optString("url"), o.optString("title"), String.valueOf(o.optLong("time"))});
@@ -47,7 +48,7 @@ final class WebHistory {
         final JSONArray a = new JSONArray();
         try { for (String[] v : items) a.put(new JSONObject().put("url", v[0]).put("title", v[1]).put("time", Long.parseLong(v[2]))); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
         final File f = file(c);
-        App.IO.execute(new Runnable() {
+        App.DISK.execute(new Runnable() {
             @Override public void run() {
                 try {
                     File tmp = new File(f.getPath() + ".tmp");
@@ -96,13 +97,24 @@ final class WebHistory {
      * Two-way merge with Grove Browser (it has to be installed, and a version that offers the link). Nothing is deleted on
      * either side. Blocking: call it off the main thread. Returns a short message.
      */
-    static synchronized String sync(Context c) {
+    static String sync(Context c) {
         if (!browserInstalled(c)) return "Grove Browser isn't installed";
         try {
             Uri u = Uri.parse(AUTH);
             if (!Ui.groveProvider(c, u.getAuthority(), BROWSER_PKG)) return "Grove Browser isn't installed";
             Bundle got = c.getContentResolver().call(u, "get", null, null);
             if (got == null) return "Update Grove Browser to link it";
+            int[] added = new int[2];
+            Bundle give = merge(c, got, added);
+            c.getContentResolver().call(u, "put", null, give);
+            return "Linked with Grove Browser: " + added[0] + " new bookmarks, " + added[1] + " history entries";
+        } catch (Throwable e) {
+            return "Couldn't reach Grove Browser (open it once, or update it)";
+        }
+    }
+
+    /** Both histories put together. (Asking the browser happens outside this lock: a page finishing to load waited for it, on the main thread.) */
+    private static synchronized Bundle merge(Context c, Bundle got, int[] added) throws JSONException {
             load(c);
             int addedB = 0, addedH = 0;
             // bookmarks
@@ -141,11 +153,9 @@ final class WebHistory {
             for (String[] h : items) mh.put(new JSONObject().put("url", h[0]).put("title", h[1]).put("time", Long.parseLong(h[2])));
             give.putString("bookmarks", mb.toString());
             give.putString("history", mh.toString());
-            c.getContentResolver().call(u, "put", null, give);
-            return "Linked with Grove Browser: " + addedB + " new bookmarks, " + addedH + " history entries";
-        } catch (Throwable e) {
-            return "Couldn't reach Grove Browser (open it once, or update it)";
-        }
+            added[0] = addedB;
+            added[1] = addedH;
+            return give;
     }
 
     /** Quietly links with the browser at most every 15 minutes while the launcher is used. */
@@ -154,6 +164,6 @@ final class WebHistory {
         long last = Prefs.getLong(Prefs.sp(c), "browser_link_at", 0);
         if (System.currentTimeMillis() - last < 15 * 60 * 1000L) return;
         Prefs.sp(c).edit().putLong("browser_link_at", System.currentTimeMillis()).apply();
-        App.IO.execute(new Runnable() { @Override public void run() { sync(c); } });
+        App.SLOW.execute(new Runnable() { @Override public void run() { sync(c); } });
     }
 }

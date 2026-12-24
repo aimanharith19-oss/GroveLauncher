@@ -27,6 +27,21 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.0
+- The classic Canopy design is back. The black 2.0.0 design, the 120 looks, the look picker and homepacks are gone.
+- Low memory: when Android closed a web tab's process, the whole launcher crashed with it. Now only that page is loaded again.
+- Every rebuild of the home screen kept the old one in memory because of open web tabs. It is let go now.
+- The home layout is saved in order, checked, and has a backup copy: a damaged file no longer gives an empty home screen.
+- Notes and tasks leave Canopy only once Scrigno really has them; a failed edit is tried again.
+- Restoring a backup checks the file before replacing anything.
+- Widgets and icons no longer vanish while their app is being updated; widgets of a deleted page are really removed.
+- Paused player notification no longer stays behind; a closed tab no longer brings it back; the pop-up player survives a home rebuild.
+- Notification badges are counted once per burst, and slow downloads no longer hold up the app list (less lag and battery).
+- Settings stay on their page after a theme change; dark-mode times apply at once; cancelling the accent picker changes nothing; hidden apps of a paused work profile stay hidden.
+- Home closes the page editor; folding or turning the phone right after start is no longer missed; page effects no longer swing wrongly after changing the transition.
+- Note pop-up stays above the keyboard and keeps a new note when the phone is turned. Torch toggle knows when the torch is already on.
+- Unused code and icons removed.
+
 ### What's new in 2.0.0 — black
 - **A new interface from the ground up.** Pure black, white text, a hairline between things, everything edge to edge. No cards, rounded boxes, tints, glass or blur, on any screen: home, app drawer, folders, search, feed, long-press menu, widget picker, home screen editor, notes, settings and every dialog.
 - Long-press menus and dialogs are sheets as wide as the screen that rise from the bottom, within thumb reach.

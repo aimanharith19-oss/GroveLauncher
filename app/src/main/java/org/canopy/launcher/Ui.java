@@ -6,84 +6,190 @@ package org.canopy.launcher;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.res.ColorStateList;
-import android.graphics.Canvas;
+import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/**
- * Canopy's one design, used by every screen: pure black, white type, and a hairline between things.
- * No cards, no rounded boxes, no tints, no themes. Everything runs edge to edge; text starts on one margin (SIDE).
- */
+/** Small UI toolkit so the whole app can be built without XML layouts or support libraries. */
 public final class Ui {
     private Ui() {}
 
-    /** The margin all text starts on, everywhere (dp). */
-    static final int SIDE = 24;
-
-    public static final class Palette {
-        /** The page, a sheet that rises over it, and a pressed / selected patch. */
-        final int bg, raised, lift;
-        final int text, subtext, divider;
-        /** What is on or chosen: white, with black on top of it. */
-        final int accent, onAccent;
-
-        Palette(int black, int white) {
-            bg = onAccent = black;
-            text = accent = white;
-            raised = 0xFF0E0E0E;
-            lift = 0xFF1C1C1C;
-            subtext = 0xFF9A9A9A;
-            divider = 0xFF242424;
-        }
+    public static int dp(Context c, float v) {
+        return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
-    private static final Palette BLACK = new Palette(0xFF000000, 0xFFFFFFFF);
-    private static final int PRESS = 0x33FFFFFF;
+    public static boolean night(Context c) {
+        String t = Prefs.theme(c);
+        if ("dark".equals(t)) return true;
+        if ("light".equals(t)) return false;
+        if ("time".equals(t)) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+            int from = Prefs.sp(c).getInt("theme_from", 20 * 60), to = Prefs.sp(c).getInt("theme_to", 6 * 60);
+            return from <= to ? now >= from && now < to : now >= from || now < to;
+        }
+        return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+    }
 
-    public static Palette palette(Context c) { return BLACK; }
+    public static final class Palette {
+        int bg, surface, surfaceAlt, text, subtext, divider, accent, onAccent;
+        /** Material You extras: press tint, pop-up surface, and the tonal accent container (selected tabs, chips). */
+        int press, thick, accentBox, onAccentBox;
+        boolean night;
+    }
 
-    // ------------------------------------------------------------------ size
+    private static Palette cached;
+    private static long cachedAt;
+    private static int cachedUiMode = -1;
 
-    public static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+    /** Forget the cached palette (called whenever a setting changes). */
+    public static void clearPaletteCache() { cached = null; drawerPal = null; }
 
-    /** The page margin in pixels; on tablets and unfolded phones it grows so lines never get too long to read. */
-    public static int side(Context c) { return dp(c, SIDE) + sideFor(c, 760); }
+    /** The colours: built once and reused (it is asked for on every draw of some views); rebuilt when settings or dark mode change. */
+    public static Palette palette(Context c) {
+        int ui = c.getResources().getConfiguration().uiMode;
+        long now = android.os.SystemClock.uptimeMillis();
+        Palette k = cached;
+        int sys = systemTone(c); // changes when the wallpaper (Material You) colours change
+        if (k != null && ui == cachedUiMode && sys == cachedSys && now - cachedAt < 60000L) return k;
+        k = buildPalette(c);
+        cached = k;
+        cachedUiMode = ui;
+        cachedSys = sys;
+        cachedAt = now;
+        return k;
+    }
 
-    /** One physical-looking hairline. */
-    public static int hair(Context c) { return Math.max(1, Math.round(dp(c, 1) * 0.6f)); }
+    private static int cachedSys;
 
-    /** Tablet or unfolded foldable (the shorter side is 600 dp or more). */
+    // ------------------------------------------------------------------ app drawer background (Settings > App drawer > Background)
+    private static Palette drawerPal;
+    private static int drawerBgCached;
+
+    /** What the drawer's background follows: "you" (Material You), or the feed's choice ("dark", "white", "color"). */
+    static String drawerBgMode(Context c) {
+        String m = Prefs.sp(c).getString("drawer_bg", "you");
+        if ("feed".equals(m)) {
+            String f = Prefs.feedBg(c);
+            m = "you".equals(f) ? "you" : f;
+        }
+        return m;
+    }
+
+    /** The drawer's background colour (before its opacity is applied). */
+    public static int drawerBg(Context c) {
+        String m = drawerBgMode(c);
+        if ("dark".equals(m)) return 0xFF0B0B0C;
+        if ("white".equals(m)) return 0xFFFFFFFF;
+        if ("color".equals(m)) return 0xFF000000 | Prefs.feedColor(c);
+        return palette(c).bg;
+    }
+
+    /** Text and card colours for the drawer, readable on its background (a dark drawer gets light text even in light mode). */
+    public static Palette drawerPalette(Context c) {
+        int bg = drawerBg(c);
+        Palette p = drawerPal;
+        if (p != null && drawerBgCached == bg) return p;
+        String m = drawerBgMode(c);
+        boolean night;
+        String tx = Prefs.glassText(c);
+        if ("white".equals(tx)) night = true;
+        else if ("black".equals(tx)) night = false;
+        else if ("you".equals(m)) night = night(c);
+        else if (Prefs.drawerOpacity(c) < 45 && !"white".equals(m)) night = true; // mostly see-through: the dimmed, blurred wallpaper decides
+        else night = !isLight(bg);
+        p = night == night(c) ? palette(c) : buildPalette(c, night);
+        drawerPal = p;
+        drawerBgCached = bg;
+        return p;
+    }
+    /** Colours for the feed: text readable on the feed's own background (dark tint → white text), or your choice. */
+    public static Palette feedPalette(Context c) {
+        String tx = Prefs.glassText(c);
+        boolean night;
+        if ("white".equals(tx)) night = true;
+        else if ("black".equals(tx)) night = false;
+        else {
+            String f = Prefs.feedBg(c);
+            if ("white".equals(f)) night = false;
+            else if ("dark".equals(f)) night = Prefs.feedDim(c) >= 25 || night(c);
+            else if ("color".equals(f)) night = !isLight(Prefs.feedColor(c));
+            else night = night(c);
+        }
+        return night == night(c) ? palette(c) : buildPalette(c, night);
+    }
+
+    /** One of the system's wallpaper-derived colours: when it differs, the cached palette is stale. */
+    public static int systemTone(Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 31) return 0;
+        try { return c.getApplicationContext().getColor(android.R.color.system_accent2_50) ^ c.getApplicationContext().getColor(android.R.color.system_accent1_500); } catch (Throwable t) { return 0; }
+    }
+
+    private static Palette buildPalette(Context c) { return buildPalette(c, night(c)); }
+
+    private static Palette buildPalette(Context c, boolean forceNight) {
+        Palette p = new Palette();
+        final boolean night = forceNight;
+        // Material You (Material 3 Expressive): tonal surfaces and accents from the wallpaper's palette
+        p.night = night;
+        int n1_0 = sys(c, android.R.color.system_neutral1_900, 0xFF1B1B1F), n1_50 = sys(c, android.R.color.system_neutral1_50, 0xFFF3F0F4);
+        int n1_10 = sys(c, android.R.color.system_neutral1_10, 0xFFFBF8FD);
+        int n2_800 = sys(c, android.R.color.system_neutral2_800, 0xFF303034);
+        int n2_50 = sys(c, android.R.color.system_neutral2_50, 0xFFF1EFF4), n2_100 = sys(c, android.R.color.system_neutral2_100, 0xFFE3E1EC);
+        int n2_200 = sys(c, android.R.color.system_neutral2_200, 0xFFC7C5D0), n2_600 = sys(c, android.R.color.system_neutral2_600, 0xFF5D5E67);
+        int a1_200 = sys(c, android.R.color.system_accent1_200, 0xFFB4C5FF), a1_600 = sys(c, android.R.color.system_accent1_600, 0xFF3F5AA9);
+        int a2_700 = sys(c, android.R.color.system_accent2_700, 0xFF404659), a2_100 = sys(c, android.R.color.system_accent2_100, 0xFFDCE1F9);
+        int a2_900 = sys(c, android.R.color.system_accent2_900, 0xFF151B2C);
+        if (night) {
+            p.bg = n1_0; p.surface = mix(n1_0, n2_800, 0.55f); p.surfaceAlt = n2_800; p.thick = mix(n1_0, n2_800, 0.75f);
+            p.text = n1_50; p.subtext = n2_200; p.divider = 0x1FFFFFFF;
+            p.press = 0x1FFFFFFF;
+            p.accent = a1_200; p.accentBox = a2_700; p.onAccentBox = a2_100;
+        } else {
+            p.bg = n1_10; p.surface = n2_50; p.surfaceAlt = n2_100; p.thick = n2_50;
+            p.text = n1_0; p.subtext = n2_600; p.divider = 0x1F000000;
+            p.press = 0x14000000;
+            p.accent = a1_600; p.accentBox = a2_100; p.onAccentBox = a2_900;
+        }
+        if (Prefs.sp(c).getBoolean("accent_fixed", false)) { // your own accent instead of the wallpaper's
+            int ac = Prefs.accent(c);
+            p.accent = night ? mix(ac, 0xFFFFFFFF, 0.25f) : ac;
+            p.accentBox = night ? mix(n1_0, ac, 0.35f) : mix(0xFFFFFFFF, ac, 0.22f);
+            p.onAccentBox = night ? mix(0xFFFFFFFF, ac, 0.15f) : mix(0xFF000000, ac, 0.35f);
+        }
+        p.onAccent = isLight(p.accent) ? 0xFF101010 : 0xFFFFFFFF;
+        return p;
+    }
+
+    /** Tablet or unfolded foldable (Material "medium / expanded": the shorter side is 600 dp or more). */
     public static boolean large(Context c) { return c.getResources().getConfiguration().smallestScreenWidthDp >= 600; }
     /** The window is wide right now (tablet, unfolded foldable, or any landscape that is 600 dp+ wide). */
-    public static boolean wide(Context c) { return widthDp(c) >= 600; }
+    public static boolean wide(Context c) { return c.getResources().getConfiguration().screenWidthDp >= 600; }
     /** Width in dp of the current window. */
     public static int widthDp(Context c) { return c.getResources().getConfiguration().screenWidthDp; }
-    /** Extra space on each side that keeps content no wider than maxDp (0 on phones). */
+    /** Side space that keeps a bar / list a comfortable reading width on big screens (0 on phones). */
     public static int sideFor(Context c, int maxDp) {
         int w = widthDp(c);
         return w > maxDp ? dp(c, (w - maxDp) / 2f) : 0;
     }
 
     private static int smallPhone = -1;
-    /** Phones under 6.5 inches use slightly smaller icons and one row fewer by default. */
+    /** True on phones under 6.5 inches (screen diagonal): the home screen then uses slightly smaller icons and one row fewer by default. */
     public static boolean smallPhone(Context c) {
         if (smallPhone < 0) {
             android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
@@ -96,96 +202,155 @@ public final class Ui {
     /** Size factor for home icons: 0.9 on small phones, so the grid and dock don't feel cramped. */
     public static float compact(Context c) { return smallPhone(c) ? 0.9f : 1f; }
 
-    // ------------------------------------------------------------------ colour
-
-    public static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
-
     public static boolean isLight(int color) {
-        return 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color) > 170;
+        double l = 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color);
+        return l > 170;
     }
 
-    /** Black on light colours, white on dark ones. */
-    public static int textOn(int bg) { return isLight(bg) ? 0xFF000000 : 0xFFFFFFFF; }
+    /** Readable text for a background colour: near-black on light, white on dark. */
+    public static int textOn(int bg) { return isLight(bg) ? 0xFF111111 : 0xFFFFFFFF; }
 
     private static Boolean wallLight;
 
-    /** Only matters when you chose to show your wallpaper: is it so light that text on it must be black? */
+    /** Is the home wallpaper light (so text drawn straight on it should be dark)? Cached; call resetWallpaper() on change. */
     public static synchronized boolean wallpaperIsLight(Context c) {
-        if (!Prefs.wallpaper(c)) return false;
         if (wallLight != null) return wallLight;
         boolean light = false;
         try {
-            android.app.WallpaperColors wc = android.app.WallpaperManager.getInstance(c).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
-            light = wc != null && (wc.getColorHints() & android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0;
-        } catch (RuntimeException e) { CrashLog.quiet(e); }
+            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                android.app.WallpaperColors wc = android.app.WallpaperManager.getInstance(c)
+                        .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
+                if (wc != null) {
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        light = (wc.getColorHints() & android.app.WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0;
+                    } else {
+                        light = isLight(wc.getPrimaryColor().toArgb());
+                    }
+                }
+            }
+        } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         wallLight = light;
         return light;
     }
 
-    public static synchronized void resetWallpaper() { wallLight = null; }
+    public static void resetWallpaper() { wallLight = null; }
 
-    /** Colour for text drawn on the home screen. */
-    public static int onHome(Context c) { return wallpaperIsLight(c) ? 0xFF000000 : 0xFFFFFFFF; }
+    /** Colour for text drawn directly on the wallpaper (home labels, feed header…), following the wallpaper. */
+    public static int onWallpaper(Context c) { return wallpaperIsLight(c) ? 0xFF111111 : 0xFFFFFFFF; }
 
-    // ------------------------------------------------------------------ surfaces
-
-    /** A flat patch of colour. */
-    public static Drawable fill(int color) { return new ColorDrawable(color); }
-
-    /** A flat patch that lights up when pressed (0 = the page shows through). */
-    public static Drawable press(int color) {
-        return new RippleDrawable(ColorStateList.valueOf(PRESS), color == 0 ? null : new ColorDrawable(color), new ColorDrawable(0xFFFFFFFF));
+    /** Text colour for the feed's own text (greeting, quote…), matching its background setting. */
+    public static int feedFg(Context c) {
+        String bg = Prefs.feedBg(c);
+        if ("white".equals(bg)) return 0xFF111111;
+        if ("color".equals(bg) || "you".equals(bg)) return isLight(Prefs.feedColor(c)) ? 0xFF111111 : 0xFFFFFFFF;
+        return onWallpaper(c);
     }
 
-    static final int TOP = 1, BOTTOM = 2, ALL = 15;
-
-    /** A flat patch with hairlines on the given edges. */
-    public static final class Edge extends Drawable {
-        private final Paint fill = new Paint(), line = new Paint();
-        private final int edges, w, inset;
-        Edge(int color, int lineColor, int width, int edges, int inset) {
-            fill.setColor(color);
-            line.setColor(lineColor);
-            w = width;
-            this.edges = edges;
-            this.inset = inset;
-        }
-        @Override public void draw(Canvas c) {
-            android.graphics.Rect b = getBounds();
-            if (fill.getAlpha() != 0) c.drawRect(b, fill);
-            if ((edges & TOP) != 0) c.drawRect(b.left + inset, b.top, b.right - inset, b.top + w, line);
-            if ((edges & BOTTOM) != 0) c.drawRect(b.left + inset, b.bottom - w, b.right - inset, b.bottom, line);
-            if (edges == ALL) {
-                c.drawRect(b.left, b.top, b.left + w, b.bottom, line);
-                c.drawRect(b.right - w, b.top, b.right, b.bottom, line);
-            }
-        }
-        @Override public void setAlpha(int a) { line.setAlpha(a); }
-        @Override public void setColorFilter(android.graphics.ColorFilter f) { line.setColorFilter(f); }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    public static int feedShadow(Context c) {
+        return "dark".equals(Prefs.feedBg(c)) ? onWallpaperShadow(c) : 0x00000000;
     }
 
-    public static Drawable edge(Context c, int color, int edges) { return new Edge(color, BLACK.divider, hair(c), edges, 0); }
+    /** Matching soft shadow for that text. */
+    public static int onWallpaperShadow(Context c) { return wallpaperIsLight(c) ? 0x55FFFFFF : 0x99000000; }
 
-    /** A pressable patch with hairlines. */
-    public static Drawable pressEdge(Context c, int color, int edges) {
-        return new RippleDrawable(ColorStateList.valueOf(PRESS), edge(c, color, edges), new ColorDrawable(0xFFFFFFFF));
+    public static int mix(int a, int b, float t) {
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF, br = (b >> 16) & 0xFF, bgc = (b >> 8) & 0xFF, bb = b & 0xFF;
+        return 0xFF000000 | (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bgc - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
     }
 
-    /** The mark under the open tab: a short white line. */
-    public static Drawable tabMark(Context c) { return new Edge(0, BLACK.accent, dp(c, 2), BOTTOM, 0); }
+    // ------------------------------------------------------------------ Material 3 Expressive surfaces
 
-    public static View line(Context c) {
-        View v = new View(c);
-        v.setBackgroundColor(BLACK.divider);
-        v.setLayoutParams(new LinearLayout.LayoutParams(-1, hair(c)));
-        return v;
+    private static int sys(Context c, int res, int fallback) {
+        try { return c.getColor(res); } catch (Throwable t) { return fallback; }
     }
 
-    // ------------------------------------------------------------------ type
+    /** Corner radius: cards are large and rounded (28dp), controls (buttons, tabs, search) are full pills. */
+    public static float radius(Context c, boolean control, float ignored) { return dp(c, control ? 100 : 28); }
 
-    static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    static final Typeface LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
+    /** A solid tonal surface with rounded corners (M3: no outlines, no shadows needed). */
+    public static final class Surface extends GradientDrawable {
+        public Surface(int color, float radiusPx) { setColor(color); setCornerRadius(radiusPx); }
+    }
+
+    public static Drawable surface(Context c, int color, float radiusPx) { return new Surface(color, radiusPx); }
+
+    /** A card: surface container, 28dp corners. */
+    public static Drawable layer(Context c, int color, float ignored) { return surface(c, color, dp(c, 28)); }
+
+    /** Same, pressable. */
+    public static Drawable layerPress(Context c, int color, float ignored) {
+        return new RippleDrawable(ColorStateList.valueOf(palette(c).press), layer(c, color, 0), round(0xFFFFFFFF, dp(c, 28)));
+    }
+
+    /** The selected tab: a tonal accent pill that springs (and stretches) between tabs. */
+    public static Drawable tabBubble(Context c) { return round(palette(c).accent, dp(c, 100)); }
+
+    /** Search field / control: a full pill in the high surface container. */
+    public static Drawable searchBox(Context c) { return control(c, 0, 0); }
+
+    public static Drawable control(Context c, int ignoredColor, float ignored) { return surface(c, palette(c).surfaceAlt, dp(c, 100)); }
+
+    // vivid icon colours for settings rows: green, blue, purple, orange, red
+    private static final int[] TONES = {0xFF30D158, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF9F0A, 0xFFFF453A};
+
+    /** A colour for an icon, picked from what the icon shows. */
+    public static int tone(Context c, int res) {
+        String n;
+        try { n = c.getResources().getResourceEntryName(res); } catch (Exception e) { n = ""; }
+        int f;
+        if (n.matches(".*(block|close|delete|bug|danger|hide|fire|deny|ban|reset).*")) f = 4;
+        else if (n.matches(".*(lock|key|privacy|eye|finger|palette|layers|wallpaper).*")) f = 2;
+        else if (n.matches(".*(globe|wifi|dns|net|cloud|link|web|feed|search|shortcut).*")) f = 1;
+        else if (n.matches(".*(batt|bolt|warn|bell|clock|history|time|motion|gesture|refresh|backup).*")) f = 3;
+        else if (n.matches(".*(shield|check|scan|safe|home|apps|dock|widgets|folder|resize).*")) f = 0;
+        else f = Math.floorMod(n.hashCode(), 5); // (abs() of MIN_VALUE stays negative)
+        return TONES[f];
+    }
+
+    /** Rounded-square icon tile in its colour with a white symbol (settings rows). */
+    public static android.widget.FrameLayout badge(Context c, int res, int sizeDp) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
+        f.setBackground(round(tone(c, res), dp(c, sizeDp * 0.28f)));
+        int s = Math.round(sizeDp * 0.56f);
+        ImageView iv = new ImageView(c);
+        iv.setImageDrawable(tinted(c, res, 0xFFFFFFFF));
+        f.addView(iv, new android.widget.FrameLayout.LayoutParams(dp(c, s), dp(c, s), Gravity.CENTER));
+        return f;
+    }
+
+    /** Switch colours (M3): accent track when on, surface track with an outline-coloured knob when off. */
+    public static void tintSwitch(Context c, android.widget.Switch s) {
+        Palette p = palette(c);
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(st, new int[]{p.night ? p.onAccentBox : 0xFFFFFFFF, p.subtext}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{p.accent, p.surfaceAlt}));
+        s.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
+    }
+
+    public static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
+
+    public static GradientDrawable round(int color, float radiusPx) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(radiusPx);
+        return g;
+    }
+
+    /** Pressable background with individual corner radii (top-left, top-right, bottom-right, bottom-left). */
+    public static Drawable pressable(Context c, int color, float tl, float tr, float br, float bl) {
+        float[] r = new float[]{tl, tl, tr, tr, br, br, bl, bl};
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadii(r);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(0xFFFFFFFF);
+        mask.setCornerRadii(r);
+        return new RippleDrawable(ColorStateList.valueOf(0x22888888), bg, mask);
+    }
+
+    public static Drawable pressable(Context c, int color, float radiusPx) {
+        return new RippleDrawable(ColorStateList.valueOf(0x33888888), round(color, radiusPx), round(0xFFFFFFFF, radiusPx));
+    }
 
     public static TextView text(Context c, CharSequence s, float sp, int color) {
         TextView t = new TextView(c);
@@ -195,37 +360,13 @@ public final class Ui {
         return t;
     }
 
-    /** A page's name: large and light. */
-    public static TextView title(Context c, CharSequence s) {
-        TextView t = text(c, s, 36, BLACK.text);
-        t.setTypeface(LIGHT);
-        t.setLetterSpacing(-0.02f);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        return t;
-    }
-
-    /** The small grey line that names a section. */
-    public static TextView label(Context c, CharSequence s) {
-        TextView t = text(c, s, 13, BLACK.subtext);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        return t;
-    }
-
-    // ------------------------------------------------------------------ controls
-
-    /** A button: white with black text for the main action, a hairline box for the others. */
-    public static TextView button(Context c, String label, boolean primary) {
-        TextView t = text(c, label, 14, primary ? BLACK.onAccent : BLACK.text);
-        t.setTypeface(MEDIUM);
+    public static TextView button(Context c, String label, int bg, int fg) {
+        TextView t = text(c, label, 15, fg);
         t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setMinHeight(dp(c, 44));
-        t.setPadding(dp(c, 20), 0, dp(c, 20), 0);
-        t.setBackground(primary ? new RippleDrawable(ColorStateList.valueOf(0x33000000), new ColorDrawable(BLACK.accent), null)
-                : new RippleDrawable(ColorStateList.valueOf(PRESS), new Edge(0, 0xFF4A4A4A, hair(c), ALL, 0), new ColorDrawable(0xFFFFFFFF)));
+        t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        int p = dp(c, 12);
+        t.setPadding(p + p / 2, p - 2, p + p / 2, p - 2);
+        t.setBackground(pressable(c, bg, dp(c, 100)));
         t.setClickable(true);
         return t;
     }
@@ -234,9 +375,9 @@ public final class Ui {
         ImageView iv = new ImageView(c);
         iv.setImageResource(res);
         iv.setImageTintList(ColorStateList.valueOf(tint));
-        int p = dp(c, 11);
+        int p = dp(c, 9);
         iv.setPadding(p, p, p, p);
-        iv.setBackground(new RippleDrawable(ColorStateList.valueOf(PRESS), null, null));
+        iv.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33888888), null, null));
         iv.setOnClickListener(l);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
         return iv;
@@ -248,171 +389,139 @@ public final class Ui {
         return d;
     }
 
-    /** White when on, dim when off: a small flat track with a dot. */
-    public static void tintSwitch(android.widget.Switch s) {
-        Context c = s.getContext();
-        s.setThumbDrawable(new Knob(dp(c, 22), dp(c, 22), dp(c, 5), BLACK.onAccent, BLACK.subtext));
-        s.setTrackDrawable(new Knob(dp(c, 42), dp(c, 22), 0, BLACK.accent, 0xFF2A2A2A));
-        s.setThumbTintList(null);
-        s.setTrackTintList(null);
-        s.setSwitchMinWidth(dp(c, 42));
-        s.setBackground(null);
-    }
-
-    /** A round-ended shape with one colour when checked and another when not. */
-    private static final class Knob extends Drawable {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int w, h, inset, on, off;
-        Knob(int w, int h, int inset, int on, int off) { this.w = w; this.h = h; this.inset = inset; this.on = on; this.off = off; p.setColor(off); }
-        @Override public boolean isStateful() { return true; }
-        @Override protected boolean onStateChange(int[] state) {
-            int col = off;
-            for (int x : state) if (x == android.R.attr.state_checked) col = on;
-            if (col == p.getColor()) return false;
-            p.setColor(col);
-            invalidateSelf();
-            return true;
-        }
-        @Override public int getIntrinsicWidth() { return w; }
-        @Override public int getIntrinsicHeight() { return h; }
-        @Override public void draw(Canvas c) {
-            android.graphics.Rect b = getBounds();
-            float r = (b.height() - 2f * inset) / 2f;
-            c.drawRoundRect(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset, r, r, p);
-        }
-        @Override public void setAlpha(int a) { p.setAlpha(a); }
-        @Override public void setColorFilter(android.graphics.ColorFilter f) { p.setColorFilter(f); }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-    }
-
-    /** A bare text field: white text on black, no box. */
-    public static EditText field(Context c) {
-        EditText e = new EditText(c);
-        e.setTextColor(BLACK.text);
-        e.setHintTextColor(BLACK.subtext);
-        e.setHighlightColor(0x55FFFFFF);
-        e.setBackground(null);
-        tintCursor(c, e);
+    /** Text fields made with the launcher's context would inherit its dark theme (white text) even inside a
+     *  light dialog. This gives them the palette's readable colours: near-black on light, white on dark. */
+    public static EditText tintField(Context c, EditText e) {
+        Palette p = palette(c);
+        e.setTextColor(p.text);
+        e.setHintTextColor(p.subtext);
+        // only tint the old underline: a pill background must keep its own colour (tinting it made search boxes a dark accent blob)
+        e.setBackgroundTintList(e.getBackground() instanceof GradientDrawable || e.getBackground() == null ? null : ColorStateList.valueOf(p.accent));
+        e.setHighlightColor(alpha(p.accent, 0x55));
         return e;
     }
 
-    /** A one-line field with a hairline under it. */
-    public static EditText lineField(Context c) {
-        EditText e = field(c);
+    public static void styleField(Context c, EditText e, Palette p) {
+        e.setTextColor(p.text);
+        e.setHintTextColor(p.subtext);
+        e.setBackgroundTintList(null);
+        e.setBackground(control(c, 0, 0));
+        int h = dp(c, 16);
+        e.setPadding(h, dp(c, 10), h, dp(c, 10));
         e.setSingleLine(true);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        e.setBackground(new Edge(0, 0xFF4A4A4A, hair(c), BOTTOM, 0));
-        e.setPadding(0, dp(c, 10), 0, dp(c, 10));
-        return e;
     }
 
-    private static void tintCursor(Context c, EditText e) {
-        android.graphics.drawable.ShapeDrawable cur = new android.graphics.drawable.ShapeDrawable();
-        cur.setIntrinsicWidth(dp(c, 2));
-        cur.getPaint().setColor(BLACK.text);
-        e.setTextCursorDrawable(cur);
+    public static void roundCorners(View v, final float radius) {
+        v.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius);
+            }
+        });
+        v.setClipToOutline(true);
     }
 
-    // ------------------------------------------------------------------ sheets (every dialog)
-
-    /** Every dialog is a full-width sheet that rises from the bottom edge. */
     public static AlertDialog.Builder dialog(final Context c) {
-        return new AlertDialog.Builder(c, R.style.Theme_Canopy_Sheet) {
+        int theme = night(c) ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert;
+        return new AlertDialog.Builder(c, theme) {
             @Override public AlertDialog create() {
                 final AlertDialog d = super.create();
                 Window w = d.getWindow();
                 if (w != null) {
-                    w.setBackgroundDrawable(edge(c, BLACK.raised, TOP));
-                    w.setGravity(Gravity.BOTTOM);
-                    w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE); // rises above the keyboard
-                    w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    w.setDimAmount(0.6f);
+                    Palette p = palette(c);
+                    w.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(surface(c, p.thick, dp(c, 28)), dp(c, 22), 0, dp(c, 22), 0));
+                    w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                    w.setDimAmount(0.4f);
                     w.setWindowAnimations(0);
-                    w.setNavigationBarColor(BLACK.raised);
                 }
-                d.setOnShowListener(new DialogInterface.OnShowListener() {
-                    @Override public void onShow(DialogInterface di) { dress(c, d); }
+                d.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+                    @Override public void onShow(android.content.DialogInterface di) { m3Dialog(c, d); }
                 });
                 return d;
             }
         };
     }
 
-    private static View part(AlertDialog d, String id) {
-        int i = d.getContext().getResources().getIdentifier(id, "id", "android");
-        return i == 0 ? null : d.findViewById(i);
+    /** Material 3 Expressive dialog: springs in, large title, pill buttons side by side. */
+    private static void m3Dialog(Context c, AlertDialog d) {
+        try {
+            Palette p = palette(c);
+            Window w = d.getWindow();
+            if (w == null) return;
+            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            View content = w.getDecorView();
+            content.setScaleX(0.8f); content.setScaleY(0.8f); content.setAlpha(0f);
+            content.animate().scaleX(1f).scaleY(1f).setDuration(Anim.dur(c, 500)).setInterpolator(Anim.SPRING).start();
+            content.animate().alpha(1f).setDuration(Anim.dur(c, 160)).start();
+            int tid = c.getResources().getIdentifier("alertTitle", "id", "android");
+            View titleRaw = tid != 0 ? d.findViewById(tid) : null;
+            TextView title = titleRaw instanceof TextView ? (TextView) titleRaw : null;
+            if (title != null) {
+                title.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
+                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+                title.setTextColor(p.text);
+                title.setSingleLine(false);
+            }
+            View msgRaw = d.findViewById(android.R.id.message);
+            TextView msg = msgRaw instanceof TextView ? (TextView) msgRaw : null;
+            if (msg != null) { msg.setTextColor(p.text); msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15); msg.setLineSpacing(0, 1.15f); }
+            android.widget.ListView lv = d.getListView();
+            if (lv != null) { lv.setDivider(null); lv.setSelector(round(p.press, dp(c, 16))); }
+            android.widget.LinearLayout bar = new android.widget.LinearLayout(c);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding(dp(c, 18), dp(c, 6), dp(c, 18), dp(c, 18));
+            View nativeBar = null;
+            for (int which : new int[]{android.content.DialogInterface.BUTTON_NEGATIVE, android.content.DialogInterface.BUTTON_NEUTRAL, android.content.DialogInterface.BUTTON_POSITIVE}) {
+                final android.widget.Button nb = d.getButton(which);
+                if (nb == null) continue;
+                if (nativeBar == null && nb.getParent() instanceof View) nativeBar = (View) nb.getParent();
+                if (nb.getVisibility() != View.VISIBLE || android.text.TextUtils.isEmpty(nb.getText())) continue;
+                TextView ours = pillButton(c, String.valueOf(nb.getText()), which == android.content.DialogInterface.BUTTON_POSITIVE);
+                ours.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { nb.performClick(); } });
+                android.widget.LinearLayout.LayoutParams blp = new android.widget.LinearLayout.LayoutParams(0, dp(c, 46), 1);
+                blp.setMargins(bar.getChildCount() == 0 ? 0 : dp(c, 10), 0, 0, 0);
+                bar.addView(ours, blp);
+            }
+            if (bar.getChildCount() > 0 && nativeBar != null) {
+                Object panelRaw = nativeBar.getParent();
+                View panel = panelRaw instanceof View ? (View) panelRaw : null; // (checked, not assumed)
+                int pid = c.getResources().getIdentifier("parentPanel", "id", "android");
+                View parentRaw = pid != 0 ? d.findViewById(pid) : null;
+                android.view.ViewGroup parent = parentRaw instanceof android.view.ViewGroup ? (android.view.ViewGroup) parentRaw : null;
+                if (parent != null) {
+                    (panel != null && panel.getParent() == parent ? panel : nativeBar).setVisibility(View.GONE);
+                    android.widget.LinearLayout.LayoutParams bl = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                    bl.topMargin = dp(c, 12);
+                    parent.addView(bar, bl);
+                }
+            }
+        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
 
-    private static void dress(Context c, AlertDialog d) {
-        Window w = d.getWindow();
-        if (w == null) return;
-        View sheet = w.getDecorView();
-        sheet.setTranslationY(dp(c, 60));
-        sheet.setAlpha(0f);
-        sheet.animate().translationY(0).alpha(1f).setDuration(Anim.dur(c, 260)).setInterpolator(Anim.OUT).start();
-        View title = part(d, "alertTitle");
-        if (title instanceof TextView) {
-            TextView t = (TextView) title;
-            t.setTypeface(LIGHT);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-            t.setTextColor(BLACK.text);
-            t.setSingleLine(false);
-        }
-        View body = d.findViewById(android.R.id.message);
-        if (body instanceof TextView) {
-            TextView msg = (TextView) body;
-            msg.setTextColor(0xFFC4C4C4);
-            msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            msg.setLineSpacing(0, 1.2f);
-        }
-        if (d.getListView() != null) {
-            d.getListView().setDivider(null);
-            d.getListView().setSelector(press(0));
-        }
-        dressButtons(c, d);
+    /** Pill button: filled accent (primary) or tonal (secondary). */
+    public static TextView pillButton(Context c, String label, boolean primary) {
+        Palette p = palette(c);
+        TextView b = text(c, label, 15, p.text);
+        b.setGravity(Gravity.CENTER);
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        b.setPadding(dp(c, 10), 0, dp(c, 10), 0);
+        b.setMinHeight(dp(c, 44));
+        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        Drawable g;
+        if (primary) { g = round(p.accent, dp(c, 100)); b.setTextColor(p.onAccent); }
+        else { g = round(p.accentBox, dp(c, 100)); b.setTextColor(p.onAccentBox); }
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(p.press), g, round(0xFFFFFFFF, dp(c, 100))));
+        b.setClickable(true);
+        return b;
     }
 
-    /** The dialog's own buttons are swapped for ours, side by side and as wide as the sheet. */
-    private static void dressButtons(Context c, AlertDialog d) {
-        LinearLayout bar = new LinearLayout(c);
-        bar.setPadding(dp(c, SIDE), dp(c, 12), dp(c, SIDE), dp(c, 20));
-        View nativeBar = null;
-        for (int which : new int[]{DialogInterface.BUTTON_NEUTRAL, DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE}) {
-            final android.widget.Button nb = d.getButton(which);
-            if (nb == null) continue;
-            if (nativeBar == null && nb.getParent() instanceof View) nativeBar = (View) nb.getParent();
-            if (nb.getVisibility() != View.VISIBLE || TextUtils.isEmpty(nb.getText())) continue;
-            TextView b = button(c, String.valueOf(nb.getText()), which == DialogInterface.BUTTON_POSITIVE);
-            b.setPadding(dp(c, 6), 0, dp(c, 6), 0);
-            b.setOnClickListener(clicks(nb));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, 48), 1);
-            if (bar.getChildCount() > 0) lp.leftMargin = dp(c, 10);
-            bar.addView(b, lp);
-        }
-        View parent = part(d, "parentPanel");
-        if (bar.getChildCount() == 0 || nativeBar == null || !(parent instanceof ViewGroup)) return;
-        Object panel = nativeBar.getParent();
-        (panel instanceof View && ((View) panel).getParent() == parent ? (View) panel : nativeBar).setVisibility(View.GONE);
-        ((ViewGroup) parent).addView(bar, new LinearLayout.LayoutParams(-1, -2));
+    public static void toast(Context c, CharSequence s) {
+        Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_SHORT).show();
     }
 
-    private static View.OnClickListener clicks(final View target) {
-        return new View.OnClickListener() { @Override public void onClick(View v) { target.performClick(); } };
-    }
-
-    /** A text field inside a sheet, on the page margin. */
-    public static View inSheet(Context c, View field) {
-        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
-        f.setPadding(dp(c, SIDE), dp(c, 8), dp(c, SIDE), dp(c, 8));
-        f.addView(field);
-        return f;
-    }
-
-    public static void toast(Context c, CharSequence s) { Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_SHORT).show(); }
-
-    // ------------------------------------------------------------------ window
-
-    /** Targeting Android 16+ turns Activity.onBackPressed() off: route back to it again. */
+    /** Edge-to-edge, transparent system bars (home screen). */
+    @SuppressWarnings("deprecation")
+    /** Targeting Android 16+ turns Activity.onBackPressed() off (back goes to the system, which sent the launcher away and left its web tabs blank): route back to it again. */
     public static void keepBack(final android.app.Activity a) {
         if (android.os.Build.VERSION.SDK_INT < 33) return;
         a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -425,6 +534,17 @@ public final class Ui {
         w.setNavigationBarColor(Color.TRANSPARENT);
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    /** Solid system bars matching the palette (settings and library pages). */
+    @SuppressWarnings("deprecation")
+    public static void solidBars(Window w, Palette p) {
+        w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        w.setStatusBarColor(p.bg);
+        w.setNavigationBarColor(p.bg);
+        int flags = 0;
+        if (!p.night) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        w.getDecorView().setSystemUiVisibility(flags);
     }
 
     /**

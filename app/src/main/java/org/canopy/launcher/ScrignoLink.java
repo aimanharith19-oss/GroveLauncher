@@ -31,7 +31,11 @@ final class ScrignoLink {
 
     static synchronized boolean on(Context c) {
         if (BASE == Uri.EMPTY && android.os.SystemClock.uptimeMillis() - lookedAt > 30000L) find(c);
-        return BASE != Uri.EMPTY && Ui.groveProvider(c, BASE.getAuthority(), PKG); // only the real Scrigno gets your notes
+        if (BASE == Uri.EMPTY) return false;
+        if (Ui.groveProvider(c, BASE.getAuthority(), PKG)) return true; // only the real Scrigno gets your notes
+        BASE = Uri.EMPTY; // removed, or its address changed with an update: look again next time
+        observing = false;
+        return false;
     }
 
     /** Finds Scrigno's notes provider and note editor (looked up, so it keeps working if Scrigno moves them). */
@@ -119,7 +123,7 @@ final class ScrignoLink {
             Boolean ln = LAST_NOTIFY.get(n.key);
             if (ln == null || ln != n.notify) v.put("notify", n.notify ? 1 : 0);
             if (v.size() == 0) continue;
-            try { c.getContentResolver().update(Uri.withAppendedPath(NOTES, n.key), v, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+            try { c.getContentResolver().update(Uri.withAppendedPath(NOTES, n.key), v, null, null); } catch (RuntimeException e) { CrashLog.quiet(e); continue; } // not saved: tried again with the next edit
             LAST_TEXT.put(n.key, n.text);
             LAST_NOTIFY.put(n.key, n.notify);
         }
@@ -217,24 +221,31 @@ final class ScrignoLink {
 
     // ------------------------------------------------------------------ one-time move of the launcher's own notes and tasks
 
+    private static boolean triedMove;
     private static void migrate(Context c) {
         android.content.SharedPreferences sp = c.getSharedPreferences("notes", Context.MODE_PRIVATE);
         if (sp.getBoolean("moved_to_scrigno", false)) return;
-        sp.edit().putBoolean("moved_to_scrigno", true).apply();
-        for (Notes.Note n : Notes.local(c)) if (!n.text.trim().isEmpty()) add(c, n);
+        if (triedMove) return; // Scrigno didn't take them this time: tried again when Canopy restarts
+        triedMove = true;
+        for (Notes.Note n : Notes.local(c)) if (!n.text.trim().isEmpty()) {
+            add(c, n);
+            if (n.key == null) { CrashLog.quiet(new IllegalStateException("Scrigno didn't take a note: all stay in Canopy")); return; }
+            Notes.forgetLocal(c, n); // one by one: a note only leaves Canopy once Scrigno has it
+        }
         Notes.cancelLocal(c);
-        sp.edit().putString("list", "[]").apply();
         android.content.SharedPreferences gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         try {
             org.json.JSONArray a = new org.json.JSONArray(gp.getString("tasks", "[]"));
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
+            while (a.length() > 0) {
+                JSONObject o = a.getJSONObject(0);
                 ContentValues v = new ContentValues();
                 v.put("title", o.optString("t"));
                 v.put("done", o.optBoolean("d") ? 1 : 0);
-                c.getContentResolver().insert(TASKS, v);
+                if (c.getContentResolver().insert(TASKS, v) == null) throw new IllegalStateException("Scrigno didn't take a task: the rest stay in Canopy");
+                a.remove(0);
+                gp.edit().putString("tasks", a.toString()).apply();
             }
-        } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
-        gp.edit().putString("tasks", "[]").apply();
+        } catch (org.json.JSONException | RuntimeException e) { CrashLog.quiet(e); return; }
+        sp.edit().putBoolean("moved_to_scrigno", true).apply();
     }
 }

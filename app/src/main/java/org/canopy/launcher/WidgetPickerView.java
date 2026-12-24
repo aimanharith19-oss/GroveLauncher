@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -63,7 +64,7 @@ public final class WidgetPickerView extends FrameLayout {
         this.cb = cb;
         this.cell = cellSize;
         pal = Ui.palette(c);
-        setBackgroundColor(pal.bg);
+        setBackgroundColor(Ui.alpha(pal.bg, 0xF5));
         setClickable(true);
 
         LinearLayout col = new LinearLayout(c);
@@ -76,26 +77,27 @@ public final class WidgetPickerView extends FrameLayout {
         bar.addView(Ui.iconButton(c, R.drawable.ic_back, pal.text, new OnClickListener() {
             @Override public void onClick(View v) { close(); }
         }), new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
+        TextView t = Ui.text(c, title, 22, pal.text);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        bar.addView(t);
         col.addView(bar);
-        TextView t = Ui.title(c, title);
-        int side = Ui.side(c);
-        t.setPadding(side, Ui.dp(c, 8), side, Ui.dp(c, 12));
-        col.addView(t);
 
-        search = Ui.field(c);
-        search.setSingleLine(true);
-        search.setTextSize(17);
-        search.setPadding(side, 0, side, 0);
-        search.setBackground(Ui.edge(c, 0, Ui.TOP | Ui.BOTTOM));
-        search.setHint("Search");
-        col.addView(search, new LinearLayout.LayoutParams(-1, Ui.dp(c, 56)));
+        search = new EditText(c);
+
+        Ui.tintField(c, search);
+        search.setHint("Search widgets");
+        Ui.styleField(c, search, pal);
+        search.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(c, R.drawable.ic_search, pal.subtext), null, null, null);
+        search.setCompoundDrawablePadding(Ui.dp(c, 10));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 48));
+        slp.setMargins(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 8));
+        col.addView(search, slp);
 
         ScrollView scroll = new ScrollView(c);
         scroll.setClipToPadding(false);
-        scroll.setVerticalScrollBarEnabled(false);
         list = new LinearLayout(c);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(0, 0, 0, Ui.dp(c, 32));
+        list.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 10), Ui.dp(c, 32));
         scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         // Like the app drawer: the list runs under the navigation bar instead of stopping above it.
@@ -110,7 +112,7 @@ public final class WidgetPickerView extends FrameLayout {
             @Override public void afterTextChanged(Editable s) { render(); }
         });
         render();
-        Anim.rise(col);
+        Anim.popIn(col);
     }
 
     private void load(Context c) {
@@ -154,13 +156,15 @@ public final class WidgetPickerView extends FrameLayout {
 
             LinearLayout card = new LinearLayout(c);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.edge(c, 0, Ui.BOTTOM));
+            card.setBackground(Ui.layer(c, pal.surface, 0));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+            clp.topMargin = Ui.dp(c, 8);
 
             LinearLayout head = new LinearLayout(c);
             head.setGravity(Gravity.CENTER_VERTICAL);
-            int side = Ui.side(c), p = Ui.dp(c, 16);
-            head.setPadding(side, p, side, p);
-            head.setBackground(Ui.press(0));
+            int p = Ui.dp(c, 14);
+            head.setPadding(p, p, p, p);
+            head.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 18)));
             ImageView iv = new ImageView(c);
             iv.setImageDrawable(g.icon);
             head.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 36), Ui.dp(c, 36)));
@@ -168,9 +172,14 @@ public final class WidgetPickerView extends FrameLayout {
             tt.setOrientation(LinearLayout.VERTICAL);
             tt.setPadding(Ui.dp(c, 14), 0, 0, 0);
             TextView name = Ui.text(c, g.name, 16, pal.text);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
             tt.addView(name);
+            tt.addView(Ui.text(c, match.size() + (match.size() == 1 ? " widget" : " widgets"), 12, pal.subtext));
             head.addView(tt, new LinearLayout.LayoutParams(0, -2, 1));
-            head.addView(Ui.text(c, String.valueOf(match.size()), 15, pal.subtext));
+            ImageView chev = new ImageView(c);
+            chev.setImageDrawable(Ui.tinted(c, R.drawable.ic_expand, pal.subtext));
+            chev.setRotation(open ? 0 : 180);
+            head.addView(chev, new LinearLayout.LayoutParams(Ui.dp(c, 24), Ui.dp(c, 24)));
             head.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
                     expanded = g.pkg.equals(expanded) ? null : g.pkg;
@@ -183,14 +192,15 @@ public final class WidgetPickerView extends FrameLayout {
                 HorizontalScrollView hs = new HorizontalScrollView(c);
                 hs.setHorizontalScrollBarEnabled(false);
                 LinearLayout row = new LinearLayout(c);
-                row.setPadding(side - Ui.dp(c, 8), 0, side, Ui.dp(c, 20));
+                row.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 10), Ui.dp(c, 14));
                 int density = getResources().getDisplayMetrics().densityDpi;
+                int idx = 0;
                 for (final AppWidgetProviderInfo info : match) {
                     LinearLayout w = new LinearLayout(c);
                     w.setOrientation(LinearLayout.VERTICAL);
                     w.setGravity(Gravity.CENTER_HORIZONTAL);
                     w.setPadding(Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8));
-                    w.setBackground(Ui.press(0));
+                    w.setBackground(Ui.pressable(c, pal.surfaceAlt, Ui.dp(c, 16)));
                     ImageView prev = new ImageView(c);
                     prev.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     Drawable d = null;
@@ -216,15 +226,17 @@ public final class WidgetPickerView extends FrameLayout {
                     LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-2, -2);
                     wlp.rightMargin = Ui.dp(c, 8);
                     row.addView(w, wlp);
+                    Anim.stagger(w, idx++);
                 }
                 hs.addView(row);
                 card.addView(hs);
             }
-            list.addView(card, new LinearLayout.LayoutParams(-1, -2));
+            list.addView(card, clp);
         }
         if (shown == 0) {
             TextView none = Ui.text(c, q.isEmpty() ? "No widgets installed" : "No widgets match “" + q + "”", 14, pal.subtext);
-            none.setPadding(Ui.side(c), Ui.dp(c, 32), Ui.side(c), 0);
+            none.setGravity(Gravity.CENTER);
+            none.setPadding(0, Ui.dp(c, 40), 0, 0);
             list.addView(none);
         }
     }

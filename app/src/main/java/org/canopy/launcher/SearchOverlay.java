@@ -13,6 +13,7 @@ import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.database.Cursor;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -101,7 +102,6 @@ public final class SearchOverlay extends FrameLayout {
         this.onClose = onClose;
         field = external;
         resultsScroll = new ScrollView(c);
-        resultsScroll.setVerticalScrollBarEnabled(false);
         resultsScroll.setClipToPadding(false);
         resultsScroll.setOverScrollMode(OVER_SCROLL_NEVER);
         results = new LinearLayout(c);
@@ -116,7 +116,7 @@ public final class SearchOverlay extends FrameLayout {
 
     public void setBottomInset(int px) { results.setPadding(sidePx, 0, sidePx, px + Ui.dp(getContext(), 24)); }
 
-    /** Results start below a bar (the drawer's search line) and scroll underneath it. */
+    /** Results start below a floating bar (the drawer's acrylic search bar) and scroll underneath it. */
     public void setTopInset(int top, int side) {
         sidePx = side;
         resultsScroll.setPadding(0, top, 0, 0);
@@ -141,7 +141,7 @@ public final class SearchOverlay extends FrameLayout {
         launcher = c;
         embedded = false;
         pal = Ui.palette(c);
-        setBackgroundColor(pal.bg);
+        setBackgroundColor(Ui.alpha(pal.bg, 0xF5));
         setClickable(true);
 
         LinearLayout col = new LinearLayout(c);
@@ -151,27 +151,33 @@ public final class SearchOverlay extends FrameLayout {
 
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.edge(c, 0, Ui.BOTTOM));
-        bar.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 8), 0);
+        bar.setBackground(Ui.searchBox(c));
+        bar.setElevation(Ui.dp(c, 3));
         bar.addView(Ui.iconButton(c, R.drawable.ic_back, pal.text, new OnClickListener() {
             @Override public void onClick(View v) { close(); }
         }), new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
-        field = Ui.field(c);
-        field.setHint("Search");
+        field = new EditText(c);
+        Ui.tintField(c, field);
+        field.setHint("Search apps, contacts, settings, web…");
+        field.setTextColor(pal.text);
+        field.setHintTextColor(pal.subtext);
+        field.setBackground(null);
         field.setSingleLine(true);
-        field.setTextSize(20);
+        field.setTextSize(17);
         field.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        bar.addView(field, new LinearLayout.LayoutParams(0, Ui.dp(c, 64), 1));
+        bar.addView(field, new LinearLayout.LayoutParams(0, Ui.dp(c, 56), 1));
         bar.addView(Ui.iconButton(c, R.drawable.ic_close, pal.subtext, new OnClickListener() {
             @Override public void onClick(View v) { if (field.length() > 0) field.setText(""); else close(); }
         }), new LinearLayout.LayoutParams(Ui.dp(c, 48), Ui.dp(c, 48)));
-        col.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+        blp.setMargins(Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 8));
+        col.addView(bar, blp);
 
-        // search the same words elsewhere
+        // Search-on chips (like Nova's provider row)
         HorizontalScrollView hs = new HorizontalScrollView(c);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(c);
-        chips.setPadding(Ui.side(c) - Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), 0);
+        chips.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 14), Ui.dp(c, 4));
         chips.addView(chip(engineName(), "web"));
         chips.addView(chip("YouTube", "youtube"));
         chips.addView(chip("YouTube Music", "ytmusic"));
@@ -182,10 +188,9 @@ public final class SearchOverlay extends FrameLayout {
 
         ScrollView scroll = new ScrollView(c);
         resultsScroll = scroll;
-        scroll.setVerticalScrollBarEnabled(false);
         results = new LinearLayout(c);
         results.setOrientation(LinearLayout.VERTICAL);
-        results.setPadding(0, 0, 0, Ui.dp(c, 40));
+        results.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), Ui.dp(c, 40));
         scroll.addView(results);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         loadAppShortcuts();
@@ -215,7 +220,7 @@ public final class SearchOverlay extends FrameLayout {
             @Override public void afterTextChanged(Editable s) { loadAppShortcuts(); }
         });
         render();
-        Anim.rise(col);
+        Anim.popIn(col);
         field.requestFocus();
         postDelayed(new Runnable() {
             @Override public void run() {
@@ -228,10 +233,13 @@ public final class SearchOverlay extends FrameLayout {
     private String query() { return field.getText().toString().trim(); }
 
     private TextView chip(String label, final String provider) {
-        TextView t = Ui.text(getContext(), label, 14, pal.subtext);
-        t.setPadding(Ui.dp(getContext(), 12), Ui.dp(getContext(), 12), Ui.dp(getContext(), 12), Ui.dp(getContext(), 12));
-        t.setBackground(Ui.press(0));
+        TextView t = Ui.text(getContext(), label, 13, pal.text);
+        t.setPadding(Ui.dp(getContext(), 14), Ui.dp(getContext(), 7), Ui.dp(getContext(), 14), Ui.dp(getContext(), 7));
+        t.setBackground(Ui.pressable(getContext(), pal.surfaceAlt, Ui.dp(getContext(), 18)));
         t.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { provider(provider); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = Ui.dp(getContext(), 8);
+        t.setLayoutParams(lp);
         return t;
     }
 
@@ -330,12 +338,15 @@ public final class SearchOverlay extends FrameLayout {
         Context c = getContext();
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        if (results.getChildCount() > 0) card.setBackground(Ui.edge(c, 0, Ui.TOP));
-        card.setPadding(0, Ui.dp(c, 16), 0, Ui.dp(c, 12));
-        TextView t = Ui.label(c, title);
-        t.setPadding(Ui.side(c), 0, Ui.side(c), Ui.dp(c, 8));
+        card.setBackground(Ui.layer(c, pal.surface, 0));
+        card.setPadding(Ui.dp(c, 8), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 8));
+        TextView t = Ui.text(c, title, 13, pal.accent);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setPadding(Ui.dp(c, 10), 0, 0, Ui.dp(c, 4));
         card.addView(t);
-        results.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(c, 10);
+        results.addView(card, lp);
         return card;
     }
 
@@ -343,20 +354,21 @@ public final class SearchOverlay extends FrameLayout {
         Context c = getContext();
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(Ui.side(c), Ui.dp(c, 11), Ui.side(c), Ui.dp(c, 11));
-        r.setBackground(Ui.press(0));
+        r.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
+        r.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 16)));
         ImageView iv = new ImageView(c);
         if (iconD != null) iv.setImageDrawable(iconD);
         else {
-            iv.setImageDrawable(Ui.tinted(c, icon, pal.subtext));
-            int p = Ui.dp(c, 5);
+            iv.setImageDrawable(Ui.tinted(c, icon, pal.accent));
+            int p = Ui.dp(c, 8);
             iv.setPadding(p, p, p, p);
+            iv.setBackground(Ui.round(Ui.alpha(pal.accent, 0x22), Ui.dp(c, 20)));
         }
-        r.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 32), Ui.dp(c, 32)));
+        r.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)));
         LinearLayout t = new LinearLayout(c);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setPadding(Ui.dp(c, 16), 0, 0, 0);
-        TextView a = Ui.text(c, title, 16, pal.text);
+        t.setPadding(Ui.dp(c, 14), 0, 0, 0);
+        TextView a = Ui.text(c, title, 15, pal.text);
         a.setSingleLine(true);
         a.setEllipsize(TextUtils.TruncateAt.END);
         t.addView(a);
@@ -387,11 +399,11 @@ public final class SearchOverlay extends FrameLayout {
         LinearLayout card = section("Apps");
         // Same column count as the drawer, so icons don't shrink while you search.
         int cols = embedded ? Math.max(3, Prefs.drawerCols(getContext())) : 4;
+        if (embedded) card.setPadding(0, card.getPaddingTop(), 0, card.getPaddingBottom());
         LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
             if (i % cols == 0) {
                 row = new LinearLayout(getContext());
-                row.setPadding(Ui.dp(getContext(), 6), 0, Ui.dp(getContext(), 6), 0);
                 card.addView(row);
             }
             IconView v = new IconView(getContext(), launcher, IconView.STYLE_DRAWER);
@@ -611,9 +623,8 @@ public final class SearchOverlay extends FrameLayout {
                 android.graphics.drawable.Drawable d = null;
                 if (photo != null) {
                     try {
-                        java.io.InputStream in = c.getContentResolver().openInputStream(Uri.parse(photo));
-                        android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeStream(in);
-                        if (in != null) in.close();
+                        android.graphics.Bitmap bm;
+                        try (java.io.InputStream in = c.getContentResolver().openInputStream(Uri.parse(photo))) { bm = android.graphics.BitmapFactory.decodeStream(in); }
                         if (bm != null) d = new android.graphics.drawable.BitmapDrawable(c.getResources(), bm);
                     } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                 }

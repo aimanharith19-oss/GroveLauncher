@@ -24,7 +24,8 @@ public class WidgetResizeFrame extends FrameLayout {
     private final View widget;
     private final CellLayout cl;
     private final RectF rect = new RectF();
-    private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG), handle = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG), handle = new Paint(Paint.ANTI_ALIAS_FLAG),
+            handleRing = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float handleR, touchR;
     private int edge = NONE;
     private float grabX, grabY; // crop mode: where the finger sits on the handle
@@ -50,13 +51,17 @@ public class WidgetResizeFrame extends FrameLayout {
         dash.setStrokeWidth(Ui.dp(c, 1.5f));
         dash.setColor(0x99FFFFFF);
         dash.setPathEffect(new android.graphics.DashPathEffect(new float[]{Ui.dp(c, 6), Ui.dp(c, 6)}, 0));
+        int accent = Prefs.accent(c);
         frame.setStyle(Paint.Style.STROKE);
         frame.setStrokeWidth(Ui.dp(c, 2));
-        frame.setColor(0xFFFFFFFF);
+        frame.setColor(accent);
         handle.setColor(0xFFFFFFFF);
-        handleR = Ui.dp(c, 6);
+        handleRing.setStyle(Paint.Style.STROKE);
+        handleRing.setStrokeWidth(Ui.dp(c, 2.5f));
+        handleRing.setColor(accent);
+        handleR = Ui.dp(c, 9);
         touchR = Ui.dp(c, 36);
-        setBackgroundColor(0x66000000);
+        setBackgroundColor(0x33000000);
         post(new Runnable() { @Override public void run() { syncToWidget(); } });
     }
 
@@ -78,8 +83,9 @@ public class WidgetResizeFrame extends FrameLayout {
 
     @Override protected void onDraw(Canvas c) {
         if (rect.isEmpty()) return;
+        float r = Ui.dp(getContext(), 14);
         if (crop) c.drawRect(full, dash);
-        c.drawRect(rect, frame);
+        c.drawRoundRect(rect, r, r, frame);
         drawHandle(c, hx(LEFT), hy(LEFT));
         drawHandle(c, hx(RIGHT), hy(RIGHT));
         drawHandle(c, hx(TOP), hy(TOP));
@@ -87,7 +93,8 @@ public class WidgetResizeFrame extends FrameLayout {
     }
 
     private void drawHandle(Canvas c, float x, float y) {
-        c.drawRect(x - handleR, y - handleR, x + handleR, y + handleR, handle);
+        c.drawCircle(x, y, handleR, handle);
+        c.drawCircle(x, y, handleR, handleRing);
     }
 
     /** Handle positions. When cropping they sit just outside the frame, so a small crop still has four handles you can grab. */

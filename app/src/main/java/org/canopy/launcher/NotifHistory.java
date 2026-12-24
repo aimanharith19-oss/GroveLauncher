@@ -44,7 +44,10 @@ public final class NotifHistory {
     private static final int MAX = 2000;
     private static final Handler H = new Handler(Looper.getMainLooper());
     private static final List<Entry> entries = new ArrayList<>(); // oldest first
-    private static final Map<String, String> lastByKey = new HashMap<>();
+    /** Only the latest 300: it used to grow for as long as Canopy ran. */
+    private static final Map<String, String> lastByKey = new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Entry<String, String> e) { return size() > 300; }
+    };
     private static final List<Listener> listeners = new ArrayList<>();
     private static boolean loaded;
     private static Context app;
@@ -71,7 +74,7 @@ public final class NotifHistory {
                 String[] p = line.split("\t", -1);
                 if (p.length < 5) continue;
                 Entry e = new Entry();
-                e.when = Long.parseLong(p[0]);
+                try { e.when = Long.parseLong(p[0]); } catch (NumberFormatException bad) { continue; } // one damaged line, not the whole history
                 e.pkg = p[1];
                 e.key = p[2];
                 e.title = unesc(p[3]);
@@ -192,7 +195,7 @@ public final class NotifHistory {
             if (app == null) return;
             final List<Entry> copy = new ArrayList<>(entries);
             final File f = file(app);
-            App.IO.execute(new Runnable() {
+            App.DISK.execute(new Runnable() {
                 @Override public void run() {
                     try {
                         File tmp = new File(f.getPath() + ".tmp");

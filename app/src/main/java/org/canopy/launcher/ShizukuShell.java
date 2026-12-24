@@ -29,7 +29,7 @@ public final class ShizukuShell {
     private static final String PROCESS = "moe.shizuku.server.IRemoteProcess";
     private static final String EXTRA_BINDER = "moe.shizuku.privileged.api.intent.extra.BINDER";
     // transaction codes = FIRST_CALL_TRANSACTION (1) + the ids in IShizukuService.aidl
-    private static final int T_VERSION = 3, T_NEW_PROCESS = 8, T_REQUEST_PERMISSION = 15, T_CHECK_SELF = 16, T_ATTACH = 18;
+    private static final int T_NEW_PROCESS = 8, T_REQUEST_PERMISSION = 15, T_CHECK_SELF = 16, T_ATTACH = 18;
     private static final int P_WAIT_FOR = 4;
 
     private static volatile IBinder binder;
@@ -135,7 +135,7 @@ public final class ShizukuShell {
     public static void exec(final String... cmd) {
         final IBinder b = binder;
         if (b == null) return;
-        App.IO.execute(new Runnable() {
+        App.SLOW.execute(new Runnable() {
             @Override public void run() {
                 Parcel data = Parcel.obtain(), reply = Parcel.obtain();
                 IBinder proc = null;

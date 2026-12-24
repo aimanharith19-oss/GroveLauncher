@@ -270,6 +270,16 @@ public class PipActivity extends Activity {
     /** The one place that changes it (instance code calls this instead of writing the shared field). */
     static synchronized void setSCurrent(PipActivity v) { sCurrent = v; }
     static PipActivity current() { return sCurrent; }
+    static String currentTab() { return sCurrent == null ? null : sCurrent.tab; }
+
+    /** The page's process ended: nothing left to play. */
+    void onPageGone(WebView gone) {
+        if (gone != wv) return;
+        wv = null;
+        finish();
+        LauncherActivity l = LauncherActivity.instance();
+        if (l != null) l.setPipTab(null);
+    }
 
     @Override protected void onResume() { super.onResume(); setSCurrent(this); }
 

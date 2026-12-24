@@ -26,47 +26,40 @@ public class DropTargetBar extends LinearLayout {
         String[] labels = {"Remove", "App info", "Uninstall"};
         int[] icons = {R.drawable.ic_close, R.drawable.ic_info, R.drawable.ic_delete};
         for (int i = 0; i < 3; i++) {
-            final TextView t = Ui.text(c, labels[i], 14, 0xFFFFFFFF);
+            final int which = i;
+            final TextView t = Ui.text(c, labels[i], 14, Ui.onWallpaper(c));
+            t.setShadowLayer(Ui.dp(c, 3), 0, 1, 0xAA000000);
             t.setGravity(Gravity.CENTER);
-            t.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(c, icons[i], 0xFFFFFFFF), null, null, null);
+            t.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(c, icons[i], Ui.onWallpaper(c)), null, null, null);
             t.setCompoundDrawablePadding(Ui.dp(c, 6));
-            int p = Ui.dp(c, 18);
+            int p = Ui.dp(c, 14);
             t.setPadding(p, p, p, p);
-            t.setOnDragListener(target(t, i, cb));
+            t.setOnDragListener(new OnDragListener() {
+                @Override public boolean onDrag(View v, DragEvent e) {
+                    if (!(e.getLocalState() instanceof LauncherActivity.DragInfo)) return false;
+                    switch (e.getAction()) {
+                        case DragEvent.ACTION_DRAG_STARTED: return true;
+                        case DragEvent.ACTION_DRAG_ENTERED:
+                            t.setBackground(Ui.round(which == REMOVE ? 0x66FFFFFF : 0x99E53935, Ui.dp(getContext(), 20)));
+                            if (which == INFO) t.setBackground(Ui.round(0x661E88E5, Ui.dp(getContext(), 20)));
+                            return true;
+                        case DragEvent.ACTION_DRAG_EXITED:
+                        case DragEvent.ACTION_DRAG_ENDED:
+                            t.setBackground(null);
+                            return true;
+                        case DragEvent.ACTION_DROP:
+                            t.setBackground(null);
+                            cb.onDropTarget(which, (LauncherActivity.DragInfo) e.getLocalState());
+                            return true;
+                    }
+                    return true;
+                }
+            });
             targets[i] = t;
             addView(t, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         }
-        setBackground(Ui.edge(c, 0xFF000000, Ui.BOTTOM));
-    }
-
-    private static OnDragListener target(final TextView t, final int which, final Callback cb) {
-        return new OnDragListener() {
-            @Override public boolean onDrag(View v, DragEvent e) {
-                if (!(e.getLocalState() instanceof LauncherActivity.DragInfo)) return false;
-                switch (e.getAction()) {
-                    case DragEvent.ACTION_DRAG_STARTED: return true;
-                    case DragEvent.ACTION_DRAG_ENTERED:
-                        mark(t, true);
-                        return true;
-                    case DragEvent.ACTION_DRAG_EXITED:
-                    case DragEvent.ACTION_DRAG_ENDED:
-                        mark(t, false);
-                        return true;
-                    case DragEvent.ACTION_DROP:
-                        mark(t, false);
-                        cb.onDropTarget(which, (LauncherActivity.DragInfo) e.getLocalState());
-                        return true;
-                }
-                return true;
-            }
-        };
-    }
-
-    /** The target under your finger turns white. */
-    private static void mark(TextView t, boolean on) {
-        t.setBackground(on ? Ui.fill(0xFFFFFFFF) : null);
-        t.setTextColor(on ? 0xFF000000 : 0xFFFFFFFF);
-        t.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(on ? 0xFF000000 : 0xFFFFFFFF));
+        setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x99000000, 0x00000000}));
     }
 
     public void show(boolean canRemove, boolean isApp) {

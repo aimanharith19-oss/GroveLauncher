@@ -71,7 +71,7 @@ public class LauncherWidgetView extends AppWidgetHostView {
     private final Runnable longPress = new Runnable() {
         @Override public void run() {
             fired = true;
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            if (Anim.haptics(getContext())) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             ViewParent p = getParent();
             if (p != null) p.requestDisallowInterceptTouchEvent(true);
             if (host != null) host.onWidgetLongPress(LauncherWidgetView.this);

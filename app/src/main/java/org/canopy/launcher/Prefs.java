@@ -29,19 +29,15 @@ public final class Prefs {
             "Slide up", "Drop down", "Slide from the right", "Zoom in", "Zoom out", "Pop", "Bounce", "Spin", "Swing", "Rise from the bottom",
             "Blinds", "Stretch", "From the corner"};
 
-    /** Settings of designs that no longer exist. */
-    private static final String[] DEAD = {"theme", "theme_from", "theme_to", "accent", "accent_fixed", "feed_bg", "feed_color", "feed_you_set2", "feed_dim",
-            "glass_text", "glass_opacity", "popup_opacity", "drawer_opacity", "drawer_bg", "folder_icon_color", "folder_bg_alpha", "folder_bg",
-            "dock_bg", "depth_blur", "home_blur", "label_color", "label_shadow", "home_look", "icon_press"};
+    static final int[] ACCENTS = {0xFF4CAF7D, 0xFF2E9E6B, 0xFF26A69A, 0xFF1E88E5, 0xFF5C6BC0, 0xFF8E24AA,
+            0xFFEC407A, 0xFFE53935, 0xFFFB8C00, 0xFFFFB300, 0xFF8D6E63, 0xFF78909C};
 
-    /** Once, after updating to the black design: forget the old designs' settings and the animations they picked. */
-    static void dropOldDesigns(Context c) {
+    /** Looks and Magazine style are gone: one of them left switched on goes back to Canopy's own design. */
+    static void dropLooks(Context c) {
         SharedPreferences p = sp(c);
-        if (p.getBoolean("black_design", false)) return;
-        SharedPreferences.Editor e = p.edit().putBoolean("black_design", true);
+        if (!p.contains("home_style")) return;
+        SharedPreferences.Editor e = p.edit().remove("home_style");
         if ("magazine".equals(p.getString("home_style", ""))) e.remove("transition").remove("open_anim");
-        e.remove("home_style");
-        for (String k : DEAD) e.remove(k);
         e.apply();
     }
 
@@ -61,8 +57,6 @@ public final class Prefs {
     }
 
     // Home screen
-    /** Show your wallpaper behind the home screen; off, it is black like everything else. */
-    public static boolean wallpaper(Context c) { return sp(c).getBoolean("home_wallpaper", false); }
     public static int gridCols(Context c) { return sp(c).getInt("grid_cols", Ui.large(c) ? 6 : 5); }
     public static int gridRows(Context c) { return sp(c).getInt("grid_rows", Ui.large(c) || Ui.smallPhone(c) ? 5 : 6); }
     public static boolean showLabels(Context c) { return sp(c).getBoolean("show_labels", true); }
@@ -81,6 +75,8 @@ public final class Prefs {
         return sp(c).getBoolean("hide_bar_" + surface, hideStatusBar(c));
     }
     public static boolean hideStatusBar(Context c) { return sp(c).getBoolean("hide_statusbar", false); }
+    /** "none", "top" or "bottom" */
+    /** Feed background: "dark" (dark blur, default), "white" (white blur) or "color" (a plain colour). */
     /** Favourite apps, pinned at the top of the app drawer (after folders), in the order you added them. */
     public static java.util.List<String> drawerFavs(Context c) {
         java.util.List<String> out = new java.util.ArrayList<>();
@@ -95,7 +91,31 @@ public final class Prefs {
         sp(c).edit().putString("drawer_favs", android.text.TextUtils.join("\n", l)).apply();
     }
 
-    /** "none", "top" or "bottom" */
+    /** Folder icon colour (0 = your accent colour). */
+    public static int folderIconColor(Context c) { return sp(c).getInt("folder_icon_color", 0); }
+    /** How solid an open folder is (0–100); its colour follows light / dark. */
+    public static int folderBgOpacity(Context c) { return sp(c).getInt("folder_bg_alpha", 100); }
+    /** The open folder's background as drawn. */
+    public static int folderBg(Context c) {
+        int col = Ui.palette(c).surface; // follows the launcher's light / dark theme
+        return Ui.alpha(col, Math.round(Math.max(20, Math.min(100, folderBgOpacity(c))) * 2.55f));
+    }
+
+    public static String feedBg(Context c) {
+        SharedPreferences p = sp(c);
+        // 1.55.2: the feed follows Material You unless you pick something else (one-time switch of the old default)
+        if (!p.getBoolean("feed_you_set2", false)) {
+            p.edit().putBoolean("feed_you_set2", true).putString("feed_bg", p.getString("feed_bg", "you")).commit();
+        }
+        return p.getString("feed_bg", "you");
+    }
+    public static int feedColor(Context c) {
+        if ("you".equals(feedBg(c))) { // follow the wallpaper colours (Material You)
+            return Ui.palette(c).bg; // exactly the app drawer's background colour
+        }
+        return sp(c).getInt("feed_color", 0xFF101418);
+    }
+
     public static String searchBar(Context c) { return sp(c).getString("search_bar", "bottom"); }
     public static String iconShape(Context c) { return sp(c).getString("icon_shape", "system"); }
     public static boolean wrapLegacy(Context c) { return sp(c).getBoolean("wrap_legacy", true); }
@@ -105,6 +125,7 @@ public final class Prefs {
     // Dock
     public static boolean dockEnabled(Context c) { return sp(c).getBoolean("dock_enabled", true); }
     public static int dockCount(Context c) { return sp(c).getInt("dock_count", 5); }
+    public static boolean dockBackground(Context c) { return sp(c).getBoolean("dock_bg", true); }
 
     public static boolean dockExpandable(Context c) { return sp(c).getBoolean("dock_expand", true); }
 
@@ -122,10 +143,26 @@ public final class Prefs {
     }
     /** Home screen rotation: on by default on tablets and foldables. */
     public static boolean allowRotation(Context c) { return sp(c).getBoolean("allow_rotation", Ui.large(c)); }
+    public static int drawerOpacity(Context c) { return sp(c).getInt("drawer_opacity", 92); }
     public static String drawerSort(Context c) { return sp(c).getString("drawer_sort", "az"); }
     /** The A–Z wave scroller beside the drawer. */
     public static boolean drawerAlphabet(Context c) { return sp(c).getBoolean("drawer_alphabet", false); }
 
+
+    // Look
+    public static String theme(Context c) { return sp(c).getString("theme", "auto"); }
+    /** Text on the feed and drawer: "auto" (picked from how dark their background is), "white" or "black". */
+    public static String glassText(Context c) { return sp(c).getString("glass_text", "auto"); }
+    /** How dark the feed's background is (dark mode), 0..100 %. */
+    public static int feedDim(Context c) { return sp(c).getInt("feed_dim", 47); }
+    /** How solid glass cards are, 0..100 % (0 = automatic). */
+    public static int glassOpacity(Context c) { return sp(c).getInt("glass_opacity", 0); }
+    /** How solid pop-up glass (menus, dialogs) is, 0..100 % (0 = automatic). */
+    public static int popupOpacity(Context c) { return sp(c).getInt("popup_opacity", 0); }
+
+    public static int accent(Context c) {
+        return sp(c).getInt("accent", 0xFF30D158); // glass green by default
+    }
 
     /** Hide apps that belong to a drawer tab from the "All" list. */
     public static boolean tabsHideFromAll(Context c) { return sp(c).getBoolean("tabs_hide_from_all", true); }

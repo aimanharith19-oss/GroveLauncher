@@ -288,7 +288,7 @@ public final class AppRepository {
             bounds = new Rect(loc[0], loc[1], loc[0] + from.getWidth(), loc[1] + from.getHeight());
             // App-open animation (Settings > Appearance > App opening): the phone's own, or one of Canopy's
             String open = Prefs.sp(ctx).getString("open_anim", "system");
-            if ("auto".equals(open)) open = "scale";
+            if ("auto".equals(open)) open = Anim.fluid(ctx) ? "scale" : Anim.minimal(ctx) ? "fade" : "reveal";
             switch (open) {
                 case "scale": opts = ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle(); break;
                 case "reveal": opts = ActivityOptions.makeClipRevealAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle(); break;

@@ -5,6 +5,7 @@
 package org.canopy.launcher;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 
 import org.json.JSONObject;
 
@@ -82,7 +83,9 @@ final class WebMedia {
     }
 
     /** A page reported its media state (main thread). */
-    static void onUpdate(final LauncherActivity a, String tab, String json) {
+    static void onUpdate(String tab, String json) {
+        LauncherActivity a = LauncherActivity.instance();
+        if (a == null || a.peekFeedWebView(tab) == null) return; // closed: its last message brought the player notification back
         Info i;
         try {
             JSONObject o = new JSONObject(json);
@@ -94,7 +97,7 @@ final class WebMedia {
             i.artist = o.optString("artist", "");
             if (i.artist.isEmpty()) i.artist = FeedWeb.title(a, tab);
             String art = o.optString("art", "");
-            if (!art.equals(i.art)) { i.art = art; i.artwork = artCache.get(art); if (i.artwork == null && !art.isEmpty()) loadArt(a, i, art); }
+            if (!art.equals(i.art)) { i.art = art; i.artwork = artCache.get(art); if (i.artwork == null && !art.isEmpty()) loadArt(i, art); }
             i.pos = o.optDouble("pos", 0);
             i.dur = o.optDouble("dur", 0);
             i.rate = o.optDouble("rate", 1);
@@ -115,9 +118,9 @@ final class WebMedia {
         if (current != null && tab.equals(current.tab)) current = null;
     }
 
-    private static void loadArt(final LauncherActivity a, final Info i, final String url) {
+    private static void loadArt(final Info i, final String url) {
         if (!url.startsWith("http")) return;
-        App.IO.execute(new Runnable() {
+        App.SLOW.execute(new Runnable() {
             @Override public void run() {
                 Bitmap b = null;
                 HttpURLConnection con = null;

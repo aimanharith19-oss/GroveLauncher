@@ -70,7 +70,7 @@ public final class CrashLog {
     public static String read(Context c) {
         File f = file(c);
         if (!f.exists()) return null;
-        try { return HomeStore.readAll(new FileInputStream(f)); } catch (Exception e) { return null; }
+        try (FileInputStream in = new FileInputStream(f)) { return HomeStore.readAll(in); } catch (java.io.IOException | RuntimeException e) { CrashLog.quiet(e); return null; }
     }
 
     public static void clear(Context c) { fileStep(file(c).delete(), "clear crash log"); }

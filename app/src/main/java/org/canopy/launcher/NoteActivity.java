@@ -1,6 +1,7 @@
 package org.canopy.launcher;
 
 import android.app.Activity;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.WindowManager;
@@ -10,7 +11,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
-/** A sheet to write or edit a note, opened from a note's notification or the Quick Settings tile. */
+/** A small pop-up to write or edit a note, opened from a note's notification or the Quick Settings tile. */
 public class NoteActivity extends Activity {
     private long id;
     private EditText field;
@@ -19,53 +20,77 @@ public class NoteActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Ui.Palette p = Ui.palette(this);
-        id = getIntent().getLongExtra("id", 0);
+        id = b != null ? b.getLong("id", 0) : getIntent().getLongExtra("id", 0); // turning the phone kept a new note but showed an empty one
         Notes.Note n = id != 0 ? Notes.find(Notes.all(this), id) : null;
         if (n == null) id = 0;
 
-        int side = Ui.side(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(side, Ui.dp(this, 24), side, Ui.dp(this, 20));
-        box.setBackground(Ui.edge(this, p.raised, Ui.TOP));
-        box.addView(Ui.title(this, id == 0 ? "New note" : "Note"));
-        field = Ui.field(this);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 18), Ui.dp(this, 20), Ui.dp(this, 12));
+        box.setBackground(Ui.surface(this, p.thick | 0xFF000000, Ui.dp(this, 28))); // solid frosted panel: nothing shows through the text
+        box.setElevation(Ui.dp(this, 16));
+        if (android.os.Build.VERSION.SDK_INT >= 31) { // blur what's behind the pop-up
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            getWindow().getAttributes().setBlurBehindRadius(Ui.dp(this, 24));
+        }
+        TextView t = Ui.text(this, id == 0 ? "New note" : "Edit note", 18, p.text);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        box.addView(t);
+        field = new EditText(this);
+        Ui.tintField(this, field);
+        field.setTextColor(p.text);
+        field.setHintTextColor(p.subtext);
         field.setHint("Write something… (first line is the title)");
-        field.setTextSize(17);
-        field.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
         field.setMinLines(4);
         field.setGravity(Gravity.TOP | Gravity.START);
+        field.setBackground(null);
         if (n != null) { field.setText(n.text); field.setSelection(field.length()); }
-        box.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        box.addView(field, new LinearLayout.LayoutParams(-1, -2, 1)); // a long note scrolls inside; Done stays on screen
         LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.END);
         if (id != 0) {
-            TextView del = Ui.button(this, "Delete", false);
+            TextView del = Ui.text(this, "Delete", 15, 0xFFE5484D);
+            del.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
             del.setOnClickListener(new android.view.View.OnClickListener() { @Override public void onClick(android.view.View v) {
                 Ui.dialog(NoteActivity.this).setTitle("Delete this note?").setMessage("It's removed from the feed and the notification shade.")
                         .setPositiveButton("Delete", new android.content.DialogInterface.OnClickListener() {
                             @Override public void onClick(android.content.DialogInterface d, int w) { deleted = true; Notes.delete(NoteActivity.this, id, false); finish(); }
                         }).setNegativeButton("Cancel", null).show();
             } });
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1);
-            dlp.rightMargin = Ui.dp(this, 10);
-            row.addView(del, dlp);
+            row.addView(del);
+            row.addView(new android.view.View(this), new LinearLayout.LayoutParams(0, 1, 1f)); // Delete on the far left, away from Done
         }
-        TextView done = Ui.button(this, "Done", true);
+        TextView done = Ui.text(this, "Done", 15, p.accent);
+        done.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        done.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
         done.setOnClickListener(new android.view.View.OnClickListener() { @Override public void onClick(android.view.View v) { finish(); } });
-        row.addView(done, new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1));
+        row.addView(done);
         box.addView(row);
 
         LinearLayout root = new LinearLayout(this);
-        root.setGravity(Gravity.BOTTOM);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
         root.setOnClickListener(new android.view.View.OnClickListener() { @Override public void onClick(android.view.View v) { finish(); } });
         box.setClickable(true);
         root.addView(box, new LinearLayout.LayoutParams(-1, -2));
-        Ui.edgeToEdge(getWindow());
-        // the sheet stays above the navigation bar, and above the keyboard while you type
-        root.setOnApplyWindowInsetsListener(aboveKeyboard());
+        root.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) { // above the keyboard
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets i = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime());
+                    int m = Ui.dp(NoteActivity.this, 20);
+                    v.setPadding(i.left + m, i.top, i.right + m, i.bottom);
+                }
+                return in;
+            }
+        });
         setContentView(root);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         field.requestFocus();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putLong("id", id);
     }
 
     @Override protected void onPause() {
@@ -83,14 +108,5 @@ public class NoteActivity extends Activity {
             n.notify = true;
             Notes.save(this, l, false);
         }
-    }
-
-    private static android.view.View.OnApplyWindowInsetsListener aboveKeyboard() {
-        return new android.view.View.OnApplyWindowInsetsListener() {
-            @Override public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) {
-                v.setPadding(0, 0, 0, in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime()).bottom);
-                return in;
-            }
-        };
     }
 }

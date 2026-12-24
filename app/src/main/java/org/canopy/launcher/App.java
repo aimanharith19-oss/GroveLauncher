@@ -24,6 +24,21 @@ public class App extends Application {
         }
     });
 
+    /** Every save to a file, one after another: with several threads an older copy could be written after a newer one. */
+    public static final ExecutorService DISK = Executors.newSingleThreadExecutor(named("canopy-disk"));
+    /** Slow jobs (downloads, other apps): kept apart, so a bad connection never holds up the app list or a save. */
+    public static final ExecutorService SLOW = Executors.newFixedThreadPool(2, named("canopy-slow"));
+
+    private static ThreadFactory named(final String name) {
+        return new ThreadFactory() {
+            @Override public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, name);
+                t.setPriority(Thread.NORM_PRIORITY - 1);
+                return t;
+            }
+        };
+    }
+
     private static App sInstance;
     /** The one place that changes it (instance code calls this instead of writing the shared field). */
     static synchronized void setSInstance(App v) { sInstance = v; }
@@ -33,7 +48,7 @@ public class App extends Application {
     // a strong reference: SharedPreferences only holds its listeners weakly
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
             new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
-                @Override public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) { if ("lag_record".equals(key)) LagMonitor.sync(App.this); }
+                @Override public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) { Ui.clearPaletteCache(); if ("lag_record".equals(key)) LagMonitor.sync(App.this); }
             };
 
     @Override public void onCreate() {
@@ -41,7 +56,7 @@ public class App extends Application {
         setSInstance(this);
         if (CrashLog.isCrashProcess(this)) return; // the crash screen runs on its own, bare
         CrashLog.install(this);
-        Prefs.dropOldDesigns(this);
+        Prefs.dropLooks(this);
         Prefs.sp(this).registerOnSharedPreferenceChangeListener(prefListener);
         KeepAliveService.sync(this);
         LagMonitor.sync(this);

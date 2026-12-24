@@ -71,6 +71,9 @@ public class MediaService extends Service {
 
     private void finish() {
         try { stopForeground(true); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+        // a paused player's notification is let go of, so closing its tab used to leave it behind
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(ID);
         stopSelf();
     }
 

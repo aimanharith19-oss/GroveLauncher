@@ -5,15 +5,20 @@
 package org.canopy.launcher;
 
 import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.text.InputType;
+import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
@@ -24,6 +29,7 @@ import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 
 /**
@@ -273,12 +279,6 @@ final class FeedWeb {
 
     static boolean anyPlaying() { return WebMedia.anyPlaying(); }
 
-    /** Web tabs outlive a rebuilt home screen: always talk to the current one. */
-    static LauncherActivity cur(LauncherActivity fallback) {
-        LauncherActivity l = LauncherActivity.instance();
-        return l != null ? l : fallback;
-    }
-
     /** Keep websites running while you're in other apps (they're never closed or reloaded). */
     // ------------------------------------------------------------------ refresh after install / restart
 
@@ -438,18 +438,18 @@ final class FeedWeb {
     /** Page → app bridge: only reports the page's media state (for the player notification). */
     static final class MediaBridge {
         final String id;
-        final LauncherActivity a;
-        MediaBridge(LauncherActivity a, String id) { this.a = a; this.id = id; }
+        MediaBridge(String id) { this.id = id; }
         @android.webkit.JavascriptInterface public void update(final String json) {
-            App.MAIN.post(new Runnable() { @Override public void run() { WebMedia.onUpdate(cur(a), id, json); } });
+            App.MAIN.post(new Runnable() { @Override public void run() { WebMedia.onUpdate(id, json); } });
         }
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-    static WebView create(final LauncherActivity a, final String id) {
+    static WebView create(LauncherActivity host, final String id) {
+        final Context a = host.getApplicationContext(); // what stays with the page: a page outlives its home screen, and used to keep every old one in memory
         // A context wrapper whose base can be swapped: the page survives the home screen being rebuilt
         // (settings changes, theme…) instead of being closed and reloaded.
-        final CardWebView wv = new CardWebView(new android.content.MutableContextWrapper(a), id);
+        final CardWebView wv = new CardWebView(new android.content.MutableContextWrapper(host), id);
         WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -468,18 +468,19 @@ final class FeedWeb {
         // becomes a new tab instead (see onCreateWindow).
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(!blockPopups(a));
-        if (Build.VERSION.SDK_INT >= 33) {
+        boolean night = Ui.night(host);
+        if (night && Build.VERSION.SDK_INT >= 33) {
             try { s.setAlgorithmicDarkeningAllowed(true); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(wv, true); // needed for some sign-in pages
-        wv.setBackgroundColor(Ui.palette(a).bg);
-        wv.addJavascriptInterface(new MediaBridge(a, id), "CanopyMedia");
+        wv.setBackgroundColor(Ui.palette(host).surface);
+        wv.addJavascriptInterface(new MediaBridge(id), "CanopyMedia");
         wv.addJavascriptInterface(new PullBridge(wv), "CanopyPull");
         final android.webkit.WebResourceResponse empty = null;
         wv.setDownloadListener(new android.webkit.DownloadListener() {
-            @Override public void onDownloadStart(String url, String ua, String cd, String mime, long len) { download(cur(a), url, ua, cd, mime); }
+            @Override public void onDownloadStart(String url, String ua, String cd, String mime, long len) { download(a, url, ua, cd, mime); }
         });
         wv.setWebViewClient(new WebViewClient() {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -533,7 +534,8 @@ final class FeedWeb {
                     i.setFlags(i.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                             | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION));
                     if (i.getData() != null && "file".equals(i.getData().getScheme())) return true;
-                    cur(a).safeStart(i);
+                    LauncherActivity l = LauncherActivity.instance();
+                    if (l != null) l.safeStart(i);
                 } catch (java.net.URISyntaxException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                 return true;
             }
@@ -573,6 +575,16 @@ final class FeedWeb {
                 if (u != null && u.startsWith("http")) prefs(a).edit().putString("last_" + id, u).apply();
             }
 
+            /**
+             * Android ends a page's own process when the phone runs low on memory (or the page crashes). If nobody answers this,
+             * the whole app is closed with it: the home screen kept crashing. Now only that page is loaded again.
+             */
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                CrashLog.quiet(new IllegalStateException("web page process ended (" + (d.didCrash() ? "it crashed" : "low memory") + ")"));
+                LauncherActivity.webGone(id, v);
+                return true;
+            }
+
             @Override public void onPageCommitVisible(WebView v, String u) { inject(a, wv); }
 
             @Override public void onPageFinished(WebView v, String u) {
@@ -585,7 +597,10 @@ final class FeedWeb {
             }
         });
         wv.setWebChromeClient(new WebChromeClient() {
-            @Override public void onReceivedIcon(WebView v, android.graphics.Bitmap icon) { cur(a).onWebTabChanged(); }
+            @Override public void onReceivedIcon(WebView v, android.graphics.Bitmap icon) {
+                LauncherActivity l = LauncherActivity.instance();
+                if (l != null) l.onWebTabChanged();
+            }
 
             @Override public void onProgressChanged(WebView v, int p) {
                 if (p >= 100 && v instanceof CardWebView && ((CardWebView) v).pull != null) ((CardWebView) v).pull.onLoaded();
@@ -599,24 +614,36 @@ final class FeedWeb {
             /** New windows: blocked unless you tapped something; then the page opens as a new tab. */
             @Override public boolean onCreateWindow(WebView v, boolean isDialog, boolean userGesture, android.os.Message resultMsg) {
                 if (blockPopups(a) && !userGesture) { wv.blocked.incrementAndGet(); return false; }
-                final WebView catcher = new WebView(cur(a));
+                final WebView catcher = new WebView(a);
                 catcher.setWebViewClient(new WebViewClient() {
                     boolean done;
-                    private boolean take(String url) {
+                    private boolean take(final String url) {
                         if (done || url == null) return true;
                         done = true;
-                        Uri u = Uri.parse(url);
-                        if (AdBlock.shouldBlock(a, u.getHost(), wv.pageHost)) wv.blocked.incrementAndGet();
-                        else if (url.startsWith("http")) cur(a).openWebTab(url, id);
-                        App.MAIN.post(new Runnable() { @Override public void run() { catcher.destroy(); } });
+                        final String page = wv.pageHost;
+                        App.IO.execute(new Runnable() { // Bastion can only be asked off the main thread
+                            @Override public void run() {
+                                final boolean ad = AdBlock.shouldBlock(a, Uri.parse(url).getHost(), page);
+                                App.MAIN.post(new Runnable() {
+                                    @Override public void run() {
+                                        catcher.destroy();
+                                        LauncherActivity l = LauncherActivity.instance();
+                                        if (ad) wv.blocked.incrementAndGet();
+                                        else if (l != null && url.startsWith("http")) l.openWebTab(url, id);
+                                    }
+                                });
+                            }
+                        });
                         return true;
                     }
+                    @Override public boolean onRenderProcessGone(WebView w, android.webkit.RenderProcessGoneDetail d) { done = true; w.destroy(); return true; }
                     @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return take(r.getUrl().toString()); }
                     @Override public void onPageStarted(WebView w, String url, android.graphics.Bitmap f) { take(url); w.stopLoading(); }
                 });
                 WebView.WebViewTransport t = (WebView.WebViewTransport) resultMsg.obj;
                 t.setWebView(catcher);
                 resultMsg.sendToTarget();
+                App.MAIN.postDelayed(new Runnable() { @Override public void run() { catcher.destroy(); } }, 30_000); // a window that never opens a page
                 return true;
             }
 
@@ -627,8 +654,14 @@ final class FeedWeb {
             }
 
             // The page's own full-screen button (e.g. on a video): play it full screen.
-            @Override public void onShowCustomView(View view, CustomViewCallback cb) { cur(a).showVideoFullscreen(view, cb); }
-            @Override public void onHideCustomView() { cur(a).hideVideoFullscreen(); }
+            @Override public void onShowCustomView(View view, CustomViewCallback cb) {
+                LauncherActivity l = LauncherActivity.instance();
+                if (l != null) l.showVideoFullscreen(view, cb); else cb.onCustomViewHidden();
+            }
+            @Override public void onHideCustomView() {
+                LauncherActivity l = LauncherActivity.instance();
+                if (l != null) l.hideVideoFullscreen();
+            }
         });
         // first load after the app was installed/updated or the phone restarted: fetch the page fresh
         if (shouldRefresh(a, id)) wv.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
@@ -693,13 +726,14 @@ final class FeedWeb {
     interface Callback { void onPicked(String url, String title); }
 
     static void askUrl(final Context c, String current, final Callback cb) {
-        final EditText e = Ui.lineField(c);
+        final EditText e = new EditText(c);
+        Ui.tintField(c, e);
         e.setHint("example.com");
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         if (current != null) { e.setText(current); e.setSelectAllOnFocus(true); }
         FrameLayout wrap = new FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
+        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
         wrap.addView(e);
         Ui.dialog(c).setTitle("Web address").setView(wrap)
                 .setPositiveButton("OK", new DialogInterface.OnClickListener() {

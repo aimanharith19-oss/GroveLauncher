@@ -29,7 +29,7 @@ public final class HomeStore {
     private static HomeStore sInstance;
 
     private final Context ctx;
-    private final File file;
+    private final File file, backup;
     private final List<HomeItem> items = new ArrayList<>();
     private int pageCount = 2;
     private long nextId = 1;
@@ -45,8 +45,15 @@ public final class HomeStore {
     private HomeStore(Context c, String name) {
         ctx = c;
         file = new File(c.getFilesDir(), name);
+        backup = new File(file.getPath() + ".bak");
         if (file.exists()) {
-            try { parse(readFile(file)); } catch (Exception ignored) { CrashLog.quiet(ignored); }
+            try {
+                parse(readFile(file));
+                keepBackup();
+            } catch (Exception e) { // damaged: the last good copy, instead of an empty home that is then saved over it
+                CrashLog.quiet(e);
+                if (backup.exists()) try { parse(readFile(backup)); } catch (Exception e2) { CrashLog.quiet(e2); }
+            }
         }
     }
 
@@ -58,15 +65,31 @@ public final class HomeStore {
 
     private void parse(String json) throws Exception {
         JSONObject o = new JSONObject(json);
-        items.clear();
-        pageCount = Math.max(1, o.optInt("pages", 2));
-        nextId = Math.max(1, o.optLong("nextId", 1));
         JSONArray a = o.optJSONArray("items");
+        List<HomeItem> read = new ArrayList<>(); // everything is read first: a bad file never leaves half a home screen
+        long next = Math.max(1, o.optLong("nextId", 1));
         if (a != null) for (int i = 0; i < a.length(); i++) {
             HomeItem it = HomeItem.fromJson(a.getJSONObject(i));
-            items.add(it);
-            nextId = Math.max(nextId, maxId(it) + 1);
+            read.add(it);
+            next = Math.max(next, maxId(it) + 1);
         }
+        items.clear();
+        items.addAll(read);
+        pageCount = Math.max(1, o.optInt("pages", 2));
+        nextId = next;
+    }
+
+    /** A copy of the layout as it was when Canopy started, in case the file is ever damaged. */
+    private void keepBackup() {
+        App.DISK.execute(new Runnable() {
+            @Override public void run() {
+                try (InputStream in = new FileInputStream(file); FileOutputStream out = new FileOutputStream(backup)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } catch (java.io.IOException | RuntimeException e) { CrashLog.quiet(e); }
+            }
+        });
     }
 
     private static long maxId(HomeItem it) {
@@ -92,12 +115,16 @@ public final class HomeStore {
     public void commit() {
         version++;
         final String json = toJson();
-        App.IO.execute(new Runnable() {
+        if (json.length() < 3) return; // it couldn't be written out: keep the saved one
+        App.DISK.execute(new Runnable() {
             @Override public void run() {
                 synchronized (HomeStore.class) {
                     try {
                         File tmp = new File(file.getPath() + ".tmp");
-                        try (OutputStream out = new FileOutputStream(tmp)) { out.write(json.getBytes(StandardCharsets.UTF_8)); }
+                        try (FileOutputStream out = new FileOutputStream(tmp)) {
+                            out.write(json.getBytes(StandardCharsets.UTF_8));
+                            out.getFD().sync(); // really on the disk before it replaces the old one (a sudden power-off left an empty file)
+                        }
                         if (!tmp.renameTo(file)) { CrashLog.fileStep(file.delete(), "replace layout"); CrashLog.fileStep(tmp.renameTo(file), "save layout"); }
                     } catch (java.io.IOException | RuntimeException ignored) { CrashLog.quiet(ignored); }
                 }
@@ -202,17 +229,20 @@ public final class HomeStore {
 
     public void addPage() { pageCount++; commit(); }
 
-    public void removePage(int page) {
-        if (pageCount <= 1) return;
+    /** Returns the ids of the widgets that were on it. */
+    public List<Integer> removePage(int page) {
+        List<Integer> widgets = new ArrayList<>();
+        if (pageCount <= 1) return widgets;
         Iterator<HomeItem> i = items.iterator();
         while (i.hasNext()) {
             HomeItem it = i.next();
             if (it.container != HomeItem.DESKTOP) continue;
-            if (it.page == page) i.remove();
+            if (it.page == page) { i.remove(); if (it.type == HomeItem.WIDGET) widgets.add(it.widgetId); }
             else if (it.page > page) it.page--;
         }
         pageCount--;
         commit();
+        return widgets;
     }
 
     public List<HomeItem> widgets() {
@@ -271,12 +301,12 @@ public final class HomeStore {
         commit();
     }
 
-    static String readFile(File f) throws Exception {
+    static String readFile(File f) throws java.io.IOException {
         InputStream in = new FileInputStream(f);
         try { return readAll(in); } finally { in.close(); }
     }
 
-    public static String readAll(InputStream in) throws Exception {
+    public static String readAll(InputStream in) throws java.io.IOException {
         java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int r;

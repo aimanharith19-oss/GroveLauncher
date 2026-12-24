@@ -76,6 +76,13 @@ public final class Notes {
         return out;
     }
 
+    /** Moved to Scrigno: out of Canopy's own list. */
+    static void forgetLocal(Context c, Note gone) {
+        List<Note> l = local(c);
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).text.equals(gone.text)) { l.remove(i); break; }
+        write(c, l);
+    }
+
     private static void write(Context c, List<Note> l) {
         JSONArray a = new JSONArray();
         try { for (Note n : l) a.put(new JSONObject().put("id", n.id).put("t", n.text).put("n", n.notify)); } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
@@ -163,6 +170,7 @@ public final class Notes {
                     if (!keep) nm.cancel(s.getId());
                 }
         } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
+        int accent = Prefs.accent(c);
         for (Note n : l) {
             if (!n.notify) { nm.cancel(nid(n.id)); continue; }
             String text = n.text.trim().isEmpty() ? "Empty note" : n.text.trim();
@@ -177,7 +185,7 @@ public final class Notes {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification.Builder b = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c))
                     .setSmallIcon(R.drawable.ic_edit)
-                    .setColor(0xFF000000)
+                    .setColor(accent)
                     .setContentTitle(title)
                     .setContentText(rest.isEmpty() ? null : rest)
                     .setOngoing(true)

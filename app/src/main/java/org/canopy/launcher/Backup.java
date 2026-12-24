@@ -69,7 +69,8 @@ final class Backup {
                 else if (e.getName().startsWith("files/")) files.put(e.getName().substring(6), b);
             }
             if (o == null || !FORMAT.equals(o.optString("format"))) throw new Exception("Not a Canopy backup");
-            jsonToPrefs(Prefs.sp(c), o.getJSONObject("prefs"));
+            JSONObject prefs = o.getJSONObject("prefs"), home = o.getJSONObject("home"); // both must be there before anything is replaced
+            jsonToPrefs(Prefs.sp(c), prefs);
             JSONObject others = o.optJSONObject("otherPrefs");
             if (others != null) for (String n : PREF_FILES) if (others.has(n)) jsonToPrefs(c.getSharedPreferences(n, Context.MODE_PRIVATE), others.getJSONObject(n));
             File dir = c.getFilesDir();
@@ -81,13 +82,14 @@ final class Backup {
                 if (parent != null) CrashLog.fileStep(parent.mkdirs(), "mkdirs");
                 try (FileOutputStream fo = new FileOutputStream(dst)) { fo.write(f.getValue()); } // closed even when a write fails
             }
-            HomeStore.get(c).importJson(o.getJSONObject("home").toString());
+            HomeStore.get(c).importJson(home.toString());
             return true;
         }
         JSONObject o = new JSONObject(new String(all, StandardCharsets.UTF_8));
         if (!"canopy-backup-1".equals(o.optString("format"))) throw new Exception("Not a Canopy backup");
-        jsonToPrefs(Prefs.sp(c), o.getJSONObject("prefs"));
-        HomeStore.get(c).importJson(o.getJSONObject("home").toString());
+        JSONObject prefs = o.getJSONObject("prefs"), home = o.getJSONObject("home");
+        jsonToPrefs(Prefs.sp(c), prefs);
+        HomeStore.get(c).importJson(home.toString());
         return false;
     }
 

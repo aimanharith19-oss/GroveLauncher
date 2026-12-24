@@ -5,6 +5,7 @@
 package org.canopy.launcher;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -20,6 +21,7 @@ import java.util.List;
 public final class DrawerShortcuts {
     public static final class Entry {
         String pkg = "", id = "", title = "";
+        String saved = ""; // its own name, under the one you gave it
         long serial;
         Drawable icon;
 
@@ -36,6 +38,17 @@ public final class DrawerShortcuts {
 
     private DrawerShortcuts() {}
 
+    private static final android.util.LruCache<String, Bitmap> PICTURES = new android.util.LruCache<>(64);
+
+    /** A shortcut's saved icon. Kept in memory: the list is read on every search keystroke and every drawer refresh. */
+    static Bitmap picture(File f) {
+        if (!f.exists()) return null;
+        String k = f.getPath() + "@" + f.lastModified();
+        Bitmap b = PICTURES.get(k);
+        if (b == null && (b = BitmapFactory.decodeFile(f.getPath())) != null) PICTURES.put(k, b);
+        return b;
+    }
+
     public static List<Entry> all(Context c) {
         List<Entry> out = new ArrayList<>();
         try {
@@ -45,10 +58,11 @@ public final class DrawerShortcuts {
                 Entry e = new Entry();
                 e.pkg = o.getString("pkg");
                 e.id = o.getString("id");
-                e.title = o.optString("title", "Shortcut");
+                e.title = e.saved = o.optString("title", "Shortcut");
                 e.serial = o.optLong("serial");
                 File f = AddShortcutActivity.iconFile(c, e.asHomeItem());
-                if (f.exists()) e.icon = new BitmapDrawable(c.getResources(), BitmapFactory.decodeFile(f.getPath()));
+                Bitmap b = picture(f);
+                if (b != null) e.icon = new BitmapDrawable(c.getResources(), b);
                 if (e.icon == null) e.icon = c.getPackageManager().getDefaultActivityIcon();
                 String k = IconEditor.shortcutKey(e.pkg, e.id, e.serial); // your own name and icon, if you set them
                 android.graphics.drawable.Drawable own = IconEditor.icon(c, k);
@@ -63,7 +77,7 @@ public final class DrawerShortcuts {
     private static void save(Context c, List<Entry> l) {
         try {
             JSONArray a = new JSONArray();
-            for (Entry e : l) a.put(new JSONObject().put("pkg", e.pkg).put("id", e.id).put("title", e.title).put("serial", e.serial));
+            for (Entry e : l) a.put(new JSONObject().put("pkg", e.pkg).put("id", e.id).put("title", e.saved).put("serial", e.serial));
             Prefs.sp(c).edit().putString("drawer_shortcuts", a.toString()).apply();
         } catch (org.json.JSONException | RuntimeException ignored) { CrashLog.quiet(ignored); }
     }
@@ -74,7 +88,7 @@ public final class DrawerShortcuts {
         Entry e = new Entry();
         e.pkg = shortcut.pkg;
         e.id = shortcut.shortcutId;
-        e.title = shortcut.title;
+        e.title = e.saved = shortcut.title;
         e.serial = shortcut.serial;
         l.add(e);
         save(c, l);

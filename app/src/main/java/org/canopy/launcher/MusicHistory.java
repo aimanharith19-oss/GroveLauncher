@@ -323,8 +323,7 @@ public final class MusicHistory {
                 if (p.length < 6) continue;
                 Track t = new Track();
                 t.key = p[0]; t.title = p[1]; t.artist = p[2]; t.pkg = p[3];
-                t.plays = Integer.parseInt(p[4]);
-                t.last = Long.parseLong(p[5]);
+                try { t.plays = Integer.parseInt(p[4]); t.last = Long.parseLong(p[5]); } catch (NumberFormatException bad) { continue; } // one damaged line, not the whole history
                 if (isVideoApp(t.pkg)) { dropped = true; continue; } // counted by an older version: videos are left out now
                 tracks.put(t.key, t);
             }
@@ -374,7 +373,7 @@ public final class MusicHistory {
         if (app == null) return;
         final List<Track> copy = new ArrayList<>(tracks.values());
         final File f = file(app);
-        App.IO.execute(new Runnable() {
+        App.DISK.execute(new Runnable() {
             @Override public void run() {
                 try {
                     File tmp = new File(f.getPath() + ".tmp");

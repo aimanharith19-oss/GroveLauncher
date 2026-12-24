@@ -5,6 +5,7 @@
 package org.canopy.launcher;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Bundle;
 
 import java.util.LinkedHashMap;
@@ -23,10 +24,15 @@ public final class AdBlock {
 
     public static boolean enabled(Context c) { return Prefs.sp(c).getBoolean("web_adblock", true) && Guard.active(c); }
 
-    public static boolean shouldBlock(Context c, String host, String pageHost) {
+    /** On the main thread only an answer already known counts (asking takes too long); the question is then asked for next time. */
+    public static boolean shouldBlock(final Context c, final String host, final String pageHost) {
         if (host == null || !enabled(c)) return false;
         String key = host + "|" + pageHost;
         synchronized (cache) { Boolean v = cache.get(key); if (v != null) return v; }
+        if (android.os.Looper.getMainLooper().isCurrentThread()) {
+            App.IO.execute(new Runnable() { @Override public void run() { shouldBlock(c, host, pageHost); } });
+            return false;
+        }
         Bundle b = Guard.check(c, "https://" + host + "/", pageHost, false, "popup");
         if (b == null) return false;
         boolean r = b.getBoolean("block");

@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -48,6 +49,7 @@ import java.util.Set;
  * between apps, multi-select, frequent apps, wave A–Z scrubber, pinch to resize, swipe down to close.
  */
 public final class DrawerView extends FrameLayout {
+    private static final java.util.Random RNG = new java.util.Random(); // one, reused (a new one each time was wasteful)
     private final LauncherActivity launcher;
     private final LinearLayout content;
     private final EditText search;
@@ -66,6 +68,32 @@ public final class DrawerView extends FrameLayout {
     private int barFullH;
     private ImageView searchBtn;
 
+    private static final String[] HINTS = {
+            "Small steps every day", "You've got this", "Make today count", "Progress, not perfection",
+            "Stay curious", "Keep going", "Dream big, start small", "One thing at a time", "Be kind to yourself",
+            "Done is better than perfect", "Start where you are", "Believe in yourself", "Do it with heart",
+            "Every day is a fresh start", "Focus on what matters", "Little by little", "Choose joy today",
+            "Your pace is fine", "Breathe. Then begin.", "Today is yours", "Be brave today", "Keep it simple",
+            "Learn something new", "Trust the process", "Make it happen", "Stay humble, work hard",
+            "Good things take time", "Rest, then rise", "Be the energy you want", "You are enough",
+    };
+    private int lastHint = -1;
+
+    /** A new short motivational line in the search box each time the drawer opens; only lines that fit on one line. */
+    private void newHint() {
+        float room = search.getWidth() - search.getPaddingLeft() - search.getPaddingRight();
+        android.graphics.Paint p = search.getPaint();
+        java.util.Random r = RNG;
+        for (int tries = 0; tries < 20; tries++) {
+            int i = r.nextInt(HINTS.length);
+            if (i == lastHint) continue;
+            if (room > 0 && p.measureText(HINTS[i]) > room) continue;
+            lastHint = i;
+            search.setHint(HINTS[i]);
+            return;
+        }
+    }
+
     /** The search bar's button shows Gemini, or the icon of the app / shortcut you chose for it. */
     private void updateSearchButton() {
         if (searchBtn == null) return;
@@ -77,7 +105,7 @@ public final class DrawerView extends FrameLayout {
         searchBtn.setPadding(p, p, p, p);
     }
     private int rowTopOpen = -1; // the tab row's top while the full search bar is in the layout
-    private final TopBar topBar;
+    private final AcrylicBar acrylic;
     private final LinearLayout scrollContent;
     private final ImageView clearBtn;
     private boolean swipingTab, downOnTabs;
@@ -89,7 +117,7 @@ public final class DrawerView extends FrameLayout {
     private LinearLayout frequent;
     private final TextView selectCount;
     private final HorizontalScrollView tabScroll;
-    // ---- YouTube-style tab paging: the list follows the finger, the next tab slides in beside it, the line slides along
+    // ---- YouTube-style tab paging: the list follows the finger, the next tab slides in beside it, the pill slides along
     private FrameLayout peek;                     // the neighbouring tab's real list, slid in beside the current one
     private LinearLayout peekContent, peekFreq;
     private DrawerGrid peekGrid;
@@ -118,30 +146,36 @@ public final class DrawerView extends FrameLayout {
     DrawerView(LauncherActivity c) {
         super(c);
         launcher = c;
-        pal = Ui.palette(c);
+        pal = Ui.drawerPalette(c);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
-        setBackgroundColor(pal.bg);
+        // Pixel Launcher: the drawer is a sheet in the wallpaper's surface colour with rounded top corners
+        android.graphics.drawable.GradientDrawable sheet = new android.graphics.drawable.GradientDrawable();
+        sheet.setColor(Ui.alpha(Ui.drawerBg(c), Math.round(Prefs.drawerOpacity(c) * 2.55f)));
+        float sr = Ui.dp(c, 28);
+        sheet.setCornerRadii(new float[]{sr, sr, sr, sr, 0, 0, 0, 0});
+        setBackground(sheet);
 
         content = new LinearLayout(c);
         content.setOrientation(LinearLayout.VERTICAL);
         addView(content, new LayoutParams(-1, -1));
-        // The lists fill the drawer, and the search bar + tabs float over them on the top bar.
+        // Fluent layout: the lists fill the drawer, and the search bar + tabs float over them on an acrylic bar.
         stack = new FrameLayout(c);
         content.addView(stack, new LinearLayout.LayoutParams(-1, 0, 1));
-        topBar = new TopBar(c);
-        topBar.setClickable(true); // taps on the bar never fall through to apps scrolled beneath it
+        acrylic = new AcrylicBar(c, pal.bg);
+        acrylic.setClickable(true); // taps on the bar never fall through to apps scrolled beneath it
 
-        // the search line: your app / Gemini, the field, clear, options
+        // Google-style pill search bar: search icon, field, clear, voice, menu — all inside the pill.
         final LinearLayout header = new LinearLayout(c);
         searchBar = header;
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackground(Ui.edge(c, 0, Ui.BOTTOM));
-        header.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 8), 0);
+        // Same design as the tab names: a flat soft pill, tab colours and type
+        header.setBackground(Ui.searchBox(c));
+        header.setPadding(Ui.dp(c, 10), 0, Ui.dp(c, 6), 0);
         // Gemini: opens the Gemini overlay, like holding the power button
         final ImageView gemini = new ImageView(c);
         searchBtn = gemini;
         updateSearchButton();
-        gemini.setBackground(Ui.press(0));
+        gemini.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         gemini.setContentDescription("Gemini, or the app you chose. Hold to change");
         gemini.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) { hideIme(); launcher.searchButton(); }
@@ -153,22 +187,27 @@ public final class DrawerView extends FrameLayout {
             }
         });
         header.addView(gemini, new LinearLayout.LayoutParams(Ui.dp(c, 38), Ui.dp(c, 38)));
-        search = Ui.field(c);
-        search.setHint("Search");
-        search.setTextSize(20);
-        search.setTypeface(Ui.LIGHT);
+        search = new EditText(c);
+        Ui.tintField(c, search);
+        search.setHint("Keep going");
+        search.setTextColor(pal.text);
+        search.setHintTextColor(pal.subtext);
+        search.setTextSize(16);
+        search.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        search.setBackground(null);
         search.setSingleLine(true);
         search.setPadding(Ui.dp(c, 8), 0, Ui.dp(c, 4), 0);
         search.setImeOptions(EditorInfo.IME_ACTION_GO);
-        header.addView(search, new LinearLayout.LayoutParams(0, Ui.dp(c, 60), 1));
+        header.addView(search, new LinearLayout.LayoutParams(0, Ui.dp(c, 54), 1));
         int bs = Ui.dp(c, 38);
         clearBtn = Ui.iconButton(c, R.drawable.ic_close, pal.subtext, new OnClickListener() {
             @Override public void onClick(View v) { search.setText(""); }
         });
         clearBtn.setVisibility(GONE);
         header.addView(clearBtn, new LinearLayout.LayoutParams(bs, bs));
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 60));
-        topBar.addView(header, hlp);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, Ui.dp(c, 54));
+        hlp.setMargins(Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
+        acrylic.addView(header, hlp);
 
         searchEverywhere = Ui.text(c, "", 14, pal.accent);
         searchEverywhere.setPadding(Ui.dp(c, 6), Ui.dp(c, 10), Ui.dp(c, 6), Ui.dp(c, 2));
@@ -176,15 +215,17 @@ public final class DrawerView extends FrameLayout {
         searchEverywhere.setOnClickListener(new OnClickListener() {
             @Override public void onClick(View v) { launcher.openSearch(search.getText().toString()); }
         });
-        topBar.addView(searchEverywhere);
+        acrylic.addView(searchEverywhere);
 
         tabScroll = new HorizontalScrollView(c);
         tabScroll.setHorizontalScrollBarEnabled(false);
         // The strip is as wide as its tabs (so it always scrolls all the way to the last one) and is centred when they are few.
-        tabBar = new TabStrip(c);
-        ((TabStrip) tabBar).setMark(Ui.tabMark(c));
+        tabBar = new PillStrip(c);
+        // Material You: every tab is its own pill; the current one is the tonal accent pill that springs (and stretches) between tabs
+        ((PillStrip) tabBar).setPill(Ui.tabBubble(c), false);
+        ((PillStrip) tabBar).setSlot(Ui.round(pal.surfaceAlt, Ui.dp(c, 100)));
         tabScroll.setHorizontalFadingEdgeEnabled(false);
-        tabScroll.setFillViewport(true); // tabs that fit share the full width (layout weights), measured in one pass
+        tabScroll.setFillViewport(true); // tabs that fit share the full width (layout weights), measured in one pass // a fade at the ends used to eat the first / last tab's pill
         tabBar.setGravity(Gravity.CENTER);
         tabBar.addOnLayoutChangeListener(new OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -199,7 +240,7 @@ public final class DrawerView extends FrameLayout {
                 tabScroll.scrollTo(Math.max(0, Math.min(max, cur.getLeft() - (vw - cur.getWidth()) / 2)), 0);
             }
         });
-        
+        tabBar.setPadding(Ui.dp(c, 2), Ui.dp(c, 4), Ui.dp(c, 2), Ui.dp(c, 4));
         tabScroll.addView(tabBar, new LayoutParams(-2, -2));
         tabScroll.addOnLayoutChangeListener(new OnLayoutChangeListener() { // re-fit whenever the bar's width changes
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
@@ -209,16 +250,20 @@ public final class DrawerView extends FrameLayout {
         // Tab row: when you scroll down the search bar folds into a search icon at the start of this row.
         tabRow = new LinearLayout(c);
         tabRow.setGravity(Gravity.CENTER_VERTICAL); // search icon, tab names and ⋮ all on one centre line
+        tabRow.setPadding(0, Ui.dp(c, 8), 0, Ui.dp(c, 2));
         miniSearch = Ui.iconButton(c, R.drawable.ic_search, pal.accent, new OnClickListener() {
             @Override public void onClick(View v) { expandSearch(true); }
         });
+        // Same design as the tabs: a rounded pill of the same height, with the icon in the tab text colour.
+        miniSearch.setImageDrawable(Ui.tinted(c, R.drawable.ic_search, pal.text));
+        miniSearch.setBackground(Ui.surface(c, pal.surfaceAlt, Ui.dp(c, 100)));
         miniSearch.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         miniSearch.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
         miniSearch.setContentDescription("Search");
         miniSearch.setVisibility(GONE);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
         mlp.gravity = Gravity.CENTER_VERTICAL;
-        
+        mlp.setMargins(0, 0, Ui.dp(c, 8), 0);
         tabRow.addView(miniSearch, mlp);
         tabRow.addView(tabScroll, new LinearLayout.LayoutParams(0, -2, 1));
         // ⋮ drawer options, always at the right edge
@@ -226,18 +271,25 @@ public final class DrawerView extends FrameLayout {
             @Override public void onClick(View v) { createMenu(); }
         });
         more.setContentDescription("Drawer options");
-        more.setPadding(Ui.dp(c, 11), Ui.dp(c, 11), Ui.dp(c, 11), Ui.dp(c, 11));
-        more.setBackground(Ui.press(0));
+        // matching pill, like the search icon and the tabs
+        more.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        more.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
+        more.setBackground(Ui.surface(c, pal.surfaceAlt, Ui.dp(c, 100))); // round glass button, like the tab bar
+        LinearLayout.LayoutParams molp = new LinearLayout.LayoutParams(Ui.dp(c, 46), Ui.dp(c, 46));
+        molp.gravity = Gravity.CENTER_VERTICAL;
+        molp.setMargins(Ui.dp(c, 8), 0, 0, 0);
+        // Pixel Launcher: ⋮ sits inside the search bar; the tabs (like Personal / Work) are pills right under it
+        more.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         header.addView(more, new LinearLayout.LayoutParams(Ui.dp(c, 44), Ui.dp(c, 44)));
         tabRow.setGravity(Gravity.CENTER);
-        tabRow.setPadding(Ui.dp(c, 12), 0, Ui.dp(c, 12), 0);
-        topBar.addView(tabRow, topBar.indexOfChild(header) + 1, new LinearLayout.LayoutParams(-1, -2));
+        tabRow.setPadding(Ui.dp(c, 12), Ui.dp(c, 2), Ui.dp(c, 12), Ui.dp(c, 8));
+        acrylic.addView(tabRow, acrylic.indexOfChild(header) + 1, new LinearLayout.LayoutParams(-1, -2));
 
         empty = Ui.text(c, "", 14, pal.subtext);
         empty.setGravity(Gravity.CENTER);
         empty.setPadding(0, Ui.dp(c, 24), 0, Ui.dp(c, 8));
         empty.setVisibility(GONE);
-        topBar.addView(empty);
+        acrylic.addView(empty);
 
         inline = new SearchOverlay(c, search, new Runnable() {
             @Override public void run() { close(true); }
@@ -245,7 +297,7 @@ public final class DrawerView extends FrameLayout {
         inline.setVisibility(GONE);
         inline.setScrollListener(new View.OnScrollChangeListener() {
             @Override public void onScrollChange(View v, int x, int y, int ox, int oy) {
-                if (searchMode) topBar.setScrolled(y / (float) Ui.dp(getContext(), 24));
+                if (searchMode) acrylic.setShadow(y / (float) Ui.dp(getContext(), 24));
             }
         });
         stack.addView(inline, new LayoutParams(-1, -1));
@@ -262,8 +314,8 @@ public final class DrawerView extends FrameLayout {
         scrollContent.addView(frequent, new LinearLayout.LayoutParams(-1, -2));
         freqLine = new View(c);
         freqLine.setBackgroundColor(pal.divider);
-        LinearLayout.LayoutParams fll = new LinearLayout.LayoutParams(-1, Ui.hair(c));
-        fll.setMargins(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
+        LinearLayout.LayoutParams fll = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+        fll.setMargins(Ui.dp(c, 24), Ui.dp(c, 4), Ui.dp(c, 24), Ui.dp(c, 6));
         scrollContent.addView(freqLine, fll);
         grid = new DrawerGrid(c, gridHost);
         scrollContent.addView(grid, new LinearLayout.LayoutParams(-1, -2));
@@ -271,14 +323,14 @@ public final class DrawerView extends FrameLayout {
         box.addView(scroll, new LayoutParams(-1, -1));
         scroll.setOnScrollChangeListener(new View.OnScrollChangeListener() {
             @Override public void onScrollChange(View v, int x, int y, int ox, int oy) {
-                topBar.setScrolled(y / (float) Ui.dp(getContext(), 24));
+                acrylic.setShadow(y / (float) Ui.dp(getContext(), 24));
                 // the search bar stays folded into its icon; if it was opened but left empty, scrolling folds it again
                 if (searchMode || search.length() > 0) return;
                 if (collapse == 0f && y > oy + 2 && y > Ui.dp(getContext(), 24)) collapseSearch();
                 else if (collapse == 1f && y == 0) animateCollapse(0f); // back at the top: the full bar returns
             }
         });
-        wave = new AlphabetWave(c, pal.subtext);
+        wave = new AlphabetWave(c, pal.subtext, pal.accent);
         wave.setListener(new AlphabetWave.Listener() {
             @Override public void onLetter(int section) {
                 if (sectionItems.length == 0) return;
@@ -298,8 +350,8 @@ public final class DrawerView extends FrameLayout {
         peekContent.addView(peekFreq, new LinearLayout.LayoutParams(-1, -2));
         peekLine = new View(c); // same divider as the real list, so the swapped-in list lands in exactly the same place
         peekLine.setBackgroundColor(pal.divider);
-        LinearLayout.LayoutParams pll = new LinearLayout.LayoutParams(-1, Ui.hair(c));
-        pll.setMargins(0, Ui.dp(c, 6), 0, Ui.dp(c, 6));
+        LinearLayout.LayoutParams pll = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1)));
+        pll.setMargins(Ui.dp(c, 24), Ui.dp(c, 4), Ui.dp(c, 24), Ui.dp(c, 6));
         peekLine.setVisibility(GONE);
         peekContent.addView(peekLine, pll);
         peekGrid = new DrawerGrid(c, gridHost);
@@ -307,7 +359,7 @@ public final class DrawerView extends FrameLayout {
         peek.addView(peekContent, new LayoutParams(-1, -2));
         peek.setVisibility(GONE);
         stack.addView(peek, new LayoutParams(-1, -1));
-        stack.addView(topBar, new LayoutParams(-1, -2, Gravity.TOP));
+        stack.addView(acrylic, new LayoutParams(-1, -2, Gravity.TOP));
         // The fold follows the real layout every frame: whatever the layout has already taken away
         // (bar gone) is subtracted from the offset, so the tab row never jumps for a frame at the start or end.
         getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
@@ -322,12 +374,13 @@ public final class DrawerView extends FrameLayout {
                 float vis = foldDistance() * collapse, lost = rowTopOpen - tabRow.getTop();
                 float off = Math.max(0f, vis - lost);
                 if (Float.compare(tabRow.getTranslationY(), -off) != 0) tabRow.setTranslationY(-off);
-                topBar.setCut(off);
+                acrylic.setCut(off);
                 return true;
             }
         });
+        acrylic.setSource(box);
         // Lists start below the floating bar, then scroll underneath it.
-        topBar.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+        acrylic.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
             @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
                 // ignore size changes while the search bar folds / unfolds, so the list doesn't jump
                 if (b - t != ob - ot && collapseAnim == null) applyListPadding();
@@ -338,7 +391,9 @@ public final class DrawerView extends FrameLayout {
         // Multi-select action bar (Nova-style batch actions)
         selectBar = new LinearLayout(c);
         selectBar.setGravity(Gravity.CENTER_VERTICAL);
-        selectBar.setBackground(Ui.edge(c, pal.raised, Ui.TOP));
+        selectBar.setBackground(Ui.layer(c, pal.surface, 24));
+        selectBar.setElevation(Ui.dp(c, 8));
+        selectBar.setPadding(Ui.dp(c, 16), Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 6));
         selectCount = Ui.text(c, "", 15, pal.text);
         selectBar.addView(selectCount, new LinearLayout.LayoutParams(0, -2, 1));
         selectBar.addView(barButton("Home", new OnClickListener() { @Override public void onClick(View v) { bulk(0); } }));
@@ -353,6 +408,7 @@ public final class DrawerView extends FrameLayout {
         }), new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40)));
         selectBar.setVisibility(GONE);
         LayoutParams sblp = new LayoutParams(-1, -2, Gravity.BOTTOM);
+        sblp.setMargins(Ui.dp(c, 12), 0, Ui.dp(c, 12), Ui.dp(c, 16));
         addView(selectBar, sblp);
 
         search.addTextChangedListener(new TextWatcher() {
@@ -373,7 +429,7 @@ public final class DrawerView extends FrameLayout {
 
     private TextView barButton(String label, OnClickListener l) {
         TextView t = Ui.text(getContext(), label, 14, pal.accent);
-        t.setTypeface(Ui.MEDIUM);
+        t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         t.setPadding(Ui.dp(getContext(), 10), Ui.dp(getContext(), 10), Ui.dp(getContext(), 10), Ui.dp(getContext(), 10));
         t.setOnClickListener(l);
         return t;
@@ -383,19 +439,29 @@ public final class DrawerView extends FrameLayout {
 
     private int lastTop;
     private View freqLine;
+    /** Text on the current tab's solid pill. */
+    private int selText() { return pal.onAccent; }
+
+    /** A tab's own pill: surface container when not chosen; clear when chosen (the accent pill sits behind it). */
+    private android.graphics.drawable.Drawable chipBg(boolean on) {
+        Context c = getContext();
+        return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(pal.press),
+                null, Ui.round(0xFFFFFFFF, Ui.dp(c, 100))); // the strip draws the resting pills under the moving one
+    }
+
     public void setInsets(int top, int bottom) {
         insetBottom = bottom;
         lastTop = top;
-        int h = Ui.dp(getContext(), 6); // the grid's own margin
+        int h = Ui.dp(getContext(), 6);
         content.setPadding(0, 0, 0, 0);
         // big screens: the search bar and tabs keep a comfortable width, the app grid uses the room (more columns, a margin)
-        int hs = Ui.sideFor(getContext(), 720), hg = Ui.wide(getContext()) ? h + Ui.sideFor(getContext(), 1200) + Ui.dp(getContext(), 12) : h;
-        topBar.setPadding(hs, top, hs, 0);
+        int hs = h + Ui.sideFor(getContext(), 720), hg = Ui.wide(getContext()) ? h + Ui.sideFor(getContext(), 1200) + Ui.dp(getContext(), 12) : h;
+        acrylic.setPadding(hs, top + Ui.dp(getContext(), 8), hs, Ui.dp(getContext(), 4));
         scrollContent.setPadding(hg, 0, hg, 0);
         grid.setPadding(0, Ui.dp(getContext(), 6), gridRightPad(), bottom + Ui.dp(getContext(), 8));
         applyListPadding();
-        int bp = Ui.dp(getContext(), 8);
-        selectBar.setPadding(Ui.side(getContext()), bp, bp, bottom + bp);
+        ViewGroup.LayoutParams sbl = selectBar.getLayoutParams();
+        if (sbl instanceof LayoutParams) ((LayoutParams) sbl).bottomMargin = bottom + Ui.dp(getContext(), 16);
         inline.setBottomInset(bottom);
     }
 
@@ -484,7 +550,7 @@ public final class DrawerView extends FrameLayout {
                 tabScroll.setTranslationX(oldL - nl);
                 tabScroll.setScaleX(oldW / (float) nw);
                 tabScroll.animate().translationX(0).scaleX(1f).setDuration(Anim.dur(getContext(), 260))
-                        .setInterpolator(Anim.OUT).start();
+                        .setInterpolator(Anim.SOFT).start();
                 return true;
             }
         });
@@ -499,9 +565,9 @@ public final class DrawerView extends FrameLayout {
         searchBar.setScaleY(1f - 0.12f * f);
         searchBar.setPivotX(Ui.dp(getContext(), 28));
         searchBar.setPivotY(0);
-        // While the bar is still in the layout, slide the tab row up over it and trim the bar to match.
+        // While the bar is still in the layout, slide the tab row up over it and trim the acrylic to match.
         tabRow.setTranslationY(barInLayout ? -cut : 0);
-        topBar.setCut(barInLayout ? cut : 0);
+        acrylic.setCut(barInLayout ? cut : 0);
         miniSearch.setAlpha(Math.min(1f, f * 1.5f));
         miniSearch.setScaleX(0.6f + 0.4f * f);
         miniSearch.setScaleY(0.6f + 0.4f * f);
@@ -513,10 +579,10 @@ public final class DrawerView extends FrameLayout {
         if (target == 1f) {
             searchBar.setVisibility(GONE);
             tabRow.setTranslationY(0);
-            topBar.setCut(0);
+            acrylic.setCut(0);
         } else {
             tabRow.setTranslationY(0);
-            topBar.setCut(0);
+            acrylic.setCut(0);
             searchBar.setAlpha(1f);
             searchBar.setScaleX(1f);
             searchBar.setScaleY(1f);
@@ -527,10 +593,10 @@ public final class DrawerView extends FrameLayout {
     }
 
     private void updateTabRow() {
-        tabRow.setVisibility(searchMode || selecting || tabKeys().size() < 2 ? GONE : VISIBLE); // no tab row with one tab
+        tabRow.setVisibility(searchMode || selecting || tabKeys().size() < 2 ? GONE : VISIBLE); // like Pixel: no tab row with one tab
     }
 
-    /** Resting state: the search line at the top, the tabs under it. */
+    /** Resting state (Pixel Launcher): the search bar at the top, the tab pills under it. */
     private void foldNow() {
         collapse = 0f;
         searchBar.setVisibility(VISIBLE);
@@ -538,7 +604,7 @@ public final class DrawerView extends FrameLayout {
         searchBar.setScaleX(1f);
         searchBar.setScaleY(1f);
         tabRow.setTranslationY(0);
-        topBar.setCut(0);
+        acrylic.setCut(0);
         miniSearch.setVisibility(GONE);
         updateTabRow();
         post(new Runnable() { @Override public void run() { applyListPadding(); } });
@@ -546,10 +612,10 @@ public final class DrawerView extends FrameLayout {
 
     private void applyListPadding() {
         if (collapse == 1f) return; // folded: keep the list where it is (a smaller padding made it jump up), the full bar comes back at the top
-        int top = Math.max(0, topBar.getHeight());
+        int top = Math.max(0, acrylic.barHeight());
         if (top == 0) top = lastTop + Ui.dp(getContext(), 8) + Ui.dp(getContext(), 64);
         scroll.setPadding(0, top, 0, 0);
-        inline.setTopInset(top, 0);
+        inline.setTopInset(top, Ui.dp(getContext(), 6));
         wave.setPadding(0, top + Ui.dp(getContext(), 8), Ui.dp(getContext(), 12), insetBottom + Ui.dp(getContext(), 40));
     }
 
@@ -632,7 +698,8 @@ public final class DrawerView extends FrameLayout {
         updateSelectBar();
         clearBtn.setVisibility(search.length() > 0 ? VISIBLE : GONE);
         boolean nowSearching = !q.isEmpty() && !selecting;
-        topBar.setScrolled(nowSearching ? (inline.canScrollUp() ? 1f : 0f) : scroll.getScrollY() / (float) Ui.dp(getContext(), 24));
+        acrylic.setSource(nowSearching ? inline : box);
+        acrylic.setShadow(nowSearching ? (inline.canScrollUp() ? 1f : 0f) : scroll.getScrollY() / (float) Ui.dp(getContext(), 24));
         if (nowSearching) {
             inline.setVisibility(VISIBLE);
             box.setVisibility(GONE);
@@ -768,13 +835,13 @@ public final class DrawerView extends FrameLayout {
 
     private String tabSig;
 
-    /** Recolours the tabs for the current one and moves the line. */
+    /** Recolours the tabs for the current one and moves the pill. */
     private void markTabs() {
         for (int i = 0; i < tabBar.getChildCount(); i++) {
             View v = tabBar.getChildAt(i);
-            if (v instanceof TextView) ((TextView) v).setTextColor(tab.equals(v.getTag()) ? pal.text : pal.subtext);
+            if (v instanceof TextView) ((TextView) v).setTextColor(tab.equals(v.getTag()) ? selText() : pal.text);
         }
-        ((TabStrip) tabBar).select(chipFor(tab));
+        ((PillStrip) tabBar).select(chipFor(tab));
     }
 
     private void buildTabs(List<DrawerGroups.Group> tabs, boolean work) {
@@ -783,7 +850,7 @@ public final class DrawerView extends FrameLayout {
         for (DrawerGroups.Group g : tabs) sb.append('|').append(g.id).append(':').append(g.name);
         String sig = sb.toString();
         tabScroll.setVisibility(!tabs.isEmpty() || work ? VISIBLE : GONE); // always: searching hides it, this brings it back
-        if (sig.equals(tabSig) && tabBar.getChildCount() > 0) { markTabs(); return; } // same tabs: nothing to rebuild (a rebuild made the line jump)
+        if (sig.equals(tabSig) && tabBar.getChildCount() > 0) { markTabs(); return; } // same tabs: nothing to rebuild (a rebuild made the pill jump)
         tabSig = sig;
         if (tabScroll.getWidth() > 0 && tabBar.getChildCount() > 0) keepScroll = tabScroll.getScrollX();
         tabBar.removeAllViews();
@@ -793,7 +860,7 @@ public final class DrawerView extends FrameLayout {
         addChip(tabName("all", "All"), "all", null);
         if (work) { addChip(tabName("personal", "Personal"), "personal", null); addChip(tabName("work", "Work"), "work", null); }
         for (DrawerGroups.Group g : tabs) addChip(g.name, "t" + g.id, g);
-        ((TabStrip) tabBar).select(chipFor(tab));
+        ((PillStrip) tabBar).select(chipFor(tab));
         tabScroll.post(new Runnable() { @Override public void run() { fillTabs(); } });
     }
 
@@ -805,16 +872,17 @@ public final class DrawerView extends FrameLayout {
     private void addChip(String name, final String key, final DrawerGroups.Group g) {
         Context c = getContext();
         boolean on = key.equals(tab);
+        // Natural, easy-to-hit tabs: the current one is a soft accent pill with bold text, the others plain text.
         // sized to the screen: text, padding and height grow on bigger screens and shrink a little on small ones
         float k = tabScale(c);
-        TextView t = Ui.text(c, name, 15 * k, on ? pal.text : pal.subtext);
-        // the same weight for every tab (the line and colour mark the current one), so choosing a tab never changes the widths and the strip doesn't shift
-        t.setTypeface(Ui.MEDIUM);
+        TextView t = Ui.text(c, name, 15 * k, on ? selText() : pal.text);
+        // the same weight for every tab (the pill and colour mark the current one), so choosing a tab never changes the widths and the strip doesn't shift
+        t.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         t.setSingleLine(true);
         t.setGravity(Gravity.CENTER);
         t.setMinWidth(Ui.dp(c, 60 * k));
-        t.setPadding(Ui.dp(c, 16 * k), Ui.dp(c, 14 * k), Ui.dp(c, 16 * k), Ui.dp(c, 14 * k));
-        t.setBackground(Ui.press(0));
+        t.setPadding(Ui.dp(c, 16 * k), Ui.dp(c, 9 * k), Ui.dp(c, 16 * k), Ui.dp(c, 9 * k));
+        t.setBackground(chipBg(on));
         // build the tab's list the moment your finger touches it, so the slide itself starts instantly when you lift
         t.setOnTouchListener(new OnTouchListener() {
             @Override public boolean onTouch(View v, android.view.MotionEvent e) {
@@ -830,7 +898,7 @@ public final class DrawerView extends FrameLayout {
                 if (key.equals(tab)) return;
                 List<String> keys = tabKeys();
                 int from = keys.indexOf(tab), to = keys.indexOf(key);
-                if (from < 0 || to < 0) { tab = key; refresh(); return; }
+                if (from < 0 || to < 0) { tab = key; refresh(); revealList(); return; }
                 goToTab(key, to > from ? 1 : -1, 0f);
             }
         });
@@ -840,6 +908,7 @@ public final class DrawerView extends FrameLayout {
         });
         t.setTag(key);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2, 1f);
+        lp.leftMargin = lp.rightMargin = Ui.dp(c, 3);
         tabBar.addView(t, lp);
         if (on) revealTab = t;
     }
@@ -893,13 +962,13 @@ public final class DrawerView extends FrameLayout {
     private void renameTab(final String key, final DrawerGroups.Group g) {
         final Context c = getContext();
         if (Anim.haptics(c)) performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-        final EditText name = Ui.lineField(c);
+        final EditText name = Ui.tintField(c, new EditText(c));
         name.setSingleLine(true);
         String def = "all".equals(key) ? "All" : "personal".equals(key) ? "Personal" : "Work";
         name.setText(g != null ? g.name : tabName(key, def));
         name.setSelectAllOnFocus(true);
         FrameLayout wrap = new FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
+        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
         wrap.addView(name);
         android.app.AlertDialog.Builder b = Ui.dialog(c).setTitle("Tab name").setView(wrap)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
@@ -1032,7 +1101,7 @@ public final class DrawerView extends FrameLayout {
             final List<DrawerGroups.Group> all = isTab ? store : DrawerGroups.foldersIn(store, folderTab());
             String[] names = new String[all.size() + 1];
             for (int i = 0; i < all.size(); i++) names[i] = all.get(i).name;
-            names[all.size()] = isTab ? "New tab…" : "New folder…";
+            names[all.size()] = isTab ? "+ New tab…" : "+ New folder…";
             Ui.dialog(c).setTitle(isTab ? "Move " + apps.size() + " apps to tab" : "Move " + apps.size() + " apps to folder")
                     .setItems(names, new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) {
@@ -1052,11 +1121,12 @@ public final class DrawerView extends FrameLayout {
 
     private void askName(final boolean isTab, final List<String> keys) {
         final Context c = getContext();
-        final EditText name = Ui.lineField(c);
+        final EditText name = new EditText(c);
+        Ui.tintField(c, name);
         name.setHint(isTab ? "Tab name" : "Folder name");
         name.setSingleLine(true);
         FrameLayout wrap = new FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
+        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
         wrap.addView(name);
         Ui.dialog(c).setTitle(isTab ? "New drawer tab" : "New drawer folder").setView(wrap)
                 .setPositiveButton("Create", new DialogInterface.OnClickListener() {
@@ -1246,11 +1316,12 @@ public final class DrawerView extends FrameLayout {
 
     public void newGroup(final boolean isTab, final AppInfo seed) {
         final Context c = getContext();
-        final EditText name = Ui.lineField(c);
+        final EditText name = new EditText(c);
+        Ui.tintField(c, name);
         name.setHint(isTab ? "Tab name (e.g. Work, Games)" : "Folder name");
         name.setSingleLine(true);
         FrameLayout wrap = new FrameLayout(c);
-        wrap.setPadding(Ui.dp(c, Ui.SIDE), Ui.dp(c, 8), Ui.dp(c, Ui.SIDE), 0);
+        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 8), Ui.dp(c, 20), 0);
         wrap.addView(name);
         Ui.dialog(c).setTitle(isTab ? "New drawer tab" : "New drawer folder").setView(wrap)
                 .setPositiveButton("Next", new DialogInterface.OnClickListener() {
@@ -1293,7 +1364,7 @@ public final class DrawerView extends FrameLayout {
         final Context c = getContext();
         Ui.dialog(c).setTitle(g.name)
                 .setItems(isTab ? new String[]{"Choose apps", "Rename", "Move left", "Delete tab"}
-                                : new String[]{"Choose apps", "Rename", "Open", "Delete folder (apps stay in drawer)"},
+                                : new String[]{"Choose apps", "Rename", "Open", "Delete folder (apps stay in drawer)", "Folder colours"},
                         new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int w) {
                                 List<DrawerGroups.Group> all = isTab ? DrawerGroups.tabs(c) : DrawerGroups.folders(c);
@@ -1301,6 +1372,7 @@ public final class DrawerView extends FrameLayout {
                                 if (live == null) return;
                                 if (w == 0) { pickApps(live, isTab); return; }
                                 if (w == 1) { rename(live, isTab); return; }
+                                if (w == 4) { launcher.folderColours(); return; }
                                 if (w == 2) {
                                     if (!isTab) { launcher.openDrawerFolder(live); return; }
                                     int i = all.indexOf(live);
@@ -1354,7 +1426,7 @@ public final class DrawerView extends FrameLayout {
         final List<DrawerGroups.Group> all = isTab ? store : DrawerGroups.foldersIn(store, folderTab());
         String[] names = new String[all.size() + 1];
         for (int i = 0; i < all.size(); i++) names[i] = all.get(i).name;
-        names[all.size()] = isTab ? "New tab…" : "New folder…";
+        names[all.size()] = isTab ? "+ New tab…" : "+ New folder…";
         Ui.dialog(c).setTitle(isTab ? "Move to tab" : "Move to drawer folder").setItems(names, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
                 if (w == all.size()) { newGroup(isTab, a); return; }
@@ -1380,6 +1452,7 @@ public final class DrawerView extends FrameLayout {
     // ------------------------------------------------------------------ open / close
 
     public void open(boolean focusSearch) {
+        newHint();
         updateSearchButton(); // the chosen app may not have been loaded when the drawer was built
         if (open) return;
         open = true;
@@ -1388,14 +1461,37 @@ public final class DrawerView extends FrameLayout {
         setVisibility(VISIBLE);
         float h = getHeight() > 0 ? getHeight() : getResources().getDisplayMetrics().heightPixels;
         animate().cancel();
-        setTranslationY(Anim.reduced(c) ? 0 : h * 0.12f);
-        setAlpha(0f);
-        animate().translationY(0).alpha(1f).setDuration(Anim.dur(c, 300)).setInterpolator(Anim.OUT).withLayer().start();
+        if (Anim.minimal(c)) {
+            setTranslationY(0);
+            setAlpha(0f);
+            animate().alpha(1f).setDuration(Anim.dur(c, 160)).start();
+        } else {
+            setTranslationY(Anim.fluid(c) ? h * 0.35f : h);
+            setAlpha(Anim.fluid(c) ? 0f : 0.6f);
+            animate().translationY(0).alpha(1f).setDuration(Anim.dur(c, Anim.fluid(c) ? 560 : 260))
+                    .setInterpolator(Anim.open(c)).withLayer().start();
+        }
         scroll.scrollTo(0, 0);
         // rebuilding the grid waits for the slide to finish, so the swipe itself stays smooth
-        if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, 300));
+        if (Prefs.drawerRows(c) > 0) postDelayed(new Runnable() { @Override public void run() { if (open) refresh(); } }, Anim.dur(c, Anim.fluid(c) ? 560 : 280));
+        revealList();
         clearPeek();
         if (focusSearch || Prefs.sp(c).getBoolean("drawer_keyboard", false)) expandSearch(true);
+    }
+
+    private void revealList() {
+        if (!Anim.fluid(getContext())) return;
+        post(new Runnable() {
+            @Override public void run() {
+                int n = 0, limit = scroll.getHeight() + scroll.getScrollY();
+                for (int i = 0; i < grid.getChildCount(); i++) {
+                    View v = grid.getChildAt(i);
+                    if (v.getTop() > limit) continue;
+                    Anim.stagger(v, n++);
+                }
+                for (int i = 0; i < frequent.getChildCount(); i++) Anim.stagger(frequent.getChildAt(i), i);
+            }
+        });
     }
 
     public void close(boolean animate) {
@@ -1416,7 +1512,9 @@ public final class DrawerView extends FrameLayout {
             setVisibility(INVISIBLE);
             return;
         }
-        animate().translationY(Anim.reduced(c) ? 0 : getHeight() * 0.12f).alpha(0f).setDuration(Anim.dur(c, 200)).setInterpolator(Anim.OUT)
+        float target = Anim.minimal(c) ? 0 : Anim.fluid(c) ? getHeight() * 0.4f : getHeight();
+        animate().translationY(target).alpha(Anim.fluid(c) || Anim.minimal(c) ? 0f : 0.6f)
+                .setDuration(Anim.dur(c, Anim.fluid(c) ? 240 : 220)).setInterpolator(Anim.close(c))
                 .withEndAction(new Runnable() {
                     @Override public void run() { if (!open) setVisibility(INVISIBLE); }
                 }).start();
@@ -1496,7 +1594,7 @@ public final class DrawerView extends FrameLayout {
         goToTab(keys.get(next), dir, Math.abs(box.getTranslationX()) / Math.max(1f, box.getWidth()));
     }
 
-    /** Slide to another tab: both real lists move together (the next one is fully built before it shows), the line follows. */
+    /** Slide to another tab: both real lists move together (the next one is fully built before it shows), the pill follows. */
     private Runnable pendingLanding;
 
     /** Finish a tab change that is still waiting to swap the real list in. */
@@ -1510,8 +1608,8 @@ public final class DrawerView extends FrameLayout {
 
     /**
      * Slide to another tab. All heavy work happens before or after the motion, never during it:
-     * the next tab's list is built first, then the line and both lists move with nothing else on the main thread,
-     * and the real list is swapped in only once the line has settled (the neighbour looks identical meanwhile).
+     * the next tab's list is built first, then the pill and both lists move with nothing else on the main thread,
+     * and the real list is swapped in only once the pill has settled (the neighbour looks identical meanwhile).
      */
     private void goToTab(final String key, final int dir, float done) {
         landNow();
@@ -1523,11 +1621,11 @@ public final class DrawerView extends FrameLayout {
         if (Anim.haptics(getContext())) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
         String was = tab;
         tab = key;
-        markTabs();                            // text colours and the line, drawn on the strip's canvas only
+        markTabs();                            // text colours + pill spring, drawn on the strip's canvas only
         tab = was;
-        ((TabStrip) tabBar).endDrag();
+        ((PillStrip) tabBar).endDrag();
         long ms = Anim.dur(getContext(), Math.max(260, Math.round(420 * (1f - Math.min(0.6f, done)))));
-        android.animation.TimeInterpolator ease = Anim.OUT;
+        android.animation.TimeInterpolator ease = Anim.SOFT;
         if (hasPeek) {
             peek.setTranslationX(box.getTranslationX() + dir * w);
             peek.animate().translationX(0).setDuration(ms).setInterpolator(ease).withLayer().start();
@@ -1537,7 +1635,7 @@ public final class DrawerView extends FrameLayout {
                 pendingLanding = null;
                 if (hasPeek && key.equals(peekKey)) swapInPeek(key);
                 else { tab = key; refresh(); scroll.scrollTo(0, 0); box.setTranslationX(0); clearPeek(); }
-                topBar.invalidate();
+                acrylic.invalidate();
             }
         };
         pendingLanding = land;
@@ -1592,11 +1690,11 @@ public final class DrawerView extends FrameLayout {
     private void settleBack() {
         final float w = Math.max(1, box.getWidth());
         long ms = Anim.dur(getContext(), 300);
-        box.animate().translationX(0).alpha(1f).setDuration(ms).setInterpolator(Anim.OUT).start();
+        box.animate().translationX(0).alpha(1f).setDuration(ms).setInterpolator(Anim.SOFT).start();
         if (peek.getVisibility() == VISIBLE)
-            peek.animate().translationX(swipeDir * w).setDuration(ms).setInterpolator(Anim.OUT)
+            peek.animate().translationX(swipeDir * w).setDuration(ms).setInterpolator(Anim.SOFT)
                     .withEndAction(new Runnable() { @Override public void run() { clearPeek(); } }).start();
-        ((TabStrip) tabBar).endDrag();
+        ((PillStrip) tabBar).endDrag();
     }
 
     /** While dragging: the neighbour's real list sits right beside this one and both follow the finger. */
@@ -1615,8 +1713,8 @@ public final class DrawerView extends FrameLayout {
             if (edge) clearPeek(); else showPeek(keys.get(next));
         }
         if (peek.getVisibility() == VISIBLE) peek.setTranslationX(tx + dir * w);
-        topBar.invalidate();
-        ((TabStrip) tabBar).drag(chipFor(tab), edge ? null : chipFor(keys.get(next)), Math.min(1f, Math.abs(dx) / w));
+        acrylic.invalidate();
+        ((PillStrip) tabBar).drag(chipFor(tab), edge ? null : chipFor(keys.get(next)), Math.min(1f, Math.abs(dx) / w));
     }
 
     /** Builds the other tab's list (same layout, padding and widgets as the real one) beside the current list. */
@@ -1731,7 +1829,7 @@ public final class DrawerView extends FrameLayout {
                 if (draggingClose) {
                     float dy = Math.max(0, ev.getRawY() - downY);
                     setTranslationY(dy);
-                    setAlpha(1f - Math.min(0.6f, dy / Math.max(1f, getHeight())));
+                    if (Anim.fluid(getContext())) setAlpha(1f - Math.min(0.6f, dy / Math.max(1f, getHeight())));
                 }
                 return true;
             case MotionEvent.ACTION_UP:
@@ -1749,7 +1847,7 @@ public final class DrawerView extends FrameLayout {
                 if (draggingClose) {
                     vt.computeCurrentVelocity(1000);
                     if (getTranslationY() > getHeight() * 0.15f || vt.getYVelocity() > 1000) close(true);
-                    else animate().translationY(0).alpha(1f).setDuration(Anim.dur(getContext(), 300)).setInterpolator(Anim.OUT).start();
+                    else animate().translationY(0).alpha(1f).setDuration(Anim.dur(getContext(), 300)).setInterpolator(Anim.gentle(getContext())).start();
                 }
                 draggingClose = false;
                 return true;

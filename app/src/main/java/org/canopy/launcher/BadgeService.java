@@ -22,6 +22,10 @@ public class BadgeService extends NotificationListenerService {
     /** The one place that changes it (instance code calls this instead of writing the shared field). */
     static synchronized void setInstance(BadgeService v) { instance = v; }
 
+    /** Counting reads every notification again: once per burst (a download updates its notification many times a second). */
+    private final Runnable count = new Runnable() { @Override public void run() { if (instance == BadgeService.this) recount(); } };
+    private void recountSoon() { if (!App.MAIN.hasCallbacks(count)) App.MAIN.postDelayed(count, 250); }
+
     @Override public void onListenerConnected() { setInstance(this); recount(); MusicHistory.start(this); }
 
     /** Opened from an app menu: dismiss it like the notification shade does. */
@@ -31,9 +35,9 @@ public class BadgeService extends NotificationListenerService {
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         BatteryLog.count(BatteryLog.NOTIFICATION);
         try { NotifHistory.record(this, sbn); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
-        recount();
+        recountSoon();
     }
-    @Override public void onNotificationRemoved(StatusBarNotification sbn) { recount(); }
+    @Override public void onNotificationRemoved(StatusBarNotification sbn) { recountSoon(); }
     @Override public void onListenerDisconnected() { setInstance(null); MusicHistory.stop(); post(new HashMap<String, Integer>()); }
 
     private void recount() {

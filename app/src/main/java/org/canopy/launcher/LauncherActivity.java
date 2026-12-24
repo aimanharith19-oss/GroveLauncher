@@ -6,6 +6,7 @@ package org.canopy.launcher;
 
 import android.app.Activity;
 import android.app.ActivityOptions;
+import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ClipData;
@@ -35,15 +36,20 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.NumberPicker;
 import android.widget.TextView;
 
 
 import java.io.File;
 import java.lang.reflect.Method;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -71,7 +77,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private FrameLayout root;
     private Workspace workspace;
     private DockView dock;
-    private TextView searchBar;
+    private TextView searchPill;
     private PageIndicator indicator;
     private DrawerView drawer;
     private DropTargetBar dropBar;
@@ -119,9 +125,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(null); Ui.keepBack(this);
         if (savedInstanceState != null) restorePage = savedInstanceState.getInt("canopy:page", -1);
+        nightAtCreate = Ui.night(this);
         KeepAliveService.sync(this); // (a background start of the service is refused by Android; this one is allowed)
+        loadFeedBg();
         Ui.edgeToEdge(getWindow());
-        showWallpaper();
         // draw under the camera cut-out / status bar area at all times (with the status bar hidden, Android otherwise leaves a bare strip of wallpaper at the top)
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         else if (android.os.Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -149,10 +156,23 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             wallListener = new android.app.WallpaperManager.OnColorsChangedListener() {
                 @Override public void onColorsChanged(android.app.WallpaperColors colors, int which) {
                     if ((which & android.app.WallpaperManager.FLAG_SYSTEM) == 0) return;
-                    if (!Prefs.wallpaper(LauncherActivity.this)) return;
                     boolean before = Ui.wallpaperIsLight(LauncherActivity.this);
                     Ui.resetWallpaper();
-                    if (Ui.wallpaperIsLight(LauncherActivity.this) != before) { if (resumed) recreate(); else needsRecreate = true; }
+                    if (Ui.wallpaperIsLight(LauncherActivity.this) != before) { if (resumed) recreate(); else needsRecreate = true; return; }
+                    // New wallpaper colours (Material You): the system applies its new palette a moment later;
+                    // then the drawer, feed and menus are rebuilt with it.
+                    // Material You: a new wallpaper brings new colours
+                    final int was = Ui.systemTone(LauncherActivity.this);
+                    root.postDelayed(new Runnable() {
+                        int tries;
+                        @Override public void run() {
+                            if (isFinishing() || isDestroyed()) return;
+                            if (Ui.systemTone(LauncherActivity.this) != was) {
+                                Ui.clearPaletteCache();
+                                if (resumed) recreate(); else needsRecreate = true;
+                            } else if (++tries < 6) root.postDelayed(this, 1500);
+                        }
+                    }, 1500);
                 }
             };
             try { android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(wallListener, App.MAIN); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
@@ -164,14 +184,6 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         Badges.addListener(this);
         store.overlapWidgets = Prefs.widgetOverlap(this);
         if (repo.isLoaded()) onAppsChanged(); else repo.reload();
-    }
-
-    /** Your wallpaper sits behind the home screen only if you turned it on; otherwise Android doesn't even draw it. */
-    private void showWallpaper() {
-        boolean on = Prefs.wallpaper(this);
-        getWindow().setBackgroundDrawable(Ui.fill(on ? 0 : Ui.palette(this).bg));
-        if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
-        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
     }
 
     private boolean stopped = true, feedArrived;
@@ -294,12 +306,17 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int w = cfg.screenWidthDp, h = cfg.screenHeightDp;
         boolean bucketChanged = (w >= 600) != (lastWDp >= 600) || (cfg.smallestScreenWidthDp >= 600) != lastLarge;
         boolean rotated = Prefs.allowRotation(this) && (w > h) != (lastWDp > lastHDp);
+        if (!bucketChanged && !rotated) { lastWDp = w; lastHDp = h; return; }
+        long age = android.os.SystemClock.uptimeMillis() - createdAt;
+        if (age < 1500) { // settling right after (re)creation: looked at again once it has settled (it used to stay in the wrong shape)
+            root.postDelayed(new Runnable() { @Override public void run() { if (!isFinishing() && !isDestroyed()) onConfigurationChanged(getResources().getConfiguration()); } }, 1600 - age);
+            return;
+        }
         lastWDp = w;
         lastHDp = h;
         lastLarge = cfg.smallestScreenWidthDp >= 600;
-        if (!bucketChanged && !rotated) return;
-        if (android.os.SystemClock.uptimeMillis() - createdAt < 1500) return; // settling right after (re)creation
         if (videoDialog != null) { pendingRelayout = true; return; }
+        Ui.clearPaletteCache();
         root.post(new Runnable() { @Override public void run() { if (!isFinishing() && !isDestroyed()) recreate(); } });
     }
     private boolean lastLarge;
@@ -463,7 +480,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         d.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
             @Override public void onDismiss(android.content.DialogInterface di) {
                 if (videoDialog == d) videoDialog = null;
-                if (pendingRelayout) { pendingRelayout = false; root.post(new Runnable() { @Override public void run() { recreate(); } }); }
+                if (pendingRelayout) { pendingRelayout = false; root.post(new Runnable() { @Override public void run() { if (!isFinishing() && !isDestroyed()) recreate(); } }); }
                 setRequestedOrientation(Prefs.allowRotation(LauncherActivity.this)
                         ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                         : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -518,10 +535,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     /** In split screen Android doesn't draw the wallpaper behind the home screen, which left an empty dark half:
-     *  give the window a solid background there instead. */
+     *  give the window a solid Material You background there instead. */
     private void mwBackground(boolean inMw) {
         try {
-            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(inMw || !Prefs.wallpaper(this) ? Ui.palette(this).bg : 0x00000000));
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(inMw ? Ui.palette(this).bg : 0x00000000));
             if (inMw && drawer != null && !drawer.isOpen()) drawer.open(false);
         } catch (Throwable ignored) { CrashLog.quiet(ignored); }
     }
@@ -542,6 +559,16 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         shown = true;
         applyStatusBar();
         AppLock.guard(this, false);
+        if (nightAtCreate != Ui.night(this)) { recreate(); return; } // dark mode by time, or the phone switched
+        // the first frame comes first; wallpaper housekeeping runs right after it
+        root.post(new Runnable() {
+            @Override public void run() {
+                if (!resumed) return;
+                try {
+                if (blurLayer != null && blurLayer.getVisibility() == View.GONE) blurLayer.setImageDrawable(null); // wallpaper may have changed
+                                } catch (Throwable ignored) { CrashLog.quiet(ignored); }
+            }
+        });
         if (needsRecreate) { needsRecreate = false; recreate(); return; }
         if (repo.isLoaded() && store.version() != boundVersion) bindAll();
         // Refresh the feed only while it's off-screen, so sliding to it never shows a reload.
@@ -555,6 +582,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
             }, 2500); // well after the return animation, not during it
         }
+        if (webLost) { webLost = false; if (feed != null && workspace.getCurrentPage() == 0) feed.refresh(); }
     }
 
     private long lastFeedRefresh;
@@ -567,14 +595,23 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     }
 
     @Override protected void onDestroy() {
+        pendingRelayout = false;
+        if (videoDialog != null) hideVideoFullscreen(); // (its window leaked, and the page stayed in full screen)
         super.onDestroy();
         if (wallListener != null && android.os.Build.VERSION.SDK_INT >= 27) {
             try { android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(wallListener); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         }
         // Web tabs stay open: they move to the next home screen instead of closing (see feedWebView()).
-        for (android.webkit.WebView wv : webViews.values()) {
-            if (wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
+        // Their base is swapped to the app until then, so this home screen can be freed.
+        for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet()) {
+            android.webkit.WebView wv = e.getValue();
+            if (!(wv.getContext() instanceof android.content.MutableContextWrapper)) continue;
+            android.content.MutableContextWrapper mw = (android.content.MutableContextWrapper) wv.getContext();
+            if (mw.getBaseContext() != this) continue; // the next home screen has it already
+            if (!e.getKey().equals(pipTab) && wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
+            mw.setBaseContext(getApplicationContext());
         }
+        root.removeCallbacks(sleepWebRunnable);
         repo.removeListener(this);
         Badges.removeListener(this);
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(this);
@@ -585,8 +622,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         // Was the home screen already on screen? (Home pressed while on home vs. coming back from an app.)
         boolean wasForeground = shown;
         boolean hadOverlay = popup != null || folderView != null || drawer.isOpen() || dock.isExpanded()
-                || widgetPicker != null || resizeFrame != null || searchOverlay != null;
+                || widgetPicker != null || resizeFrame != null || searchOverlay != null || pageEditor != null;
         dismissPopup();
+        closePageEditor(currentHomePage()); // (Home left it covering the home screen)
         closeFolder();
         finishWidgetResize();
         if (widgetPicker != null) widgetPicker.close();
@@ -620,13 +658,23 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
      * battery log, saved each time you left for another app, rebuilt everything each time you came home.)
      */
     private static final java.util.Set<String> REBUILDS = new java.util.HashSet<>(java.util.Arrays.asList("grid_cols", "grid_rows", "icon_scale",
-            "show_labels", "label_size", "page_indicator", "infinite_scroll", "wallpaper_scroll", "icon_free", "allow_rotation", "badges",
-            "dock_enabled", "dock_count", "dock_expand", "dock_labels", "drawer_labels", "drawer_frequent", "folder_shape", "folder_preview",
-            "icon_shape", "wrap_legacy", "desktop_lock", "hide_statusbar", "reduce_motion"));
+            "show_labels", "label_size", "label_color", "label_shadow", "page_indicator", "infinite_scroll", "wallpaper_scroll", "icon_free",
+            "allow_rotation", "badges", "dock_enabled", "dock_count", "dock_expand", "dock_labels", "dock_bg", "drawer_labels", "drawer_frequent",
+            "drawer_bg", "drawer_opacity", "drawer_cols_wide", "folder_shape", "folder_preview", "folder_icon_color", "icon_shape", "wrap_legacy",
+            "desktop_lock", "hide_statusbar", "reduce_motion", "glance", "theme", "theme_from", "theme_to", "accent", "accent_fixed", "feed_dim",
+            "glass_text", "glass_opacity", "popup_opacity", "home_blur"));
 
     @Override public void onSharedPreferenceChanged(SharedPreferences sp, String key) {
         if (key == null) return;
-        if ("home_wallpaper".equals(key)) { if (resumed) recreate(); else needsRecreate = true; return; }
+        if ("feed_bg".equals(key) || "feed_color".equals(key)) {
+            loadFeedBg();
+            lastWindowBlur = -1;
+            applyDepth();
+            if (feed != null) feed.refresh();
+            // a drawer set to "Same as the feed" is rebuilt with the new background
+            if ("feed".equals(Prefs.sp(this).getString("drawer_bg", "you"))) { Ui.clearPaletteCache(); if (resumed) recreate(); else needsRecreate = true; }
+            return;
+        }
         // written by feed cards (DNS, history…): read live, never rebuild the screen for them
         if (key.startsWith("hide_bar_")) { barHidden = null; applyStatusBar(); return; }
         if (key.startsWith("pdns_") || key.startsWith("guard_") || key.startsWith("shizuwall_") || key.startsWith("smartspacer_")
@@ -642,9 +690,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         if ("home_pages".equals(key)) return;
         if ("transition".equals(key)) { workspace.setTransition(Prefs.transition(this)); return; }
-        if (key.startsWith("web_") || key.startsWith("tabname_")) {
+        if (key.startsWith("web_") || key.startsWith("tabname_") || key.startsWith("feed_profile")) {
             if (key.startsWith("tabname_")) drawer.refresh();
             if ("web_icon_only".equals(key) && feed != null) feed.buildTabs();
+            if (key.startsWith("feed_profile") && feed != null) feed.refresh();
             return;
         }
         if ("icon_pack".equals(key)) { repo.reload(); return; }
@@ -656,11 +705,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 || "drawer_widgets".equals(key)) { drawer.refresh(); return; }
         if (key.startsWith("search_") || "recent_searches".equals(key) || "anim_app_open".equals(key)
                 || "anim_home_enter".equals(key)) return;
-        if ("pinned_target".equals(key)) return;
+        if ("pinned_target".equals(key) || "depth_blur".equals(key)) return;
         if ("home_on_top".equals(key)) { bindAll(); return; } // pages are rebuilt with the new order
         if ("drawer_alphabet".equals(key)) { drawer.applyGrid(); drawer.refresh(); return; }
         if ("drawer_keyboard".equals(key) || "haptics".equals(key)) return;
-        if ("main_page".equals(key)) { indicator.setup(workspace.getChildCount()); return; }
+        if ("main_page".equals(key)) { indicator.setup(workspace.getChildCount(), feed != null, defaultPage()); return; }
         if ("widget_overlap".equals(key)) { store.overlapWidgets = Prefs.widgetOverlap(this); return; }
         if ("drawer_cols".equals(key) || "drawer_rows".equals(key) || "drawer_icon_scale".equals(key)) { drawer.applyGrid(); return; }
         if ("hidden_apps".equals(key) || "drawer_sort".equals(key) || "drawer_favs".equals(key)) { drawer.refresh(); return; }
@@ -699,7 +748,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 for (java.util.Iterator<String> j = g.apps.iterator(); j.hasNext(); ) if (keyGone(j.next())) { j.remove(); ch = true; }
             if (ch) { if (pass == 0) DrawerGroups.saveTabs(this, gs); else DrawerGroups.saveFolders(this, gs); }
         }
-        for (DrawerShortcuts.Entry e : DrawerShortcuts.all(this)) if (pkgGone(e.pkg, android.os.Process.myUserHandle())) DrawerShortcuts.remove(this, e);
+        for (DrawerShortcuts.Entry e : DrawerShortcuts.all(this)) if (!e.pkg.isEmpty() && pkgGone(e.pkg, android.os.Process.myUserHandle())) DrawerShortcuts.remove(this, e);
     }
 
     private boolean gone(HomeItem it) {
@@ -740,13 +789,16 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     // ------------------------------------------------------------------ layout
 
-    /** Height of the search line at the bottom (or top) of the home screen. */
-    private static final int SEARCH_DP = 56;
-
     private void buildUi() {
         root = new FrameLayout(this);
         root.setOnDragListener(rootDrag);
         setContentView(root);
+
+        // a blurred copy of the wallpaper for the feed / drawer on phones without Android's window blur
+        blurLayer = new android.widget.ImageView(this);
+        blurLayer.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        blurLayer.setVisibility(View.GONE);
+        root.addView(blurLayer, new FrameLayout.LayoutParams(-1, -1));
 
         backdrop = new View(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
@@ -758,17 +810,20 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         indicator.setVisibility(Prefs.pageIndicator(this) ? View.VISIBLE : View.GONE);
         root.addView(indicator, new FrameLayout.LayoutParams(-1, Ui.dp(this, 14), Gravity.BOTTOM));
 
-        int ink = Ui.onHome(this);
-        searchBar = Ui.text(this, "Search", 17, Ui.alpha(ink, 0xB0));
-        searchBar.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(this, R.drawable.ic_search, ink), null, null, null);
-        searchBar.setCompoundDrawablePadding(Ui.dp(this, 14));
-        searchBar.setGravity(Gravity.CENTER_VERTICAL);
-        searchBar.setPadding(Ui.side(this), 0, Ui.side(this), 0);
-        searchBar.setBackground(Ui.press(0));
-        searchBar.setContentDescription("Search apps, contacts, settings and the web");
-        searchBar.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSearch(""); } });
-        searchBar.setVisibility("none".equals(Prefs.searchBar(this)) ? View.GONE : View.VISIBLE);
-        root.addView(searchBar, new FrameLayout.LayoutParams(-1, Ui.dp(this, SEARCH_DP),
+        Ui.Palette pal = Ui.palette(this);
+        searchPill = Ui.text(this, "Search apps, contacts, settings & web", 15, pal.subtext);
+        searchPill.setCompoundDrawablesRelativeWithIntrinsicBounds(Ui.tinted(this, R.drawable.ic_search, pal.text), null, null, null);
+        searchPill.setCompoundDrawablePadding(Ui.dp(this, 10));
+        searchPill.setGravity(Gravity.CENTER_VERTICAL);
+        searchPill.setSingleLine(true);
+        searchPill.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (Ui.smallPhone(this)) searchPill.setTextSize(14);
+        searchPill.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 18), 0);
+        searchPill.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+                Ui.surface(this, Ui.alpha(pal.surfaceAlt, 0xEB), Ui.dp(this, 100)), Ui.round(0xFFFFFFFF, Ui.dp(this, 100))));
+        searchPill.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { openSearch(""); } });
+        searchPill.setVisibility("none".equals(Prefs.searchBar(this)) ? View.GONE : View.VISIBLE);
+        root.addView(searchPill, new FrameLayout.LayoutParams(-1, Ui.dp(this, Ui.smallPhone(this) ? 42 : 46),
                 "top".equals(Prefs.searchBar(this)) ? Gravity.TOP : Gravity.BOTTOM));
 
         dock = new DockView(this, Prefs.dockCount(this), dockHeight(), cellDrag);
@@ -802,28 +857,41 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private int dockHeight() { return iconPx() + Ui.dp(this, 22); }
 
     private void layoutChrome() {
-        int dockH = Prefs.dockEnabled(this) ? dockHeight() + (Prefs.dockExpandable(this) ? DockView.handleHeight(this) : 0) : 0;
+        int dockH = Prefs.dockEnabled(this) ? dockHeight() + (Prefs.dockExpandable(this) ? Ui.dp(this, 12) : 0) : 0;
+        int gap = Ui.dp(this, 10);
         String sb = Prefs.searchBar(this);
-        int bar = "none".equals(sb) ? 0 : Ui.dp(this, SEARCH_DP);
-        int bottomBar = "bottom".equals(sb) ? bar : 0, topBar = "top".equals(sb) ? bar : 0;
-        // the search line and dock run edge to edge
-        margins(searchBar, insetLeft, insetTop, insetRight, insetBottom);
-        margins(dock, insetLeft, 0, insetRight, insetBottom + bottomBar);
-        margins(indicator, 0, 0, 0, insetBottom + bottomBar + dockH + Ui.dp(this, 6));
-        int ws = Ui.wide(this) ? Ui.dp(this, 20) : Ui.dp(this, 4);
-        workspace.setPadding(insetLeft + ws, insetTop + Ui.dp(this, 6) + topBar, insetRight + ws,
-                insetBottom + bottomBar + dockH + Ui.dp(this, 26));
+        int pillH = "none".equals(sb) ? 0 : Ui.dp(this, 46) + gap;
+        int bottomPill = "bottom".equals(sb) ? pillH : 0, topPill = "top".equals(sb) ? pillH : 0;
+        // big screens: the search bar and dock stay a comfortable width, centred (like Pixel Tablet / One UI)
+        int sideSearch = Ui.sideFor(this, 640), sideDock = Ui.sideFor(this, Math.max(560, Prefs.dockCount(this) * 96 + 40));
+        ViewGroup.LayoutParams plRaw = searchPill.getLayoutParams();
+        if (!(plRaw instanceof FrameLayout.LayoutParams)) return; // (checked, not assumed)
+        FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) plRaw;
+        pl.leftMargin = insetLeft + gap * 2 + sideSearch;
+        pl.rightMargin = insetRight + gap * 2 + sideSearch;
+        pl.topMargin = insetTop + gap;
+        pl.bottomMargin = insetBottom + gap;
+        searchPill.setLayoutParams(pl);
+        Object dlRaw = dock.getLayoutParams();
+        if (!(dlRaw instanceof FrameLayout.LayoutParams)) return; // (checked, not assumed)
+        FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) dlRaw;
+        dl.bottomMargin = insetBottom + gap + bottomPill;
+        dl.leftMargin = insetLeft + gap + sideDock;
+        dl.rightMargin = insetRight + gap + sideDock;
+        dock.setLayoutParams(dl);
+        ViewGroup.LayoutParams ilRaw = indicator.getLayoutParams();
+        if (ilRaw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams il = (FrameLayout.LayoutParams) ilRaw;
+            il.bottomMargin = insetBottom + gap + bottomPill + dockH + Ui.dp(this, 4);
+            indicator.setLayoutParams(il);
+        }
+        int ws = Ui.wide(this) ? Ui.dp(this, 20) : Ui.dp(this, 4); // a little more breathing room at the sides on big screens
+        workspace.setPadding(insetLeft + ws, insetTop + Ui.dp(this, 6) + topPill, insetRight + ws,
+                insetBottom + gap + bottomPill + dockH + Ui.dp(this, 22));
         dropBar.setPadding(0, insetTop, 0, Ui.dp(this, 12));
         workspace.setFeedBottom(0);          // the feed runs under the navigation bar, like the drawer
         if (feed != null) feed.setBottomInset(insetBottom);
         drawer.setInsets(insetTop, insetBottom);
-    }
-
-    private static void margins(View v, int l, int t, int r, int b) {
-        ViewGroup.LayoutParams raw = v.getLayoutParams();
-        if (!(raw instanceof FrameLayout.LayoutParams)) return; // (checked, not assumed)
-        ((FrameLayout.LayoutParams) raw).setMargins(l, t, r, b);
-        v.setLayoutParams(raw);
     }
 
     private int glanceOffset() { return feed != null ? 1 : 0; }
@@ -893,7 +961,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int current = workspace.getCurrentPage();
         workspace.removeAllViews();
         // keep the same feed across rebuilds (an app installed / updated used to rebuild it: it jumped back
-        // to its first tab and top)
+        // to its first tab and top, and lost its blur)
         if (feed == null) feed = new FeedPage(this);
         else root.post(new Runnable() { @Override public void run() { if (feed != null) feed.refresh(); } });
         feed.setBottomInset(insetBottom);
@@ -960,8 +1028,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         } else {
             workspace.setCurrentPageImmediate(current);
         }
-        indicator.setup(workspace.getChildCount());
+        indicator.setup(workspace.getChildCount(), feed != null, defaultPage());
         indicator.setPosition(workspace.getCurrentPage());
+        // re-apply the feed's blur and tint for the page we're on (a rebuild used to drop them)
+        lastWindowBlur = -1;
         onPageScrolled(workspace.getCurrentPage());
         drawer.refresh();
     }
@@ -973,11 +1043,33 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             ComponentName cn = ComponentName.unflattenFromString(it.component == null ? "" : it.component);
             if (cn == null) return true;
             // Work-profile apps vanish while the profile is paused; only prune main-profile items.
-            return it.serial == repo.mySerial();
+            if (it.serial != repo.mySerial()) return false;
+            if (gone(it)) return true;
+            try { return getPackageManager().getApplicationInfo(cn.getPackageName(), 0).enabled || !repo.isLoaded(); } // installed, but it has no icon any more
+            catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; } // its storage is away for now
         }
-        if (it.type == HomeItem.WIDGET) return awm.getAppWidgetInfo(it.widgetId) == null;
+        if (it.type == HomeItem.WIDGET) {
+            // while its app is being updated Android briefly doesn't know a widget: it is only dropped after ten minutes of that
+            if (awm.getAppWidgetInfo(it.widgetId) != null) { MISSING.remove(it.widgetId); return false; }
+            Long since = MISSING.get(it.widgetId);
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (since == null) { MISSING.put(it.widgetId, now); return false; }
+            return now - since > 600_000;
+        }
         if (it.type == HomeItem.LIBRARY) return true; // retired Books tile from older versions
         return false;
+    }
+
+    private static final Map<Integer, Long> MISSING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** An update can rename an app's start screen: its home icon then follows the app instead of vanishing. */
+    private void followApp(HomeItem it) {
+        if (it.type != HomeItem.APP || it.component == null || !repo.isLoaded() || it.serial != repo.mySerial() || repo.find(it.component, it.serial) != null) return;
+        ComponentName cn = ComponentName.unflattenFromString(it.component);
+        AppInfo now = cn == null ? null : repo.findByPackage(cn.getPackageName());
+        if (now == null) return;
+        it.component = now.component.flattenToString();
+        store.commit();
     }
 
     private View createItemView(HomeItem it) {
@@ -1003,7 +1095,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             case HomeItem.FOLDER: {
                 IconView v = new IconView(this, this, style);
                 List<Drawable> previews = new ArrayList<>();
-                for (HomeItem c : it.children) previews.add(iconFor(c));
+                for (HomeItem c : it.children) followApp(c);
+                for (HomeItem c : it.children) { Drawable d = iconFor(c); if (d != null) previews.add(d); }
                 v.bindFolder(it.title == null ? "Folder" : it.title, previews);
                 List<String> pkgs = new ArrayList<>();
                 for (HomeItem c : it.children) { String p = pkgOf(c); if (p != null) pkgs.add(p); }
@@ -1012,6 +1105,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 return v;
             }
             default: {
+                followApp(it);
                 Drawable d = iconFor(it);
                 if (d == null) return null;
                 IconView v = new IconView(this, this, style);
@@ -1158,7 +1252,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override public void onIconClick(IconView v) {
         Object tag = v.getTag();
-        if (tag instanceof DrawerGroups.Group) { openDrawerFolder((DrawerGroups.Group) tag); return; }
+        if (tag instanceof DrawerGroups.Group) { openDrawerFolder((DrawerGroups.Group) tag); if (folderView != null) folderView.setAnchor(v); return; }
         if (drawer.isSelecting() && v.style == IconView.STYLE_DRAWER && drawer.isOpen()) { drawer.toggleSelect(tag); return; }
         if (tag instanceof DrawerShortcuts.Entry) { launchDrawerShortcut((DrawerShortcuts.Entry) tag, v); return; }
         if (tag instanceof AppInfo) {
@@ -1175,7 +1269,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 else Ui.toast(this, "App not available");
                 break;
             }
-            case HomeItem.FOLDER: openFolder(it); return;
+            case HomeItem.FOLDER: openFolder(it); if (folderView != null) folderView.setAnchor(v); return;
             case HomeItem.SHORTCUT: startShortcut(it, v); break;
             case HomeItem.WEB: openBookmark(it.component); if (workspace.getCurrentPage() != 0 && feed != null) workspace.snapToPage(0); break;
             default: break;
@@ -1390,13 +1484,21 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override public boolean isGlancePage(int index) { return feed != null && index == 0; }
     @Override public boolean feedLayerOk() { return feed == null || !feed.showingWeb(); }
     private Boolean barHidden;
+    private boolean nightAtCreate;
 
     /** Status bar shown or hidden depending on where you are: feed, app drawer or home screen (Settings → Home screen). */
     private Boolean iconsDark;
 
     /** Status bar icons follow what is under them: dark icons on a light screen, white on a dark one (home = your wallpaper, feed and drawer = the theme). */
     private void statusIcons(String surface) {
-        boolean lightBg = "home".equals(surface) && Ui.wallpaperIsLight(this); // everything else is black: white icons
+        // Android-native: dark icons on a light background, white icons on a dark one, for whatever is behind the bar
+        boolean lightBg;
+        if ("home".equals(surface)) lightBg = Ui.wallpaperIsLight(this);
+        else if ("drawer".equals(surface)) lightBg = Ui.isLight(Ui.drawerBg(this)) && Prefs.drawerOpacity(this) >= 45
+                || (Prefs.drawerOpacity(this) < 45 && Ui.wallpaperIsLight(this));
+        else if ("white".equals(feedBgMode)) lightBg = true;
+        else if ("color".equals(feedBgMode)) lightBg = Ui.isLight(feedBgColor);
+        else lightBg = Prefs.feedDim(this) < 25 && Ui.wallpaperIsLight(this); // dark tint: white icons
         if (iconsDark != null && iconsDark == lightBg) return;
         iconsDark = lightBg;
         android.view.Window w = getWindow();
@@ -1437,17 +1539,70 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (feed == null) return;
         feedAmt = Math.max(0f, Math.min(1f, 1f - pageFloat));
         // a new motivating line each time you arrive on the feed
-        if (pageFloat < 0.02f && !feedArrived) { feedArrived = true; feed.onShown(); }
+        if (pageFloat < 0.02f && !feedArrived) { feedArrived = true; feed.onShown(); if (webLost) { webLost = false; feed.refresh(); } }
         else if (pageFloat > 0.6f) feedArrived = false;
 
         applyDepth();
         applyStatusBar();
     }
 
-    // ------------------------------------------------------------------ the black page behind everything
+    // ------------------------------------------------------------------ depth: blur & dim behind feed / drawer / folders
 
     private View backdrop;
     private float feedAmt, overlayAmt;
+    private android.widget.ImageView blurLayer;
+    private Boolean windowBlur;
+
+    /** Does this phone blur the wallpaper behind Canopy's window itself? (Many don't, or have it switched off.) */
+    private boolean windowBlurWorks() {
+        if (windowBlur == null) {
+            boolean ok = false;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                try { ok = getWindowManager().isCrossWindowBlurEnabled(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
+            }
+            windowBlur = ok;
+        }
+        return windowBlur;
+    }
+
+    /** Shows Canopy's own blurred wallpaper while the feed / drawer is open, where the phone can't blur it. */
+    private void updateBlurLayer(float amt, boolean blurOn) {
+        if (blurLayer == null) return;
+        boolean need = blurOn && amt > 0.01f && !windowBlurWorks();
+        if (!need) { if (blurLayer.getVisibility() != View.GONE) blurLayer.setVisibility(View.GONE); return; }
+        if (blurLayer.getDrawable() == null) { // made once (and again after the wallpaper changes, see onResume)
+            // reading the wallpaper is slow and briefly needs a lot of memory: never on the screen's thread
+            if (!blurLoading) {
+                blurLoading = true;
+                new Thread(blurLoader(this, getApplicationContext()), "canopy-blur").start();
+            }
+            blurLayer.setVisibility(View.GONE);
+            return;
+        }
+        blurLayer.setVisibility(View.VISIBLE);
+        blurLayer.setAlpha(Math.min(1f, amt));
+    }
+    private boolean blurLoading;
+
+    /** Makes the blurred wallpaper in the background, then shows it if a folder / the feed / the drawer is still open. */
+    private static Runnable blurLoader(final LauncherActivity a, final Context app) {
+        return new Runnable() {
+            @Override public void run() {
+                android.graphics.Bitmap b = null;
+                try { b = FeedBackground.blurredWallpaper(app); }
+                catch (OutOfMemoryError e) { CrashLog.quiet(e); } // too little memory right now: just no blur this time
+                final android.graphics.Bitmap done = b;
+                a.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        a.blurLoading = false;
+                        if (done == null || a.blurLayer == null || a.isDestroyed()) return;
+                        a.blurLayer.setImageBitmap(done);
+                        a.applyDepth();
+                    }
+                });
+            }
+        };
+    }
 
     /**
      * Android is short of memory: give back what can be rebuilt (hidden web tabs, Android's copy of the wallpaper),
@@ -1473,6 +1628,15 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
     }
 
+    private String feedBgMode = "dark";
+    private int feedBgColor = 0xFF101418;
+
+    private void loadFeedBg() {
+        feedBgMode = Prefs.feedBg(this);
+        feedBgColor = Prefs.feedColor(this);
+        if ("you".equals(feedBgMode)) feedBgMode = "color"; // Material You: the colour comes from Prefs.feedColor
+    }
+    private int lastWindowBlur = -1, lastViewBlur = -1, lastChromeBlur = -1;
     private android.animation.ValueAnimator overlayAnim;
 
     /** Animates the "something is open over home" depth effect. */
@@ -1481,7 +1645,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (overlayAnim != null) overlayAnim.cancel();
         overlayAnim = android.animation.ValueAnimator.ofFloat(overlayAmt, on ? 1f : 0f);
         overlayAnim.setDuration(Anim.dur(this, on ? 320 : 240));
-        overlayAnim.setInterpolator(Anim.OUT);
+        overlayAnim.setInterpolator(Anim.SOFT);
         overlayAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 overlayAmt = (Float) a.getAnimatedValue();
@@ -1496,7 +1660,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         });
         overlayAnim.start();
     }
-    /** While the drawer / folder slides in or out, slow work waits. */
+    /** While the drawer / folder slides in or out, the heavy blur of the home screen is skipped (it is applied once the motion ends): that re-render was the stutter. */
     private boolean overlayAnimating;
 
     private boolean webForFeed; // false at start: the first time the feed opens, tabs are always woken (they outlive this activity, possibly still frozen)
@@ -1525,9 +1689,22 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private void applyDepth() {
         if (backdrop == null) return;
         syncWebToFeed();
-        // black everywhere; only a wallpaper you chose to show is uncovered, and only on the home screen
-        backdrop.setBackgroundColor(Ui.alpha(Ui.palette(this).bg, Prefs.wallpaper(this) ? Math.round(255 * Math.max(feedAmt, overlayAmt)) : 255));
-        // home icons and widgets disappear behind the drawer
+        boolean blurOn = Prefs.sp(this).getBoolean("depth_blur", true);
+        float amt = Math.max(feedAmt, overlayAmt);
+        // feed background (Settings > Feed): dark blur, white blur or a plain colour
+        int back;
+        if (feedAmt >= overlayAmt && feedAmt > 0f && "white".equals(feedBgMode)) {
+            back = android.graphics.Color.argb((int) (feedAmt * (blurOn ? 0xB8 : 0xE6)), 255, 255, 255);
+        } else if (feedAmt >= overlayAmt && feedAmt > 0f && "color".equals(feedBgMode)) {
+            back = Ui.alpha(feedBgColor, Math.round(feedAmt * (("you".equals(Prefs.feedBg(this)) ? Prefs.drawerOpacity(this) : 100) * 2.55f)));
+        } else {
+            back = android.graphics.Color.argb((int) (amt * Prefs.feedDim(this) * 2.55f), 0, 0, 0); // your darkness (Settings > Look & feel > Glass)
+        }
+        backdrop.setBackgroundColor(back);
+        // a plain colour hides the wallpaper anyway: don't spend power blurring it
+        if ("color".equals(feedBgMode)) amt = overlayAmt;
+        updateBlurLayer(amt, blurOn);
+        // The feed and drawer show only the (blurred) wallpaper behind them: home icons and widgets fade away.
         // (only switched at the ends, never per frame: per-frame alpha on whole pages made every swipe stutter)
         float hideHome = drawer != null && drawer.isOpen() ? overlayAmt : 0f;
         int wsVis = hideHome >= 0.999f ? View.INVISIBLE : View.VISIBLE;
@@ -1536,7 +1713,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         float chrome = Math.min(1f - feedAmt, 1f - hideHome);
         float drop = feedAmt * Ui.dp(this, 36);
         boolean fading = chrome > 0.001f && chrome < 0.999f;
-        for (View v : new View[]{dock, searchBar, indicator}) {
+        for (View v : new View[]{dock, searchPill, indicator}) {
             if (v == null) continue;
             // fading a group every frame made an off-screen copy each frame: fade one cached picture instead
             int lt = fading ? View.LAYER_TYPE_HARDWARE : View.LAYER_TYPE_NONE;
@@ -1545,6 +1722,39 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             if (Float.compare(v.getTranslationY(), drop) != 0) v.setTranslationY(drop);
             int vis = chrome <= 0.001f ? View.INVISIBLE : View.VISIBLE;
             if (v.getVisibility() != vis && v.getVisibility() != View.GONE && v != indicator) v.setVisibility(vis); // (a dock you switched off stays off)
+        }
+        if (android.os.Build.VERSION.SDK_INT < 31) return;
+        int maxBlur = Ui.dp(this, 36);
+        // Blur the wallpaper behind the window (needs a device with cross-window blur enabled).
+        // three steps only: each change is a window update, so it must not happen every frame
+        // switched once each way (each change is a window update, and the three steps were three hitches mid-swipe)
+        int wb = !blurOn || amt < 0.12f ? 0 : maxBlur;
+        if (wb != lastWindowBlur) {
+            lastWindowBlur = wb;
+            try {
+                if (getWindowManager().isCrossWindowBlurEnabled()) getWindow().setBackgroundBlurRadius(wb);
+            } catch (Throwable ignored) { CrashLog.quiet(ignored); }
+        }
+        // Blur the home screen itself behind the drawer / folders / widget page.
+        // (off by default since 1.63.2: the lag report showed these GPU blurs stalling frames for 100-570 ms on MediaTek phones;
+        //  the wallpaper is still blurred by the system's window blur, which costs the launcher nothing)
+        boolean viewBlur = blurOn && Prefs.sp(this).getBoolean("home_blur", false);
+        int vb = viewBlur && !overlayAnimating ? Math.round(overlayAmt * 5f) * Ui.dp(this, 22) / 5 : 0; // stepped, so it isn't re-blurred every frame
+        if (vb != lastViewBlur) {
+            lastViewBlur = vb;
+            android.graphics.RenderEffect fx = vb > 0
+                    ? android.graphics.RenderEffect.createBlurEffect(vb, vb, android.graphics.Shader.TileMode.CLAMP) : null;
+            workspace.setRenderEffect(fx);
+            dock.setRenderEffect(fx);
+            searchPill.setRenderEffect(fx);
+        }
+        int cb = viewBlur && feedAmt >= 0.999f ? Ui.dp(this, 16) : 0; // never per frame
+        if (cb != lastChromeBlur && overlayAmt == 0f) {
+            lastChromeBlur = cb;
+            android.graphics.RenderEffect fx = cb > 0
+                    ? android.graphics.RenderEffect.createBlurEffect(cb, cb, android.graphics.Shader.TileMode.CLAMP) : null;
+            dock.setRenderEffect(fx);
+            searchPill.setRenderEffect(fx);
         }
     }
 
@@ -1591,185 +1801,249 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (ct != null) { onWidgetLongPress(ct); return; }
         final int page = currentHomePage();
         List<MenuEntry> items = new ArrayList<>();
-        items.add(new MenuEntry("Wallpaper", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_wallpaper, "Wallpaper", new Runnable() {
             @Override public void run() {
                 try {
                     startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Choose wallpaper"));
-                    // choosing one means you want to see it (Settings › Home screen turns it off again)
-                    root.postDelayed(new Runnable() {
-                        @Override public void run() { Prefs.sp(LauncherActivity.this).edit().putBoolean("home_wallpaper", true).apply(); }
-                    }, 1000);
-                } catch (RuntimeException e) { Ui.toast(LauncherActivity.this, "No wallpaper picker found"); }
+                } catch (Exception e) { Ui.toast(LauncherActivity.this, "No wallpaper picker found"); }
             }
         }));
-        items.add(new MenuEntry("Widgets", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_widgets, "Widgets", new Runnable() {
             @Override public void run() { showWidgetPicker(false); }
         }));
-        items.add(new MenuEntry("App shortcut", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_shortcut, "App shortcut", new Runnable() {
             @Override public void run() { pickAppShortcut(); }
         }));
         if (page != mainHomePage()) {
-            items.add(new MenuEntry("Set as main home page", new Runnable() {
+            items.add(new MenuEntry(R.drawable.ic_check, "Set as main home page", new Runnable() {
                 @Override public void run() {
                     Prefs.sp(LauncherActivity.this).edit().putInt("main_page", page).apply();
-                    indicator.setup(workspace.getChildCount());
+                    indicator.setup(workspace.getChildCount(), feed != null, defaultPage());
                     Ui.toast(LauncherActivity.this, "Home will now return to this page");
                 }
             }));
         }
-        items.add(new MenuEntry("Arrange in grid", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_apps, "Arrange in grid", new Runnable() {
             @Override public void run() { arrangeMenu(page); }
         }));
-        items.add(new MenuEntry("Add page", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_add, "Add page", new Runnable() {
             @Override public void run() { store.addPage(); bindAll(); workspace.snapToPage(store.pageCount() - 1 + glanceOffset()); }
         }));
         if (store.pageCount() > 1 && store.pageEmpty(page)) {
-            items.add(new MenuEntry("Remove this page", new Runnable() {
+            items.add(new MenuEntry(R.drawable.ic_delete, "Remove this page", new Runnable() {
                 @Override public void run() {
                     int main = mainHomePage();
-                    store.removePage(page);
+                    dropWidgets(store.removePage(page));
                     if (main >= page && main > 0) Prefs.sp(LauncherActivity.this).edit().putInt("main_page", main - 1).apply();
                     bindAll();
                 }
             }));
         }
         final boolean barHidden = "none".equals(Prefs.searchBar(this));
-        items.add(new MenuEntry(barHidden ? "Show search bar" : "Hide search bar", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_search, barHidden ? "Show search bar" : "Hide search bar", new Runnable() {
             @Override public void run() {
                 Prefs.sp(LauncherActivity.this).edit().putString("search_bar", barHidden ? "bottom" : "none").apply();
             }
         }));
-        items.add(new MenuEntry("Canopy settings", new Runnable() {
+        items.add(new MenuEntry(R.drawable.ic_settings, "Canopy settings", new Runnable() {
             @Override public void run() { openSettings(); }
         }));
-        showMenu(null, "Home screen", items);
+        showMenuAt((int) rawX, (int) rawY, items);
     }
 
     // ------------------------------------------------------------------ popup menus
 
     static class MenuEntry {
-        final Drawable iconDrawable; final String label; final Runnable action;
+        final int icon; final Drawable iconDrawable; final String label; final Runnable action;
         Runnable secondary; // optional "+" button (e.g. add shortcut to home screen)
-        View custom;        // optional: a whole custom row (the app's notifications)
-        static MenuEntry view(View v) { MenuEntry m = new MenuEntry("", null); m.custom = v; return m; }
-        MenuEntry(String label, Runnable action) { this.iconDrawable = null; this.label = label; this.action = action; }
-        MenuEntry(Drawable d, String label, Runnable action) { this.iconDrawable = d; this.label = label; this.action = action; }
+        View custom;        // optional: a whole custom row (e.g. the app's widgets strip)
+        boolean wrap;       // custom row keeps its own height (e.g. the notifications card)
+        static MenuEntry view(View v) { MenuEntry m = new MenuEntry(0, "", null); m.custom = v; return m; }
+        MenuEntry(int icon, String label, Runnable action) { this.icon = icon; this.iconDrawable = null; this.label = label; this.action = action; }
+        MenuEntry(Drawable d, String label, Runnable action) { this.icon = 0; this.iconDrawable = d; this.label = label; this.action = action; }
     }
 
-    /**
-     * The long-press menu: a black sheet across the bottom. What was pressed, its notifications and shortcuts,
-     * then every option in two columns of plain text.
-     */
-    private View buildMenu(Drawable icon, CharSequence name, List<MenuEntry> entries) {
+    /** compact: app options (info, edit, hide, uninstall…) become a row of icon buttons inside one pill. */
+    private View buildMenu(List<MenuEntry> entries, boolean compact) {
         Ui.Palette pal = Ui.palette(this);
-        int side = Ui.side(this);
+        // Android 12-style menu: every option is its own pill, stacked with small gaps; app shortcuts,
+        // widgets and app options form separate groups.
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, Ui.dp(this, 20), 0, insetBottom + Ui.dp(this, 12));
-        if (name != null) {
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(side, 0, side, Ui.dp(this, 14));
-            if (icon != null) {
-                ImageView iv = new ImageView(this);
-                Drawable.ConstantState cs = icon.getConstantState(); // its own copy: the icon on screen keeps its size
-                iv.setImageDrawable(cs != null ? cs.newDrawable(getResources()) : icon);
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36));
-                ilp.rightMargin = Ui.dp(this, 16);
-                head.addView(iv, ilp);
-            }
-            TextView t = Ui.title(this, name);
-            t.setTextSize(28);
-            head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-            box.addView(head);
-        }
-        List<MenuEntry> options = new ArrayList<>();
-        int rows = 0;
+        box.setClipToPadding(false);
+        box.setClipChildren(false);
+        int pad = Ui.dp(this, 4);
+        box.setPadding(pad, pad, pad, pad);
+        int gap = Ui.dp(this, 3), groupGap = Ui.dp(this, 9);
+        // Android 12 style: each shortcut is its own pill (the old one-panel flyout is gone)
+        int lastGroup = -1;
+        List<MenuEntry> iconOnly = new ArrayList<>();
         for (final MenuEntry e : entries) {
-            if (e.custom != null) {
-                box.addView(e.custom, new LinearLayout.LayoutParams(-1, -2));
-                rows++;
+            if (compact && e.custom == null && e.secondary == null && e.iconDrawable == null && e.icon != 0) {
+                iconOnly.add(e);
                 continue;
             }
-            if (e.iconDrawable == null) { options.add(e); continue; }
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(side, 0, side - Ui.dp(this, 12), 0);
-            row.setBackground(Ui.press(0));
+            int group = e.custom != null ? 1 : e.secondary != null ? 0 : 2;
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+            if (box.getChildCount() > 0) plp.topMargin = group != lastGroup ? groupGap : gap;
+            lastGroup = group;
+            if (e.custom != null) {
+                // the same entry list is built twice (measure, then show): detach from the first build
+                if (e.custom.getParent() != null) ((ViewGroup) e.custom.getParent()).removeView(e.custom);
+                if (e.custom.getBackground() == null) {
+                    e.custom.setBackground(Ui.round(pal.thick, Ui.dp(this, PILL_DP / 2f)));
+                    e.custom.setElevation(Ui.dp(this, 2));
+                }
+                plp.height = e.wrap ? -2 : Ui.dp(this, PILL_DP);
+                box.addView(e.custom, plp);
+                continue;
+            }
+            LinearLayout row = menuPillRow(pal);
             ImageView iv = new ImageView(this);
-            iv.setImageDrawable(e.iconDrawable);
-            row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-            TextView t = menuText(e.label);
-            t.setPadding(Ui.dp(this, 16), 0, 0, 0);
+            if (e.iconDrawable != null) iv.setImageDrawable(e.iconDrawable);
+            else if (e.icon != 0) iv.setImageDrawable(Ui.tinted(this, e.icon, pal.text));
+            row.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+            TextView t = Ui.text(this, e.label, 14, pal.text);
+            t.setPadding(Ui.dp(this, 12), 0, 0, 0);
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
             if (e.secondary != null) {
-                ImageView plus = Ui.iconButton(this, R.drawable.ic_add, pal.subtext, new View.OnClickListener() {
+                ImageView plus = Ui.iconButton(this, R.drawable.ic_add, pal.accent, new View.OnClickListener() {
                     @Override public void onClick(View v) { dismissPopup(); e.secondary.run(); }
                 });
                 plus.setContentDescription("Add to home screen");
-                row.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 48)));
+                row.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 36), Ui.dp(this, 36)));
+                row.setPadding(row.getPaddingLeft(), 0, Ui.dp(this, 6), 0);
             }
-            row.setOnClickListener(menuClick(e));
-            box.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
-            rows++;
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { dismissPopup(); e.action.run(); }
+            });
+            plp.height = Ui.dp(this, PILL_DP);
+            box.addView(row, plp);
         }
-        if (options.isEmpty()) return box;
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        grid.setPadding(side - Ui.dp(this, 8), Ui.dp(this, 6), side - Ui.dp(this, 8), 0);
-        if (rows > 0) grid.setBackground(Ui.edge(this, 0, Ui.TOP));
-        int cols = Ui.wide(this) ? 4 : 2;
-        LinearLayout line = null;
-        for (int i = 0; i < options.size(); i++) {
-            if (i % cols == 0) {
-                line = new LinearLayout(this);
-                grid.addView(line, new LinearLayout.LayoutParams(-1, -2));
-            }
-            MenuEntry e = options.get(i);
-            TextView t = menuText(e.label);
-            t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-            t.setBackground(Ui.press(0));
-            t.setOnClickListener(menuClick(e));
-            line.addView(t, new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1));
+        if (!iconOnly.isEmpty()) {
+            // Options: kept to one small pill. The 4 you use most are shown; "More" opens the rest in place.
+            final List<MenuEntry> opts = new ArrayList<>(iconOnly);
+            final String[] top = {"Edit", "App info", "Uninstall", "Remove"};
+            java.util.Collections.sort(opts, detached5(top));
+            addOptionPills(box, pal, opts, opts.size() > 4 && !expandOptions);
         }
-        while (line != null && line.getChildCount() < cols) line.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
-        box.addView(grid, new LinearLayout.LayoutParams(-1, -2));
         return box;
     }
 
-    private TextView menuText(String s) {
-        TextView t = Ui.text(this, s, 15, Ui.palette(this).text);
-        t.setMaxLines(2);
+    /** One option: its icon with its name under it (icons alone left "Edit icon & name" impossible to find). */
+    private View optionButton(Ui.Palette pal, int icon, String name, String full, View.OnClickListener l) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(Ui.dp(this, 2), Ui.dp(this, 6), Ui.dp(this, 2), Ui.dp(this, 4));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33888888), null, Ui.round(0xFF000000, Ui.dp(this, 14))));
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(Ui.tinted(this, icon, pal.text));
+        b.addView(iv, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        TextView t = Ui.text(this, name, 11, pal.text);
+        t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        return t;
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(this, 4), 0, 0);
+        b.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        b.setContentDescription(full);
+        b.setTooltipText(full);
+        b.setOnClickListener(l);
+        return b;
     }
 
-    private View.OnClickListener menuClick(final MenuEntry e) {
-        return new View.OnClickListener() { @Override public void onClick(View v) { dismissPopup(); e.action.run(); } };
+    /** A short name that fits under an option icon. */
+    private static String shortLabel(String l) {
+        if (l == null) return "";
+        if (l.startsWith("Edit icon")) return "Edit / rename";
+        if (l.startsWith("Open in split")) return "Split screen";
+        if (l.startsWith("Remove")) return "Remove";
+        if (l.length() <= 13) return l;
+        int sp = l.indexOf(' ', 6);
+        return sp > 0 && sp <= 13 ? l.substring(0, sp) : l.substring(0, 12) + "…";
     }
 
-    private void showMenuFor(View anchor, List<MenuEntry> entries) {
-        if (anchor instanceof IconView) showMenu(((IconView) anchor).shownIcon(), ((IconView) anchor).name(), entries);
-        else showMenu(null, anchor.getContentDescription(), entries);
-    }
-
-    /** Never taller than most of the screen: it scrolls instead. */
-    private static final class Sheet extends android.widget.ScrollView {
-        Sheet(Context c) { super(c); }
-        @Override protected void onMeasure(int w, int h) {
-            super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(Math.round(View.MeasureSpec.getSize(h) * 0.8f), View.MeasureSpec.AT_MOST));
+    /** The option icons with their names: one pill of 4 + "More", or (expanded) all of them in rows of 4. */
+    private void addOptionPills(final LinearLayout box, final Ui.Palette pal, final List<MenuEntry> opts, boolean collapsed) {
+        int perRow = 4;
+        int shown = collapsed ? 3 : opts.size();
+        for (int i = 0; i < shown; i += perRow) {
+            LinearLayout pill = new LinearLayout(this);
+            pill.setGravity(Gravity.CENTER);
+            pill.setBackground(Ui.round(pal.thick, Ui.dp(this, PILL_DP / 2f)));
+            pill.setElevation(Ui.dp(this, 2));
+            pill.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+            for (int j = i; j < Math.min(shown, i + perRow); j++) {
+                final MenuEntry e = opts.get(j);
+                pill.addView(optionButton(pal, e.icon, shortLabel(e.label), e.label, new View.OnClickListener() {
+                    @Override public void onClick(View v) { dismissPopup(); e.action.run(); }
+                }), new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            if (collapsed) pill.addView(optionButton(pal, R.drawable.ic_more, "More", "More options", new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    // reopen the menu with every option: growing it in place was clipped by the menu's fixed size
+                    if (lastMenu == null) return;
+                    expandOptions = true;
+                    showMenu(lastMenu, lastCompact, lastX, lastTop, lastBottom);
+                }
+            }), new LinearLayout.LayoutParams(0, -2, 1));
+            pill.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, -2);
+            if (box.getChildCount() > 0) plp.topMargin = i == 0 ? Ui.dp(this, 9) : Ui.dp(this, 3);
+            box.addView(pill, plp);
         }
     }
 
-    private void showMenu(Drawable icon, CharSequence name, List<MenuEntry> entries) {
+    private void showMenuAt(int x, int y, List<MenuEntry> entries) { showMenu(entries, false, x, y, y); }
+
+    /** Menu for an icon or widget: above it when there's room (Android 12 style), otherwise below. */
+    private void showMenuFor(View anchor, List<MenuEntry> entries) {
+        int[] loc = new int[2];
+        anchor.getLocationInWindow(loc);
+        showMenu(entries, true, loc[0] + anchor.getWidth() / 2, loc[1], loc[1] + anchor.getHeight());
+    }
+
+    private List<MenuEntry> lastMenu;
+    private boolean lastCompact, expandOptions;
+    private int lastX, lastTop, lastBottom;
+
+    private void showMenu(List<MenuEntry> entries, boolean compact, int x, int anchorTop, int anchorBottom) {
         dismissPopup();
-        android.widget.ScrollView sheet = new Sheet(this);
-        sheet.setVerticalScrollBarEnabled(false);
-        sheet.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        sheet.setClickable(true);
-        sheet.setBackground(Ui.edge(this, Ui.palette(this).raised, Ui.TOP));
-        sheet.addView(buildMenu(icon, name, entries), new FrameLayout.LayoutParams(-1, -2));
+        lastMenu = entries; lastCompact = compact; lastX = x; lastTop = anchorTop; lastBottom = anchorBottom;
+        View content = buildMenu(entries, compact);
+        expandOptions = false;
+        content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int maxW = (root.getWidth() > 0 ? root.getWidth() : getResources().getDisplayMetrics().widthPixels) - Ui.dp(this, 16);
+        int w = Math.min(maxW, Ui.dp(this, MENU_DP));
+        // measure once at the real width; this height decides above/below
+        content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        int h = content.getMeasuredHeight();
+        int[] rl = new int[2];
+        root.getLocationInWindow(rl);
+        x -= rl[0];
+        anchorTop -= rl[1];
+        anchorBottom -= rl[1];
+        int sw = root.getWidth(), sh = root.getHeight(), m = Ui.dp(this, 8);
+        int px = Math.max(m, Math.min(sw - w - m, x - w / 2));
+        int above = anchorTop - m - (insetTop + m), below = (sh - insetBottom - m) - (anchorBottom + m);
+        int py;
+        boolean up;
+        // Too long for either side: the menu scrolls instead of running off screen.
+        if (h > above && h > below) {
+            int room = Math.max(above, below);
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.setVerticalScrollBarEnabled(false);
+            sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            sv.setClipToPadding(false);
+            sv.addView(content, new FrameLayout.LayoutParams(-1, -2));
+            content = sv;
+            h = room;
+        }
+        if (h <= above) { up = true; py = anchorTop - m - h; }
+        else if (h <= below) { up = false; py = anchorBottom + m; }
+        else { up = above >= below; py = up ? insetTop + m : Math.max(insetTop + m, sh - insetBottom - m - h); }
         // A touch anywhere outside the menu closes it and still reaches whatever is underneath.
         FrameLayout layer = new FrameLayout(this) {
             @Override public boolean onTouchEvent(MotionEvent e) {
@@ -1777,10 +2051,16 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 return false;
             }
         };
-        layer.addView(sheet, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        content.setClickable(true);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(w, h);
+        clp.leftMargin = px;
+        clp.topMargin = py;
+        layer.addView(content, clp);
         root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
         popup = layer;
-        Anim.rise(sheet);
+        content.setPivotX(Math.max(0, Math.min(w, x - px)));
+        content.setPivotY(up ? h : 0);
+        Anim.popIn(content);
     }
 
     private void dismissPopup() {
@@ -1815,7 +2095,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (app != null) addNotificationEntries(app, entries);
         if (app != null) addShortcutEntries(app, v, entries);
         if (app != null && !Prefs.desktopLocked(this)) {
-            entries.add(new MenuEntry("Edit icon & name", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() {
                 @Override public void run() {
                     // from the home screen: home only, unless you tick "Also in the app drawer"
                     if (item != null) IconEditor.showFromHome(LauncherActivity.this, app, iconFor(item), labelFor(item));
@@ -1824,50 +2104,50 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             }));
         }
         if (app != null) {
-            entries.add(new MenuEntry("Open in split screen", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_split, "Open in split screen", new Runnable() {
                 @Override public void run() { openSplit(app); }
             }));
         }
         if (app != null) {
-            entries.add(new MenuEntry("App info", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_info, "App info", new Runnable() {
                 @Override public void run() { appInfo(app.component, app.user); }
             }));
         }
         if (item == null && app != null) {
-            entries.add(new MenuEntry("Add to home screen", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_home, "Add to home screen", new Runnable() {
                 @Override public void run() { addAppToHome(app); }
             }));
             if (v.style == IconView.STYLE_DRAWER && drawer.isOpen() && v.folderParent == null) {
-                entries.add(new MenuEntry("Select multiple apps", new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_check, "Select multiple apps", new Runnable() {
                     @Override public void run() { drawer.startSelection(app); }
                 }));
-                entries.add(new MenuEntry("Add widget here", new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_widgets, "Add widget here", new Runnable() {
                     @Override public void run() { showDrawerWidgetPicker(app.key); }
                 }));
             }
             final DrawerGroups.Group inTab = v.style == IconView.STYLE_DRAWER && drawer.isOpen() ? drawer.currentCustomTab() : null;
             if (inTab != null) {
-                entries.add(new MenuEntry("Remove from \u201C" + inTab.name + "\u201D", new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_close, "Remove from \u201C" + inTab.name + "\u201D", new Runnable() {
                     @Override public void run() { drawer.removeFromCurrentTab(java.util.Collections.singletonList(app)); }
                 }));
             }
             final boolean fav = Prefs.drawerFavs(this).contains(app.key);
-            entries.add(new MenuEntry(fav ? "Remove from favourites" : "Add to favourites", new Runnable() {
+            entries.add(new MenuEntry(fav ? R.drawable.ic_bookmark : R.drawable.ic_bookmark_border, fav ? "Remove from favourites" : "Add to favourites", new Runnable() {
                 @Override public void run() { Prefs.setDrawerFav(LauncherActivity.this, app.key, !fav); }
             }));
-            entries.add(new MenuEntry("Add to drawer tab\u2026", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_apps, "Add to drawer tab\u2026", new Runnable() {
                 @Override public void run() { drawer.addToGroup(app, true); }
             }));
             if (v.folderParent == FolderView.DRAWER_MARK) {
-                entries.add(new MenuEntry("Remove from this folder", new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_folder, "Remove from this folder", new Runnable() {
                     @Override public void run() { closeFolder(); drawer.removeFromFolder(app); }
                 }));
             } else {
-                entries.add(new MenuEntry("Move to drawer folder\u2026", new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_folder, "Move to drawer folder\u2026", new Runnable() {
                     @Override public void run() { drawer.addToGroup(app, false); }
                 }));
             }
-            entries.add(new MenuEntry("Hide from drawer", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_hide, "Hide from drawer", new Runnable() {
                 @Override public void run() {
                     Set<String> h = Prefs.hidden(LauncherActivity.this);
                     h.add(app.key);
@@ -1878,22 +2158,22 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         if (item != null && !Prefs.desktopLocked(this)) {
             final View src = v;
-            if (item.type == HomeItem.SHORTCUT) entries.add(new MenuEntry("Edit icon & name", new Runnable() {
+            if (item.type == HomeItem.SHORTCUT) entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() {
                 @Override public void run() { editShortcut(item.pkg, item.shortcutId, item.serial, iconFor(item), labelFor(item)); }
             }));
-            else if (item.type != HomeItem.APP) entries.add(new MenuEntry(item.type == HomeItem.FOLDER ? "Edit folder name" : "Edit name", new Runnable() {
+            else if (item.type != HomeItem.APP) entries.add(new MenuEntry(R.drawable.ic_edit, item.type == HomeItem.FOLDER ? "Edit folder name" : "Edit name", new Runnable() {
                 @Override public void run() { rename(item, src); }
             }));
             if (v.folderParent == null && item.container == HomeItem.DESKTOP) {
-                entries.add(new MenuEntry(item.swipe == null ? "Swipe-up action\u2026" : "Swipe-up: " + swipeLabel(item), new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_expand, item.swipe == null ? "Swipe-up action\u2026" : "Swipe-up: " + swipeLabel(item), new Runnable() {
                     @Override public void run() { pickSwipeAction(item); }
                 }));
             }
             if (v.folderParent == null && item.container == HomeItem.DESKTOP && freeIcons()) {
-                entries.add(new MenuEntry("Move & resize freely", new Runnable() {
+                entries.add(new MenuEntry(R.drawable.ic_resize, "Move & resize freely", new Runnable() {
                     @Override public void run() { resizeIcon(item, v); }
                 }));
-                if (item.isFree()) entries.add(new MenuEntry("Snap back to grid", new Runnable() {
+                if (item.isFree()) entries.add(new MenuEntry(R.drawable.ic_home, "Snap back to grid", new Runnable() {
                     @Override public void run() {
                         item.fx = item.fy = item.fw = item.fh = Float.NaN;
                         item.spanX = item.spanY = 1;
@@ -1905,17 +2185,27 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                     }
                 }));
             }
-            entries.add(new MenuEntry("Remove", new Runnable() {
+            if (item.type == HomeItem.FOLDER) entries.add(new MenuEntry(R.drawable.ic_palette, "Folder colours", new Runnable() {
+                @Override public void run() { folderColours(); }
+            }));
+            entries.add(new MenuEntry(R.drawable.ic_close, "Remove", new Runnable() {
                 @Override public void run() { removeItem(item); }
             }));
         }
         if (app != null && !isSystemApp(app.pkg())) {
-            entries.add(new MenuEntry("Uninstall", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_delete, "Uninstall", new Runnable() {
                 @Override public void run() { uninstall(app.pkg(), app.user); }
             }));
         }
         if (entries.isEmpty()) return;
         showMenuFor(v, entries);
+    }
+
+    /** Folder colours (all folders): icon colour, or back to default. (An open folder always follows light / dark.) */
+    void folderColours() {
+        final Context c = this;
+        Ui.dialog(c).setTitle("Folder colours").setItems(new String[]{"Folder icon colour\u2026", "Back to default colours"},
+                detached6(c)).show();
     }
 
     private String swipeLabel(HomeItem it) {
@@ -1939,6 +2229,23 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                         Ui.toast(LauncherActivity.this, w == 0 ? "Swipe action removed" : "Swipe up on the icon to open " + apps.get(w - 1).label);
                     }
                 }).show();
+    }
+
+    /** Standard menu pill: same height, padding and look everywhere in the app. */
+    static final int PILL_DP = 44;
+    /** Compact menu width, the same for every app. */
+    static final int MENU_DP = 232;
+
+    private LinearLayout menuPillRow(Ui.Palette pal) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int p = Ui.dp(this, 16);
+        row.setPadding(p, 0, p + Ui.dp(this, 4), 0);
+        row.setMinimumHeight(Ui.dp(this, PILL_DP));
+        row.setBackground(Ui.pressable(this, pal.surface, Ui.dp(this, PILL_DP / 2f)));
+        row.setElevation(Ui.dp(this, 2));
+        return row;
     }
 
     /** Drag a brand-new widget (from the widget page or an app's menu) onto a home screen page. */
@@ -1976,19 +2283,23 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         Ui.Palette pal = Ui.palette(this);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        int side = Ui.side(this);
-        card.setBackground(Ui.edge(this, 0, Ui.TOP));
-        card.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        card.setBackground(Ui.surface(this, pal.thick, Ui.dp(this, 22)));
+        card.setElevation(Ui.dp(this, 2));
+        card.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 6));
+        TextView head = Ui.text(this, "Notifications \u00B7 " + notes.size(), 12, pal.accent);
+        head.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 4));
+        card.addView(head);
         for (int i = 0; i < notes.size() && i < 3; i++) {
             final Badges.Note n = notes.get(i);
             LinearLayout r = new LinearLayout(this);
             r.setOrientation(LinearLayout.VERTICAL);
-            r.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 8));
-            r.setBackground(Ui.press(0));
+            r.setPadding(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
+            r.setBackground(Ui.pressable(this, 0x00000000, Ui.dp(this, 16)));
             if (!n.title.isEmpty()) {
-                TextView t = Ui.text(this, n.title, 15, pal.text);
+                TextView t = Ui.text(this, n.title, 14, pal.text);
                 t.setSingleLine(true);
                 t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 r.addView(t);
             }
             if (!n.text.isEmpty()) {
@@ -2016,10 +2327,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
         if (notes.size() > 3) {
             TextView more = Ui.text(this, "+" + (notes.size() - 3) + " more", 12, pal.subtext);
-            more.setPadding(side, Ui.dp(this, 2), 0, Ui.dp(this, 4));
+            more.setPadding(Ui.dp(this, 16), Ui.dp(this, 2), 0, Ui.dp(this, 4));
             card.addView(more);
         }
-        out.add(MenuEntry.view(card));
+        MenuEntry m = MenuEntry.view(card);
+        m.wrap = true;
+        out.add(m);
     }
 
     private void addShortcutEntries(AppInfo app, View anchor, List<MenuEntry> out) {
@@ -2094,7 +2407,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     public void drawerShortcutMenu(final DrawerShortcuts.Entry e, IconView v) {
         List<MenuEntry> entries = new ArrayList<>();
-        entries.add(new MenuEntry("Add to home screen", new Runnable() {
+        entries.add(new MenuEntry(R.drawable.ic_home, "Add to home screen", new Runnable() {
             @Override public void run() {
                 HomeItem it = e.asHomeItem();
                 int page = AddShortcutActivity.addToHome(LauncherActivity.this, it);
@@ -2103,10 +2416,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 workspace.snapToPage(page + glanceOffset());
             }
         }));
-        if (!Prefs.desktopLocked(this)) entries.add(new MenuEntry("Edit icon & name", new Runnable() { // (a locked layout can't be edited)
+        if (!Prefs.desktopLocked(this)) entries.add(new MenuEntry(R.drawable.ic_edit, "Edit icon & name", new Runnable() { // (a locked layout can't be edited)
             @Override public void run() { editShortcut(e.pkg, e.id, e.serial, e.icon, e.title); }
         }));
-        entries.add(new MenuEntry("Remove from drawer", new Runnable() {
+        entries.add(new MenuEntry(R.drawable.ic_close, "Remove from drawer", new Runnable() {
             @Override public void run() { DrawerShortcuts.remove(LauncherActivity.this, e); }
         }));
         showMenuFor(v, entries);
@@ -2254,19 +2567,19 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         Ui.Palette pal = Ui.palette(this);
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        int side = Ui.side(this);
-        bar.setPadding(side, Ui.dp(this, 10), side - Ui.dp(this, 16), insetBottom + Ui.dp(this, 10));
-        bar.setBackground(Ui.edge(this, pal.raised, Ui.TOP));
-        bar.setClickable(true);
+        bar.setPadding(Ui.dp(this, 18), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        bar.setBackground(Ui.surface(this, pal.thick, Ui.dp(this, 100)));
+        bar.setElevation(Ui.dp(this, 8));
         String what = item.type == HomeItem.WIDGET ? "Widget removed" : item.type == HomeItem.FOLDER ? "Folder removed" : "Removed from home";
         bar.addView(Ui.text(this, what, 14, pal.text), new LinearLayout.LayoutParams(0, -2, 1));
         TextView undo = Ui.text(this, "Undo", 15, pal.accent);
-        undo.setTypeface(Ui.MEDIUM);
+        undo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         undo.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10));
-        undo.setBackground(Ui.press(0));
+        undo.setBackground(Ui.pressable(this, 0x00000000, Ui.dp(this, 20)));
         undo.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { undoRemove(); } });
         bar.addView(undo);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        lp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 120));
         root.addView(bar, lp);
         bar.setAlpha(0f);
         bar.setTranslationY(Ui.dp(this, 24));
@@ -2346,11 +2659,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         final HomeItem item = (HomeItem) v.getTag();
         if (Prefs.desktopLocked(this)) { Ui.toast(this, "Desktop is locked \u2014 unlock it in Canopy settings"); return; }
         List<MenuEntry> entries = new ArrayList<>();
-        entries.add(new MenuEntry("Resize", new Runnable() {
+        entries.add(new MenuEntry(R.drawable.ic_resize, "Resize", new Runnable() {
             @Override public void run() { resizeWidget(item); }
         }));
         if (item.container == HomeItem.DESKTOP) {
-            entries.add(new MenuEntry(item.edge ? "Back inside the margins" : "Stretch to screen edge", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_expand, item.edge ? "Back inside the margins" : "Stretch to screen edge", new Runnable() {
                 @Override public void run() {
                     item.edge = !item.edge;
                     store.commit();
@@ -2360,12 +2673,12 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
             }));
         }
-        entries.add(new MenuEntry("Crop", new Runnable() {
+        entries.add(new MenuEntry(R.drawable.ic_crop, "Crop", new Runnable() {
             @Override public void run() { cropWidget(item, v); }
         }));
 
         if (item.container == HomeItem.DESKTOP) {
-            entries.add(new MenuEntry(item.clickThrough ? "Turn off click-through" : "Click-through (touches pass to what's behind)", new Runnable() {
+            entries.add(new MenuEntry(R.drawable.ic_layers, item.clickThrough ? "Turn off click-through" : "Click-through (touches pass to what's behind)", new Runnable() {
                 @Override public void run() {
                     item.clickThrough = !item.clickThrough;
                     v.clickThrough = item.clickThrough;
@@ -2376,7 +2689,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
             }));
         }
-        entries.add(new MenuEntry("Remove", new Runnable() {
+        entries.add(new MenuEntry(R.drawable.ic_close, "Remove", new Runnable() {
             @Override public void run() { removeItem(item); }
         }));
         showMenuFor(v, entries);
@@ -2834,6 +3147,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         pendingWidget = null;
         pendingCell = null;
         pendingFree = null;
+        pendingToFeed = false;
+        pendingDrawerAnchor = null;
     }
 
     public LauncherWidgetView feedWidgetView(int id, AppWidgetProviderInfo info) {
@@ -2860,8 +3175,11 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** Point the open web tabs at this (new) home screen. */
     private void adoptWebViews() {
-        for (android.webkit.WebView wv : webViews.values()) {
+        pipTab = PipActivity.currentTab();
+        for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet()) {
+            android.webkit.WebView wv = e.getValue();
             if (wv.getContext() instanceof android.content.MutableContextWrapper) ((android.content.MutableContextWrapper) wv.getContext()).setBaseContext(this);
+            if (e.getKey().equals(pipTab)) continue; // playing in the pop-up: leave it there
             if (wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
         }
     }
@@ -2878,6 +3196,24 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     public android.webkit.WebView peekFeedWebView(String id) { return webViews.get(id); }
 
+    /** A page's process ended (low memory): only that page goes, and the tab on screen is opened again. */
+    static void webGone(String id, android.webkit.WebView wv) {
+        if (webViews.get(id) == wv) webViews.remove(id);
+        WebMedia.forget(id);
+        PipActivity pip = PipActivity.current();
+        if (pip != null) pip.onPageGone(wv);
+        if (wv.getParent() instanceof ViewGroup) ((ViewGroup) wv.getParent()).removeView(wv);
+        try { wv.destroy(); } catch (RuntimeException e) { CrashLog.quiet(e); }
+        final LauncherActivity l = instance();
+        if (l == null || l.isDestroyed()) return;
+        if (WebMedia.current() == null) MediaService.stop(l);
+        if (webViews.isEmpty()) l.webAsleep = false;
+        // loaded again only while you're looking at it: with memory this low, nothing is opened in the background
+        if (l.shown && l.feed != null && l.workspace.getCurrentPage() == 0 && id.equals(l.feed.currentTab())) l.feed.refresh();
+        else l.webLost = true;
+    }
+    private boolean webLost;
+
     /** A tab's favicon arrived: refresh the tab strip. */
     public void onWebTabChanged() { if (feed != null) feed.buildTabs(); }
 
@@ -2889,6 +3225,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (wv.getParent() != null) ((ViewGroup) wv.getParent()).removeView(wv);
         try { wv.destroy(); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
+
+    /** Widgets of a deleted page: Android kept updating them for nobody. */
+    void dropWidgets(List<Integer> ids) { for (int id : ids) deleteFeedWidget(id); }
 
     public void deleteFeedWidget(int id) {
         try { widgetHost.deleteAppWidgetId(id); } catch (Exception ignored) { CrashLog.quiet(ignored); }
@@ -3118,7 +3457,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (said == null) return;
         String t = said.trim();
         String lower = t.toLowerCase(java.util.Locale.getDefault());
-        String[] openWords = {"open ", "launch ", "start ", "buka "};
+        String[] openWords = {"open ", "launch ", "start "};
         for (String w : openWords) {
             if (!lower.startsWith(w)) continue;
             String name = lower.substring(w.length()).trim();
@@ -3170,7 +3509,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (req == REQ_ICON_IMAGE) {
             if (result == RESULT_OK && data != null && data.getData() != null && pendingIconKey != null) {
                 if (IconEditor.saveImageIcon(this, pendingIconKey, data.getData())) {
-                    if (pendingIconKey.startsWith("sc:")) onShortcutEdited();
+                    if (FeedPage.PROFILE_KEY.equals(pendingIconKey)) { if (feed != null) feed.refresh(); }
+                    else if (pendingIconKey.startsWith("sc:")) onShortcutEdited();
                     else if (pendingIconKey.startsWith("home:")) onHomeEdited();
                     else repo.applyEdit(pendingIconKey);
                 }
@@ -3223,6 +3563,29 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private static java.util.Comparator<HomeItem> detached4() {
         return new java.util.Comparator<HomeItem>() {
             @Override public int compare(HomeItem a, HomeItem b) { return a.y != b.y ? a.y - b.y : a.x - b.x; }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static java.util.Comparator<MenuEntry> detached5(final String[] top) {
+        return new java.util.Comparator<MenuEntry>() {
+            int rank(MenuEntry e) {
+                String l = e.label == null ? "" : e.label;
+                for (int i = 0; i < top.length; i++) if (l.startsWith(top[i])) return i;
+                return top.length;
+            }
+            @Override public int compare(MenuEntry a, MenuEntry b) { return rank(a) - rank(b); }
+        };
+    }
+
+    /** Made in a static method so it holds no reference to the outer object. */
+    private static DialogInterface.OnClickListener detached6(final Context c) {
+        return new DialogInterface.OnClickListener() {
+            @Override public void onClick(DialogInterface d, int w) {
+                if (w == 0) FeedBackground.pickColor(c, "Folder icon colour", "folder_icon_color",
+                        Prefs.folderIconColor(c) == 0 ? Ui.palette(c).accent : Prefs.folderIconColor(c), null);
+                else Prefs.sp(c).edit().remove("folder_icon_color").remove("folder_bg_alpha").apply();
+            }
         };
     }
 }
