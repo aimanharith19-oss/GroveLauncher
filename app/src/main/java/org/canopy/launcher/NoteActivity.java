@@ -62,12 +62,7 @@ public class NoteActivity extends Activity {
         root.addView(box, new LinearLayout.LayoutParams(-1, -2));
         Ui.edgeToEdge(getWindow());
         // the sheet stays above the navigation bar, and above the keyboard while you type
-        root.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
-            @Override public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) {
-                v.setPadding(0, 0, 0, in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime()).bottom);
-                return in;
-            }
-        });
+        root.setOnApplyWindowInsetsListener(aboveKeyboard());
         setContentView(root);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         field.requestFocus();
@@ -88,5 +83,14 @@ public class NoteActivity extends Activity {
             n.notify = true;
             Notes.save(this, l, false);
         }
+    }
+
+    private static android.view.View.OnApplyWindowInsetsListener aboveKeyboard() {
+        return new android.view.View.OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) {
+                v.setPadding(0, 0, 0, in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime()).bottom);
+                return in;
+            }
+        };
     }
 }
