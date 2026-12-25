@@ -27,6 +27,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.2
+- Folders open on the first tap: a finger that rolls a little, or rests a bit longer, still counts as a tap.
+- A tap is no longer lost when the home screen refreshes its icons at that moment; the refresh waits for your finger.
+- The home screen takes taps at once while the app drawer or search is still closing.
+- A second quick tap no longer closes a folder that is still opening, and the opening animation always plays.
+
 ### What's new in 2.1.1
 - Swiping the app drawer down no longer stutters: its whole list was rebuilt at the moment you let go. That now happens only when needed, after the drawer is gone.
 - While you pull, the drawer moves as one cached picture and the home screen fades back in under your finger.

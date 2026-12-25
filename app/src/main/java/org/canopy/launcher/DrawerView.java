@@ -1803,7 +1803,13 @@ public final class DrawerView extends FrameLayout {
     // ------------------------------------------------------------------ swipe down to close, pinch to resize
 
     private boolean shouldStartClose(float dx, float dy) {
-        return dy > slop && dy > Math.abs(dx) * 1.2f && !(searchMode ? inline.canScrollUp() : scroll.canScrollVertically(-1)) && !wave.isActive() && !grid.isEditing();
+        return dy > slop * 1.5f && dy > Math.abs(dx) * 1.2f && !(searchMode ? inline.canScrollUp() : scroll.canScrollVertically(-1)) && !wave.isActive() && !grid.isEditing();
+    }
+
+    /** While it slides away the home screen can already be used: the drawer swallowed the first tap after closing. */
+    @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !open) return false;
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent ev) {

@@ -109,7 +109,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private int edgeDir;
 
     private final Runnable bindRunnable = new Runnable() {
-        @Override public void run() { bindAll(); }
+        @Override public void run() { if (touching()) root.postDelayed(this, 120); else bindAll(); }
     };
     private final Runnable edgeRunnable = new Runnable() {
         @Override public void run() {
@@ -570,7 +570,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             }
         });
         if (needsRecreate) { needsRecreate = false; recreate(); return; }
-        if (repo.isLoaded() && store.version() != boundVersion) bindAll();
+        if (repo.isLoaded() && store.version() != boundVersion) { if (touching()) requestBind(); else bindAll(); }
         // Refresh the feed only while it's off-screen, so sliding to it never shows a reload.
         // (at most once a minute: rebuilding the cards queries calendar, usage stats… on every return home)
         if (feed != null && workspace.getCurrentPage() != 0
@@ -725,7 +725,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             store.createDefaults(repo, Prefs.gridCols(this), Prefs.gridRows(this), Prefs.dockCount(this));
         }
         pruneUninstalled();
-        bindAll();
+        if (touching()) requestBind(); else bindAll();
     }
 
     /** Uninstalled apps leave nothing behind: their icons and shortcuts go from home, the dock,
@@ -948,6 +948,18 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private int currentHomePage() {
         return Math.max(0, Math.min(store.pageCount() - 1, workspace.getCurrentPage() - glanceOffset()));
+    }
+
+    private long fingerDownAt;
+
+    /** A finger is on the screen: rebuilding the icons now would take the one being tapped away, and the tap was lost. */
+    private boolean touching() { return fingerDownAt != 0 && android.os.SystemClock.uptimeMillis() - fingerDownAt < 3000; }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent ev) {
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) fingerDownAt = android.os.SystemClock.uptimeMillis();
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) fingerDownAt = 0;
+        return super.dispatchTouchEvent(ev);
     }
 
     public void requestBind() {
@@ -2639,7 +2651,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         String t = fv.currentTitle();
         if (fv.drawerGroup != null) {
             if (!t.equals(fv.drawerGroup.name)) drawer.renameGroup(fv.drawerGroup.id, false, t);
-        } else if (!t.equals(fv.folder.title == null ? "Folder" : fv.folder.title.trim())) {
+        } else if (!t.equals(fv.folder.title == null || fv.folder.title.trim().isEmpty() ? "Folder" : fv.folder.title.trim())) {
             fv.folder.title = t;
             store.commit();
             requestBind();

@@ -471,7 +471,7 @@ public class Workspace extends ViewGroup {
         }
         if (a == MotionEvent.ACTION_MOVE && ev.getPointerCount() == 1) {
             float dx = ev.getX() - downX, dy = ev.getY() - downY;
-            int dir = classify(dx, dy);
+            int dir = Math.hypot(dx, dy) > slop * 1.5f ? classify(dx, dy) : NONE; // a tap that rolls a little stays with the icon
             if (dir == VERT) {
                 mode = VERT;
                 return true;

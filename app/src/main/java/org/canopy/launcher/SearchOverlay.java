@@ -703,9 +703,18 @@ public final class SearchOverlay extends FrameLayout {
 
     public void refreshResults() { render(); }
 
+    private boolean closing;
+
+    /** Fading out: taps go to the home screen under it. */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (closing && ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) return false;
+        return super.dispatchTouchEvent(ev);
+    }
+
     public void close() {
         if (embedded) { if (onClose != null) onClose.run(); return; }
-        if (getParent() == null) return;
+        if (getParent() == null || closing) return;
+        closing = true;
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         imm.hideSoftInputFromWindow(getWindowToken(), 0);
         launcher.onSearchClosed(this);

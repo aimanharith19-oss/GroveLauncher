@@ -136,7 +136,21 @@ public class FolderView extends FrameLayout {
         int cardW = Math.max(Ui.dp(launcher, 280), cellW * cols + 2 * p);
         addView(card, new LayoutParams(Math.min(cardW, screenW - Ui.dp(launcher, 32)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         card.setAlpha(0f);
-        post(new Runnable() { @Override public void run() { open(); } });
+    }
+
+    private boolean opened;
+    private final long madeAt = android.os.SystemClock.uptimeMillis();
+
+    /** Opens once it has a size (started earlier, the animation was sometimes skipped). */
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (!opened && r > l) { opened = true; open(); }
+    }
+
+    /** A second tap while it is still opening used to close it again (or start an app in it). */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && android.os.SystemClock.uptimeMillis() - madeAt < 300) return true;
+        return super.dispatchTouchEvent(ev);
     }
 
     private View anchor;

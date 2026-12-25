@@ -55,6 +55,7 @@ public class IconView extends View {
     boolean freeSized;
     private final boolean showLabel;
     private final int slop;
+    private final float tapSlop; // how far a finger may roll and still be a tap
 
     private final String folderShape, pressStyle;
     private int checkState = -1; // -1 not selecting, 0 unselected, 1 selected
@@ -131,6 +132,7 @@ public class IconView extends View {
             folderPaint.setColor(pal.surfaceAlt);
         }
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
+        tapSlop = slop * 1.5f;
         setHapticFeedbackEnabled(true);
         setFocusable(true);
     }
@@ -365,26 +367,31 @@ public class IconView extends View {
         }
     }
 
+    private boolean isFolder() {
+        Object t = getTag();
+        return t instanceof DrawerGroups.Group || t instanceof HomeItem && ((HomeItem) t).type == HomeItem.FOLDER;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = e.getX();
-                downY = e.getY();
+                downX = e.getRawX(); // on the screen: the icon shrinks while pressed, which moved its own coordinates and made still taps look like drags
+                downY = e.getRawY();
                 longFired = false;
                 dragStarted = false;
                 tracking = true;
                 animateScale(0.9f);
-                postDelayed(longPress, Anim.longPress());
+                postDelayed(longPress, isFolder() ? ViewConfiguration.getLongPressTimeout() : Anim.longPress()); // a slow tap on a folder still opens it
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 if (!tracking) return true;
-                float d = (float) Math.hypot(e.getX() - downX, e.getY() - downY);
+                float d = (float) Math.hypot(e.getRawX() - downX, e.getRawY() - downY);
                 if (longFired) {
                     if (!dragStarted && d > slop) {
                         dragStarted = true;
                         host.onIconDragStart(this);
                     }
-                } else if (d > slop) {
+                } else if (d > tapSlop) {
                     removeCallbacks(longPress);
                     animateScale(1f);
                 }
@@ -392,8 +399,8 @@ public class IconView extends View {
             }
             case MotionEvent.ACTION_UP: {
                 removeCallbacks(longPress);
-                float d = (float) Math.hypot(e.getX() - downX, e.getY() - downY);
-                boolean click = tracking && !longFired && d <= slop;
+                float d = (float) Math.hypot(e.getRawX() - downX, e.getRawY() - downY);
+                boolean click = tracking && !longFired && d <= tapSlop;
                 if (click) pressThenRelease(); // a quick tap still shows the whole press effect
                 else animateScale(1f);
                 if (click) {
