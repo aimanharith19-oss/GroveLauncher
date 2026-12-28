@@ -27,6 +27,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.3
+- Mosaic stats card: read again when you come back to the feed (it kept saying "open Mosaic once, then come back"), asked a second time when Mosaic was still asleep, and it tells the real reason if it fails.
+- Mosaic stats card: no empty Comics and Books tiles any more (they moved to Folio), and switching the period quickly can't show the wrong one.
+- Your music: videos played in Mosaic are no longer counted as songs (ones already counted are removed), and long mixes or songs without an artist from Mosaic now count.
+- Your music: the cover shows as soon as the player sends it, instead of the app's icon.
+
 ### What's new in 2.1.2
 - Folders open on the first tap: a finger that rolls a little, or rests a bit longer, still counts as a tap.
 - A tap is no longer lost when the home screen refreshes its icons at that moment; the refresh waits for your finger.

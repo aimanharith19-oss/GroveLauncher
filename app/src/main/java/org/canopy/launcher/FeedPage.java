@@ -1829,7 +1829,7 @@ public final class FeedPage extends LinearLayout {
         android.media.MediaMetadata md = MusicHistory.metaOf(mc);
         android.media.session.PlaybackState ps = MusicHistory.stateOf(mc);
         String sig = (mc == null ? "" : mc.getPackageName()) + "|" + (md == null ? "" : MusicHistory.title(md) + MusicHistory.artist(md))
-                + "|" + (ps == null ? -1 : ps.getState()) + "|" + MusicHistory.signature();
+                + "|" + (ps == null ? -1 : ps.getState()) + "|" + MusicHistory.hasCover(md) + "|" + MusicHistory.signature();
         if (sig.equals(col.getTag(R.id.notif_sig))) return;
         col.setTag(R.id.notif_sig, sig);
         fillMusic(col);
@@ -2323,12 +2323,18 @@ public final class FeedPage extends LinearLayout {
     static final String MEDIA = "com.grove.music";
     private static final Uri MEDIA_STATS = Uri.parse("content://com.grove.music.mediastats/stats");
 
-    /** GroveMedia's simple overall stats: time on music, videos, comics and books for a period, with the top of each. */
+    private LinearLayout mediaCol; // the card on screen now
+    private int mediaAsk;          // the newest question to Mosaic: a slower, older answer is thrown away
+
+    /** You came back to the feed (from Mosaic, perhaps): read its stats again. */
+    void refreshMedia() { if (mediaCol != null && mediaCol.isAttachedToWindow()) fillMedia(mediaCol); }
+
+    /** Mosaic's simple overall stats: time on music and videos for a period, with the top of each. */
     private View mediaBody() {
         final LinearLayout col = new LinearLayout(getContext());
         col.setOrientation(VERTICAL);
         col.addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { fillMedia(col); }
+            @Override public void onViewAttachedToWindow(View v) { mediaCol = col; fillMedia(col); }
             @Override public void onViewDetachedFromWindow(View v) { }
         });
         return col;
@@ -2336,11 +2342,13 @@ public final class FeedPage extends LinearLayout {
 
     private void fillMedia(final LinearLayout col) {
         final Context c = getContext();
+        final int ask = ++mediaAsk;
         if (!installed(MEDIA)) {
             col.removeAllViews();
-            col.addView(Ui.text(c, "Mosaic isn't installed. Install it to see your music, video, comic and book time here.", 13, pal.subtext));
+            col.addView(Ui.text(c, "Mosaic isn't installed. Install it to see your music and video time here.", 13, pal.subtext));
             return;
         }
+        if (col.getChildCount() == 0) col.addView(Ui.text(c, "Reading Mosaic\u2026", 13, pal.subtext));
         final String period = sp.getString("media_period", "month");
         App.IO.execute(new Runnable() {
             @Override public void run() {
@@ -2348,6 +2356,7 @@ public final class FeedPage extends LinearLayout {
                 final android.graphics.Bitmap song = v == null ? null : loadArt(v.getAsString("top_song_art"));
                 final android.graphics.Bitmap artist = v == null ? null : loadArt(v.getAsString("top_artist_art"));
                 App.MAIN.post(new Runnable() { @Override public void run() {
+                    if (ask != mediaAsk) return;
                     col.removeAllViews(); mediaSongArt = song; mediaArtistArt = artist; fillMediaWith(col, v, period); } });
             }
         });
@@ -2398,18 +2407,28 @@ public final class FeedPage extends LinearLayout {
 
     private volatile String lastQueryError;
 
+    /** One row from Mosaic, or null with the reason in lastQueryError. Asked twice: the first call may only wake Mosaic up. Off the main thread. */
     private android.content.ContentValues queryRow(Uri uri, String selection) {
+        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "This Mosaic doesn't share its stats: update Mosaic"; return null; }
+        android.content.ContentValues v = queryOnce(uri, selection);
+        if (v != null) return v;
+        try { Thread.sleep(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
+        return queryOnce(uri, selection);
+    }
+
+    private android.content.ContentValues queryOnce(Uri uri, String selection) {
         android.database.Cursor cur = null;
-        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "Mosaic isn't installed"; return null; }
         try {
             cur = getContext().getContentResolver().query(uri, null, selection, null, null);
-            if (cur == null) { lastQueryError = "Mosaic didn't answer (no provider found)"; return null; }
+            if (cur == null) { lastQueryError = "Mosaic didn't answer. If this stays, let Mosaic start by itself (auto-start) in your phone's settings."; return null; }
             if (!cur.moveToFirst()) { lastQueryError = "Mosaic answered with no data"; return null; }
             lastQueryError = null;
             android.content.ContentValues v = new android.content.ContentValues();
             android.database.DatabaseUtils.cursorRowToContentValues(cur, v);
             return v;
         } catch (RuntimeException e) {
+            CrashLog.quiet(e);
+            lastQueryError = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             return null;
         } finally { if (cur != null) cur.close(); }
     }
@@ -2472,10 +2491,11 @@ public final class FeedPage extends LinearLayout {
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-1, -2);
         hl.topMargin = Ui.dp(c, 8);
         col.addView(head, hl);
-        // four tiles
+        // a tile each; comics and books only from an older Mosaic that still has them (they moved to Folio)
         String[] labels = {"Music \u00B7 " + val(v, "music_plays") + " plays", "Videos \u00B7 " + val(v, "videos_watched") + " watched",
                 "Comics \u00B7 " + val(v, "comics_chapters") + " chapters", "Books \u00B7 " + val(v, "books") + " books"};
-        for (int r = 0; r < 2; r++) {
+        int tileRows = comics + book + val(v, "comics_chapters") + val(v, "books") > 0 ? 2 : 1;
+        for (int r = 0; r < tileRows; r++) {
             LinearLayout row = new LinearLayout(c);
             for (int j = 0; j < 2; j++) {
                 int i = r * 2 + j;

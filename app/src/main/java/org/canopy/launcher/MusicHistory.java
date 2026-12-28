@@ -114,7 +114,7 @@ public final class MusicHistory {
                 // the callbacks hand us the new state: kept, so nothing asks the player again on the main thread
                 @Override public void onPlaybackStateChanged(PlaybackState s) { if (s != null) STATES.put(c, s); else STATES.remove(c); update(); }
                 @Override public void onMetadataChanged(MediaMetadata m) { if (m != null) { METAS.put(c, m); artFromPlayer(m); } else METAS.remove(c); update(); }
-                @Override public void onAudioInfoChanged(MediaController.PlaybackInfo pi) { TYPES.put(c, typeOf(pi)); update(); }
+                @Override public void onAudioInfoChanged(MediaController.PlaybackInfo pi) { TYPES.put(c, typeOf(c, pi)); update(); }
                 @Override public void onSessionDestroyed() { STATES.remove(c); METAS.remove(c); update(); }
             };
             try { c.registerCallback(cb, H); } catch (Throwable t) { continue; }
@@ -130,9 +130,9 @@ public final class MusicHistory {
             @Override public void run() {
                 for (MediaController c : snap) {
                     try {
+                        TYPES.put(c, typeOf(c, c.getPlaybackInfo())); // first: until it is known, nothing from Mosaic counts as a song
                         PlaybackState s = c.getPlaybackState(); if (s != null) STATES.put(c, s);
                         MediaMetadata m = c.getMetadata(); if (m != null) METAS.put(c, m);
-                        TYPES.put(c, typeOf(c.getPlaybackInfo()));
                     } catch (Throwable ignored) { CrashLog.quiet(ignored); }
                 }
                 H.post(new Runnable() { @Override public void run() { update(); } });
@@ -145,7 +145,9 @@ public final class MusicHistory {
     private static final Map<MediaController, MediaMetadata> METAS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<MediaController, Integer> TYPES = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static int typeOf(MediaController.PlaybackInfo pi) {
+    private static int typeOf(MediaController c, MediaController.PlaybackInfo pi) {
+        // Mosaic plays both: its video player is a separate session ("Mosaic Video") that doesn't say it is a video
+        try { if (MOSAIC.equals(c.getPackageName()) && String.valueOf(c.getTag()).endsWith("Video")) return android.media.AudioAttributes.CONTENT_TYPE_MOVIE; } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         try { if (pi != null && pi.getAudioAttributes() != null) return pi.getAudioAttributes().getContentType(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         return -1;
     }
@@ -155,6 +157,8 @@ public final class MusicHistory {
     public static MediaMetadata metaOf(MediaController c) { return c == null ? null : METAS.get(c); }
 
     // ------------------------------------------------------------------ music only, no video
+
+    private static final String MOSAIC = FeedPage.MEDIA;
 
     /** Video apps and browsers: never counted, never shown. */
     private static final java.util.Set<String> VIDEO = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -181,7 +185,7 @@ public final class MusicHistory {
             "com.samsung.android.app.music.chn", "code.name.monkey.retromusic", "com.kapp.youtube.final",
             "it.fast4x.rimusic", "com.zionhuang.music", "com.metrolist.music", "com.nubia.music", "cn.nubia.music",
             "com.zte.music", "com.oppo.music", "com.heytap.music", "com.vivo.music", "com.huawei.music",
-            "com.audiomack", "com.napster.android", "com.melodis.midomiMusicIdentifier.freemium"));
+            MOSAIC, "com.audiomack", "com.napster.android", "com.melodis.midomiMusicIdentifier.freemium"));
 
     static boolean isVideoApp(String pkg) { return pkg == null || VIDEO.contains(pkg); }
 
@@ -190,6 +194,7 @@ public final class MusicHistory {
         String pkg = c.getPackageName();
         if (isVideoApp(pkg)) return false;
         Integer t = TYPES.get(c);
+        if (t == null && MOSAIC.equals(pkg)) return false; // song or video? asked in a moment
         int type = t == null ? -1 : t;
         if (type == android.media.AudioAttributes.CONTENT_TYPE_MOVIE) return false;
         if (MUSIC.contains(pkg)) return true;
@@ -223,6 +228,12 @@ public final class MusicHistory {
         return (t.trim() + "\u0001" + (a == null ? "" : a.trim())).toLowerCase(java.util.Locale.ROOT);
     }
 
+    /** Players often send the cover a moment after the song's name. */
+    static boolean hasCover(MediaMetadata m) {
+        return m != null && (m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) != null || m.getBitmap(MediaMetadata.METADATA_KEY_ART) != null
+                || m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) != null);
+    }
+
     static String title(MediaMetadata m) {
         CharSequence t = m.getText(MediaMetadata.METADATA_KEY_TITLE);
         if (t == null) t = m.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
@@ -251,7 +262,7 @@ public final class MusicHistory {
         }
         // Players report their position many times a second; the feed only needs to hear when the song,
         // the player or play/pause changes (it rebuilt the music card on every report, even with the screen off).
-        String sig = pick == null ? "" : System.identityHashCode(pick) + "|" + keyOf(pick) + "|" + playing(pick);
+        String sig = pick == null ? "" : System.identityHashCode(pick) + "|" + keyOf(pick) + "|" + playing(pick) + "|" + hasCover(METAS.get(pick));
         if (sig.equals(lastSig)) return;
         lastSig = sig;
         notifyListeners();
@@ -325,6 +336,7 @@ public final class MusicHistory {
                 t.key = p[0]; t.title = p[1]; t.artist = p[2]; t.pkg = p[3];
                 try { t.plays = Integer.parseInt(p[4]); t.last = Long.parseLong(p[5]); } catch (NumberFormatException bad) { continue; } // one damaged line, not the whole history
                 if (isVideoApp(t.pkg)) { dropped = true; continue; } // counted by an older version: videos are left out now
+                if (MOSAIC.equals(t.pkg) && ("Mosaic".equals(t.artist) || "Grove Media".equals(t.artist))) { dropped = true; continue; } // a Mosaic video counted as a song before 2.1.3
                 tracks.put(t.key, t);
             }
             }

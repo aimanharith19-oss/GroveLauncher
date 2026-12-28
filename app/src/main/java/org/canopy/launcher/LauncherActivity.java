@@ -583,6 +583,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             }, 2500); // well after the return animation, not during it
         }
         if (webLost) { webLost = false; if (feed != null && workspace.getCurrentPage() == 0) feed.refresh(); }
+        else if (feed != null && workspace.getCurrentPage() == 0) feed.refreshMedia(); // back from Mosaic: its card still showed the old answer
     }
 
     private long lastFeedRefresh;
@@ -612,6 +613,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
             mw.setBaseContext(getApplicationContext());
         }
         root.removeCallbacks(sleepWebRunnable);
+        root.removeCallbacks(bindRunnable); // (it may be waiting for a finger to lift: never rebuild a closed home screen)
         repo.removeListener(this);
         Badges.removeListener(this);
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(this);
@@ -1551,7 +1553,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (feed == null) return;
         feedAmt = Math.max(0f, Math.min(1f, 1f - pageFloat));
         // a new motivating line each time you arrive on the feed
-        if (pageFloat < 0.02f && !feedArrived) { feedArrived = true; feed.onShown(); if (webLost) { webLost = false; feed.refresh(); } }
+        if (pageFloat < 0.02f && !feedArrived) { feedArrived = true; feed.onShown(); feed.refreshMedia(); if (webLost) { webLost = false; feed.refresh(); } }
         else if (pageFloat > 0.6f) feedArrived = false;
 
         applyDepth();
