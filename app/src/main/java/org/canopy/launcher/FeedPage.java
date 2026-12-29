@@ -2348,18 +2348,36 @@ public final class FeedPage extends LinearLayout {
             col.addView(Ui.text(c, "Mosaic isn't installed. Install it to see your music and video time here.", 13, pal.subtext));
             return;
         }
-        if (col.getChildCount() == 0) col.addView(Ui.text(c, "Reading Mosaic\u2026", 13, pal.subtext));
         final String period = sp.getString("media_period", "month");
-        App.IO.execute(new Runnable() {
+        if (col.getChildCount() == 0) col.addView(Ui.text(c, "Reading Mosaic\u2026", 13, pal.subtext));
+        App.SLOW.execute(new Runnable() { // Mosaic may have to start first: never on the threads the app list and home screen need
             @Override public void run() {
+                if (ask != mediaAsk) return;
+                // what it said last time, at once
+                final MosaicStats old = MosaicStats.saved(c, period);
+                if (old != null) App.MAIN.post(new Runnable() { @Override public void run() { if (ask == mediaAsk && !period.equals(shownPeriod(col))) showMedia(col, old, period, null); } });
                 final android.content.ContentValues v = queryRow(MEDIA_STATS, period);
-                final android.graphics.Bitmap song = v == null ? null : loadArt(v.getAsString("top_song_art"));
-                final android.graphics.Bitmap artist = v == null ? null : loadArt(v.getAsString("top_artist_art"));
-                App.MAIN.post(new Runnable() { @Override public void run() {
-                    if (ask != mediaAsk) return;
-                    col.removeAllViews(); mediaSongArt = song; mediaArtistArt = artist; fillMediaWith(col, v, period); } });
+                final String why = lastQueryError;
+                final MosaicStats now = v == null ? old : new MosaicStats(v, loadArt(v.getAsString("top_song_art")), loadArt(v.getAsString("top_artist_art")), System.currentTimeMillis());
+                if (v != null) now.save(c, period);
+                App.MAIN.post(new Runnable() { @Override public void run() { if (ask == mediaAsk) showMedia(col, now, period, v == null ? why : null); } });
             }
         });
+    }
+
+    private static String shownPeriod(LinearLayout col) { Object t = col.getTag(R.id.notif_dirty); return t == null ? null : t.toString(); }
+
+    /** Draws the card, only if something on it changed. {@code why}: Mosaic didn't answer this time, so these are its last numbers. */
+    private void showMedia(LinearLayout col, MosaicStats m, String period, String why) {
+        String sig = period + "|" + why + "|" + (m == null ? "" : m.signature());
+        if (sig.equals(col.getTag(R.id.notif_sig)) && col.getChildCount() > 1) return;
+        col.setTag(R.id.notif_sig, sig);
+        col.setTag(R.id.notif_dirty, m == null ? null : period);
+        col.removeAllViews();
+        mediaSongArt = m == null ? null : m.song;
+        mediaArtistArt = m == null ? null : m.artist;
+        fillMediaWith(col, m == null ? null : m.values, period);
+        if (m != null && why != null) col.addView(spaced(Ui.text(getContext(), "Last read " + android.text.format.DateUtils.getRelativeTimeSpanString(m.when) + ". " + why, 11, pal.subtext), 8));
     }
 
     private android.graphics.Bitmap mediaSongArt, mediaArtistArt;
@@ -2377,7 +2395,7 @@ public final class FeedPage extends LinearLayout {
             o.inJustDecodeBounds = false;
             o.inSampleSize = s;
             try (java.io.InputStream in = getContext().getContentResolver().openInputStream(u)) { return android.graphics.BitmapFactory.decodeStream(in, null, o); }
-        } catch (Throwable t) { return null; }
+        } catch (java.io.IOException | RuntimeException e) { CrashLog.quiet(e); return null; }
     }
 
     /** Picture tile: album cover (square) or artist photo (round), with two lines under it. */
@@ -2405,11 +2423,17 @@ public final class FeedPage extends LinearLayout {
         return t;
     }
 
+    /** Tap a top song or artist: Mosaic plays it. */
+    private View playTile(final String song, final String artist, final boolean artistOnly, View tile) {
+        tile.setOnClickListener(new OnClickListener() { @Override public void onClick(View x) { playFromSearch(MEDIA, song, "<unknown>".equals(artist) ? "" : artist, artistOnly); } });
+        return tile;
+    }
+
     private volatile String lastQueryError;
 
     /** One row from Mosaic, or null with the reason in lastQueryError. Asked twice: the first call may only wake Mosaic up. Off the main thread. */
     private android.content.ContentValues queryRow(Uri uri, String selection) {
-        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "This Mosaic doesn't share its stats: update Mosaic"; return null; }
+        if (!Ui.groveProvider(getContext(), uri.getAuthority(), MEDIA)) { lastQueryError = "This Mosaic doesn't share its stats. Update Mosaic."; return null; }
         android.content.ContentValues v = queryOnce(uri, selection);
         if (v != null) return v;
         try { Thread.sleep(600); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return null; }
@@ -2525,12 +2549,12 @@ public final class FeedPage extends LinearLayout {
                 String sa = v.getAsString("top_song_artist");
                 LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1);
                 pl.rightMargin = Ui.dp(c, 4);
-                pics.addView(artTile(mediaSongArt, false, topSong, (sa != null && !sa.isEmpty() && !"<unknown>".equals(sa) ? sa + " \u00B7 " : "") + val(v, "top_song_plays") + " plays"), pl);
+                pics.addView(playTile(topSong, sa, false, artTile(mediaSongArt, false, topSong, (sa != null && !sa.isEmpty() && !"<unknown>".equals(sa) ? sa + " \u00B7 " : "") + val(v, "top_song_plays") + " plays")), pl);
             }
             if (topArtist != null && !topArtist.isEmpty()) {
                 LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(0, -2, 1);
                 pl.leftMargin = Ui.dp(c, 4);
-                pics.addView(artTile(mediaArtistArt, true, topArtist, "Top artist \u00B7 " + val(v, "top_artist_plays") + " plays"), pl);
+                pics.addView(playTile("", topArtist, true, artTile(mediaArtistArt, true, topArtist, "Top artist \u00B7 " + val(v, "top_artist_plays") + " plays")), pl);
             }
             LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
             pl.topMargin = Ui.dp(c, 8);
@@ -3044,7 +3068,8 @@ public final class FeedPage extends LinearLayout {
     /** Asks the music app it was played in to play this song (or artist) again. */
     private void playFromSearch(String pkg, String title, String artist, boolean artistOnly) {
         Context c = getContext();
-        String q = artistOnly ? artist : (title + (artist == null || artist.isEmpty() ? "" : " " + artist));
+        // Mosaic looks for the words in one place (title, artist or album): "song artist" together never matched, and nothing played
+        String q = artistOnly ? artist : MEDIA.equals(pkg) ? title : (title + (artist == null || artist.isEmpty() ? "" : " " + artist));
         Intent i = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
                 .putExtra(android.app.SearchManager.QUERY, q)
                 .putExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS, artistOnly ? "vnd.android.cursor.item/artist" : "vnd.android.cursor.item/audio")
