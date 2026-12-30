@@ -375,6 +375,14 @@ public class SettingsActivity extends Activity {
                         .setNegativeButton("Close", null).show();
             }
         });
+        final String home = getSharedPreferences("home_trace", MODE_PRIVATE).getString("last", null);
+        if (home != null) action("Share home screen report", "Saved when home had to be brought back to the front", new Runnable() {
+            @Override public void run() {
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "Canopy home screen report")
+                        .putExtra(Intent.EXTRA_TEXT, android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + "\n" + home), "Share home screen report"));
+            }
+        });
         toggle("Record lag", "lag_record", false);
         action("Share lag report", "Turn on Record lag, use the launcher until it stutters, then send this", new Runnable() {
             @Override public void run() {

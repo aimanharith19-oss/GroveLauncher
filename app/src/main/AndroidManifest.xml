@@ -139,6 +139,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible, closes itself: brings a home screen that Android left hidden back to the front -->
+        <activity
+            android:name=".HomeFixActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Canopy.Invisible" />
+
         <activity
             android:name=".CrashActivity"
             android:exported="false"

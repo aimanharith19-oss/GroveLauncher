@@ -202,6 +202,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         BatteryLog.screen(this, true);
         BatteryLog.webAwake(false);
         super.onStart();
+        life("start");
         stopped = false;
         settleHome();
         iconsDark = null; // reapplied below: the system may have reset it while another app was on top
@@ -366,6 +367,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (!webViews.isEmpty() && !webAsleep) BatteryLog.webAwake(true);
         finishPendingRemove(); // leaving the home screen makes a removal final
         super.onStop();
+        life("stop");
         stopped = true;
         shown = false;
         settleHome();
@@ -558,9 +560,13 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     /** In split screen Android doesn't draw the wallpaper behind the home screen, which left an empty dark half:
      *  give the window a solid Material You background there instead. */
+    private boolean mwBack;
+
     private void mwBackground(boolean inMw) {
         try {
-            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(inMw ? Ui.palette(this).bg : 0x00000000));
+            // only when it changes: it was set again on every return home, a window change right in the middle of Android's own
+            if (inMw != mwBack) getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(inMw ? Ui.palette(this).bg : 0x00000000));
+            mwBack = inMw;
             if (inMw && drawer != null && !drawer.isOpen()) drawer.open(false);
         } catch (Throwable ignored) { CrashLog.quiet(ignored); }
     }
@@ -577,6 +583,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (!repo.adjacent) mwPickerShown = false;
         try { WebHistory.autoSync(this); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         super.onResume();
+        life("resume");
         resumed = true;
         shown = true;
         applyStatusBar();
@@ -612,6 +619,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override protected void onPause() {
         super.onPause();
+        life("pause");
         resumed = false;
 
         dismissPopup();
@@ -641,8 +649,53 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(this);
     }
 
+    private long homeAt;
+    private final StringBuilder life = new StringBuilder();
+
+    /** The last things that happened to the home screen, for the report. */
+    private void life(String what) {
+        life.append(android.os.SystemClock.uptimeMillis() / 100 % 100000).append(' ').append(what).append("; ");
+        if (life.length() > 700) life.delete(0, life.length() - 500);
+    }
+
+    /**
+     * Home pressed again within a few seconds, and not one touch arrived in between: Android is showing only the wallpaper, with
+     * the app you left still "open" (empty) over a hidden home screen. That is a bug in Android that all launchers have; until
+     * that app was cleared from recents, no swipe reached Canopy. Now Canopy puts itself in front again.
+     */
+    private void checkHomeWorks(Intent intent) {
+        if (!Intent.ACTION_MAIN.equals(intent.getAction()) || isInMultiWindowMode()) return;
+        final long now = android.os.SystemClock.uptimeMillis();
+        boolean again = homeAt != 0 && now - homeAt < 6000;
+        homeAt = now;
+        if (!again) return;
+        root.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (homeAt != now || isFinishing() || isDestroyed()) return; // touched, or pressed once more, since
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                if (pm != null && !pm.isInteractive() || km != null && km.isKeyguardLocked()) return;
+                homeAt = 0;
+                life("brought to front");
+                root.postDelayed(new Runnable() { @Override public void run() { // also what came of it
+                    getSharedPreferences("home_trace", MODE_PRIVATE).edit().putString("last", new java.util.Date() + "\n" + life).apply();
+                } }, 4000);
+                try {
+                    startActivity(new Intent(LauncherActivity.this, HomeFixActivity.class).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
+                } catch (RuntimeException e) { CrashLog.quiet(e); }
+            }
+        }, 700); // Android hides it about half a second after the press
+    }
+
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        life(has ? "focus" : "no focus");
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        life("home pressed");
+        checkHomeWorks(intent);
         // Was the home screen already on screen? (Home pressed while on home vs. coming back from an app.)
         boolean wasForeground = shown;
         boolean hadOverlay = popup != null || folderView != null || drawer.isOpen() || dock.isExpanded()
@@ -983,6 +1036,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         int a = ev.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             fingerDownAt = android.os.SystemClock.uptimeMillis();
+            homeAt = 0; // home works: it gets your touches
             if (dragging) onDragEnded(); // a new touch can't start during a drag: Android never said that one ended, and home ignored every swipe since
         }
         else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) fingerDownAt = 0;

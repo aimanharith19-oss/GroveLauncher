@@ -27,6 +27,11 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.6
+- Home screen showing only the wallpaper after leaving an app (an Android bug with launchers other than the phone's own): go home twice and Canopy brings itself back; clearing the app from recents is no longer needed.
+- To make it less likely, Canopy no longer uses its own window animation for returning home, and no longer changes its window on every return.
+- The report in Settings now records what Android did to the home screen when this happens.
+
 ### What's new in 2.1.5
 - Swiping up opens the app drawer again after leaving an app. A drag that Android never reported as finished, or a page still sliding when the app opened, left the home screen ignoring swipes until Canopy was closed.
 - Leaving the home screen now finishes anything halfway (page slide, drag, drawer, search, folder), so you always come back to a working home.

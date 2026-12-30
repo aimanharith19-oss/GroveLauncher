@@ -10,23 +10,6 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowContentOverlay">@null</item>
-        <item name="android:windowAnimationStyle">@style/LauncherWindowAnim</item>
-    </style>
-
-    <!-- The home screen's own window animations: a quick fade instead of Android's slow zoom/slide -->
-    <style name="LauncherWindowAnim" parent="@android:style/Animation">
-        <item name="android:activityOpenEnterAnimation">@anim/launcher_in</item>
-        <item name="android:activityOpenExitAnimation">@anim/launcher_out</item>
-        <item name="android:activityCloseEnterAnimation">@anim/launcher_in</item>
-        <item name="android:activityCloseExitAnimation">@anim/launcher_out</item>
-        <item name="android:taskOpenEnterAnimation">@anim/launcher_in</item>
-        <item name="android:taskOpenExitAnimation">@anim/launcher_out</item>
-        <item name="android:taskCloseEnterAnimation">@anim/launcher_in</item>
-        <item name="android:taskCloseExitAnimation">@anim/launcher_out</item>
-        <item name="android:taskToFrontEnterAnimation">@anim/launcher_in</item>
-        <item name="android:taskToFrontExitAnimation">@anim/launcher_out</item>
-        <item name="android:taskToBackEnterAnimation">@anim/launcher_in</item>
-        <item name="android:taskToBackExitAnimation">@anim/launcher_out</item>
     </style>
 
     <!-- Settings, library, series pages -->
