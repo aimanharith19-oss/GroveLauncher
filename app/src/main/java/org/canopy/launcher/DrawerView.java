@@ -1454,7 +1454,7 @@ public final class DrawerView extends FrameLayout {
     public void open(boolean focusSearch) {
         newHint();
         updateSearchButton(); // the chosen app may not have been loaded when the drawer was built
-        if (open) return;
+        if (open && getVisibility() == VISIBLE && getAlpha() > 0.5f) return; // (open but not really on screen: shown again)
         removeCallbacks(tidy);
         tidyNow(); // reopened before the last search was cleared away
         open = true;
@@ -1495,6 +1495,22 @@ public final class DrawerView extends FrameLayout {
                 for (int i = 0; i < frequent.getChildCount(); i++) Anim.stagger(frequent.getChildAt(i), i);
             }
         });
+    }
+
+    /** Fully open or fully gone, never in between: the slide doesn't run behind an app. */
+    void settle() {
+        draggingClose = swipingTab = pinching = false;
+        animate().cancel();
+        setLayerType(LAYER_TYPE_NONE, null);
+        if (open) {
+            setVisibility(VISIBLE);
+            setTranslationY(0);
+            setAlpha(1f);
+        } else if (getVisibility() == VISIBLE) {
+            setVisibility(INVISIBLE);
+            removeCallbacks(tidy);
+            postDelayed(tidy, 120);
+        }
     }
 
     public void close(boolean animate) {

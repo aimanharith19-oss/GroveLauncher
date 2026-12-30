@@ -432,6 +432,13 @@ public class Workspace extends ViewGroup {
         pinchScale = 1f;
     }
 
+    /** Ends a page slide or a half-done gesture at once, on the page it was going to. */
+    void settle() {
+        scroller.forceFinished(true);
+        resetTracking();
+        if (getWidth() > 0 && getScrollX() != current * getWidth()) scrollTo(current * getWidth(), 0);
+    }
+
     private void resetTracking() {
         if (vt != null) { vt.recycle(); vt = null; }
         mode = NONE;

@@ -203,6 +203,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         BatteryLog.webAwake(false);
         super.onStart();
         stopped = false;
+        settleHome();
         iconsDark = null; // reapplied below: the system may have reset it while another app was on top
         // (the status bar is set once, in onResume)
         // The slow parts of coming back (every widget's update, every web tab) run just after the first frame,
@@ -339,6 +340,26 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         }
     }
 
+    /**
+     * Whatever was halfway when an app came over the home screen (a page sliding, a drag, the drawer or search closing) is
+     * finished at once. Animations don't run behind an app, so it stayed halfway and the next swipe up didn't open the drawer.
+     */
+    private void settleHome() {
+        if (drawer == null || workspace == null) return;
+        fingerDownAt = 0;
+        if (dragging) onDragEnded();
+        workspace.settle();
+        drawer.settle();
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View v = root.getChildAt(i);
+            if ((v instanceof SearchOverlay && v != searchOverlay) || (v instanceof FolderView && v != folderView)) root.removeViewAt(i); // was fading out
+        }
+        if (overlayAnim != null) { overlayAnim.cancel(); overlayAnim = null; }
+        overlayAnimating = false;
+        overlayAmt = drawer.isOpen() || searchOverlay != null || folderView != null || widgetPicker != null || pageEditor != null ? 1f : 0f;
+        applyDepth();
+    }
+
     @Override protected void onStop() {
         LagMonitor.setForeground(false);
         BatteryLog.screen(this, false);
@@ -347,6 +368,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         super.onStop();
         stopped = true;
         shown = false;
+        settleHome();
         try { widgetHost.stopListening(); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         // Web tabs stay loaded while you're in other apps; after a short while (Settings) their scripts are
         // frozen to save battery — except one playing video/audio, or the pop-up player.
@@ -959,7 +981,10 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
         int a = ev.getActionMasked();
-        if (a == MotionEvent.ACTION_DOWN) fingerDownAt = android.os.SystemClock.uptimeMillis();
+        if (a == MotionEvent.ACTION_DOWN) {
+            fingerDownAt = android.os.SystemClock.uptimeMillis();
+            if (dragging) onDragEnded(); // a new touch can't start during a drag: Android never said that one ended, and home ignored every swipe since
+        }
         else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) fingerDownAt = 0;
         return super.dispatchTouchEvent(ev);
     }

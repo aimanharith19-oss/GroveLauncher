@@ -27,6 +27,10 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.5
+- Swiping up opens the app drawer again after leaving an app. A drag that Android never reported as finished, or a page still sliding when the app opened, left the home screen ignoring swipes until Canopy was closed.
+- Leaving the home screen now finishes anything halfway (page slide, drag, drawer, search, folder), so you always come back to a working home.
+
 ### What's new in 2.1.4
 - Tapping a song you played in Mosaic plays it (Canopy searched for the title and artist together, which Mosaic never found). The top song and top artist on the Mosaic stats card can be tapped too.
 - The Mosaic stats card shows its last numbers at once and keeps them, with the reason, when Mosaic can't answer. It is only redrawn when something changed.
