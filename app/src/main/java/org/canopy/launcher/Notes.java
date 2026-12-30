@@ -26,6 +26,7 @@ public final class Notes {
         String text = "";
         boolean notify = true; // shown as a notification
         String key;            // its id in Scrigno, when linked
+        boolean pinned;        // linked to Scrigno, and Canopy keeps its notification
         boolean list;          // a Scrigno checklist: edited in Scrigno
     }
 
@@ -76,10 +77,20 @@ public final class Notes {
         return out;
     }
 
-    /** Moved to Scrigno: out of Canopy's own list. */
-    static void forgetLocal(Context c, Note gone) {
+    /** Out of Canopy's own list (Scrigno has it, or it was deleted). */
+    static void removeLocal(Context c, long id) {
         List<Note> l = local(c);
-        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).text.equals(gone.text)) { l.remove(i); break; }
+        Note n = find(l, id);
+        if (n != null) { l.remove(n); write(c, l); }
+        cancel(c, id);
+    }
+
+    /** Scrigno didn't answer: the note is kept here until it does. */
+    static void putLocal(Context c, Note n) {
+        List<Note> l = local(c);
+        if (n.id == 0) n.id = System.currentTimeMillis();
+        Note old = find(l, n.id);
+        if (old != null) l.set(l.indexOf(old), n); else l.add(0, n);
         write(c, l);
     }
 
@@ -91,8 +102,8 @@ public final class Notes {
 
     /** Saves and re-posts the notifications. {@code fromFeed}: the feed made the change and is already up to date. */
     public static void save(Context c, List<Note> l, boolean fromFeed) {
-        if (ScrignoLink.on(c)) { ScrignoLink.save(c, l); return; }
-        write(c, l);
+        if (ScrignoLink.on(c)) ScrignoLink.save(c, l);
+        else write(c, l);
         sync(c, l);
         if (!fromFeed && onExternalChange != null) App.MAIN.post(onExternalChange);
     }
@@ -106,8 +117,10 @@ public final class Notes {
         if (ScrignoLink.on(c)) {
             Note g = new Note();
             g.text = text == null ? "" : text;
-            g.notify = false;
-            ScrignoLink.add(c, g);
+            g.notify = !fromFeed; // written from the shortcut or a notification: it belongs in the notification shade
+            if (!ScrignoLink.add(c, g)) Ui.toast(c, g.text.trim().isEmpty() ? "Scrigno didn't answer. Try again." : "Scrigno didn't answer. The note is kept in Canopy and moves over later.");
+            sync(c, ScrignoLink.notes(c));
+            if (!fromFeed && onExternalChange != null) App.MAIN.post(onExternalChange);
             return g;
         }
         List<Note> l = all(c);
@@ -120,7 +133,12 @@ public final class Notes {
     }
 
     public static void delete(Context c, long id, boolean fromFeed) {
-        if (ScrignoLink.on(c)) { ScrignoLink.delete(c, id); return; }
+        if (ScrignoLink.on(c)) {
+            ScrignoLink.delete(c, id);
+            cancel(c, id);
+            if (!fromFeed && onExternalChange != null) App.MAIN.post(onExternalChange);
+            return;
+        }
         List<Note> l = all(c);
         Note n = find(l, id);
         if (n != null) l.remove(n);
@@ -129,8 +147,8 @@ public final class Notes {
     }
 
     public static void clear(Context c, boolean fromFeed) {
-        if (ScrignoLink.on(c)) { ScrignoLink.clearNotes(c); return; }
         for (Note n : all(c)) cancel(c, n.id);
+        if (ScrignoLink.on(c)) { ScrignoLink.clearNotes(c); return; }
         save(c, new ArrayList<Note>(), fromFeed);
     }
 
@@ -142,18 +160,13 @@ public final class Notes {
     }
 
     /** Posts one quiet, sticky notification per note (and removes the ones that went away). */
-    /** Removes the launcher's own note notifications (Scrigno posts them once it is installed). */
-    static void cancelLocal(Context c) {
-        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm == null) return;
-        try {
-            for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
-                if (CHANNEL.equals(s.getNotification().getChannelId())) nm.cancel(s.getId());
-        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
-    }
-
     public static void sync(Context c, List<Note> l) {
-        if (ScrignoLink.on(c)) { cancelLocal(c); return; }
+        boolean linked = ScrignoLink.on(c);
+        if (linked) {
+            List<Note> mine = new ArrayList<>(); // Scrigno shows its own; Canopy the ones pinned here
+            for (Note n : l) if (n.notify && (n.pinned || n.key == null)) mine.add(n);
+            l = mine;
+        }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
@@ -162,7 +175,8 @@ public final class Notes {
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
-        try {
+        // Scrigno gave no answer: that isn't "no notes", so what is in the shade stays there
+        if (!linked || ScrignoLink.answered) try {
             for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
                 if (CHANNEL.equals(s.getNotification().getChannelId()) && s.getId() >= BASE) {
                     boolean keep = false;
@@ -200,6 +214,15 @@ public final class Notes {
         }
     }
 
+    /** Why a note can't show in the notification shade, or null if it can. */
+    static String blocked(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return null;
+        if (!nm.areNotificationsEnabled()) return "Canopy's notifications are off, so the note can't show there";
+        NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE ? "Canopy's Notes notifications are off, so the note can't show there" : null;
+    }
+
     /** Delete from the notification; also re-posts notes after a reboot or an update. */
     public static final class Receiver extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
@@ -211,8 +234,8 @@ public final class Notes {
     /** Quick Settings tile: a new note from anywhere. */
     public static final class Tile extends android.service.quicksettings.TileService {
         @Override public void onClick() {
-            Intent i = new Intent(this, NoteActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (ScrignoLink.on(this)) { Intent e = ScrignoLink.editor(this, null); if (e != null) i = e; }
+            // always the small pop-up: what you write goes to Scrigno and stays in the notification shade
+            Intent i = new Intent(this, NoteActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             if (Build.VERSION.SDK_INT >= 34)
                 startActivityAndCollapse(PendingIntent.getActivity(this, 2, i, PendingIntent.FLAG_IMMUTABLE));
             else startActivityAndCollapseCompat(i);

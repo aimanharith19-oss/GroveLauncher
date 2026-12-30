@@ -86,6 +86,8 @@ public class NoteActivity extends Activity {
         setContentView(root);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         field.requestFocus();
+        if (android.os.Build.VERSION.SDK_INT >= 33 && b == null && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -103,10 +105,17 @@ public class NoteActivity extends Activity {
         if (n == null) {
             if (text.trim().isEmpty()) return;
             id = Notes.add(this, text, false).id;
+            tellIfBlocked();
         } else if (!n.text.equals(text)) {
             n.text = text;
             n.notify = true;
             Notes.save(this, l, false);
+            tellIfBlocked();
         }
+    }
+
+    private void tellIfBlocked() {
+        String why = Notes.blocked(this);
+        if (why != null) Ui.toast(this, "Note saved. " + why);
     }
 }

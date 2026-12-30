@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * When Scrigno is installed it is the home of all notes and tasks: the feed reads and edits them there,
- * and Scrigno keeps the notes in the notification shade. The launcher's own notes and tasks are moved
+ * and Canopy keeps the pinned ones in the notification shade. The launcher's own notes and tasks are moved
  * over once, the first time Scrigno is found. (Jot is no longer supported: Scrigno replaced it.)
  */
 final class ScrignoLink {
@@ -75,11 +75,13 @@ final class ScrignoLink {
     static void observe(Context c) {
         if (observing) return;
         observing = true;
+        final Context app = c.getApplicationContext();
         c.getApplicationContext().getContentResolver().registerContentObserver(BASE, true, new ContentObserver(App.MAIN) {
             @Override public void onChange(boolean self) {
                 BatteryLog.count(BatteryLog.NOTES);
                 // our own edits echo back from Scrigno: ignore them, or the feed redraws while you type
                 if (System.currentTimeMillis() - ownWrite < 2500) return;
+                if (!pins(app).isEmpty()) Notes.sync(app, Notes.all(app)); // edited in Scrigno: the notification follows
                 if (Notes.onExternalChange != null) Notes.onExternalChange.run();
             }
         });
@@ -93,24 +95,40 @@ final class ScrignoLink {
 
     static long idOf(String key) { return (key.hashCode() & 0xffffffffL) | (1L << 40); }
 
+    /** The notes Canopy itself keeps in the notification shade (Scrigno only knows the ones it shows). */
+    private static java.util.Set<String> pins(Context c) { return new java.util.HashSet<>(c.getSharedPreferences("notes", Context.MODE_PRIVATE).getStringSet("pinned", new java.util.HashSet<String>())); }
+    private static void pin(Context c, String key, boolean on) {
+        java.util.Set<String> p = pins(c);
+        if (on ? p.add(key) : p.remove(key)) c.getSharedPreferences("notes", Context.MODE_PRIVATE).edit().putStringSet("pinned", p).apply();
+    }
+
+    /** False when the last question got no answer: an empty list then doesn't mean "no notes". */
+    static volatile boolean answered;
+
     static List<Notes.Note> notes(Context c) {
         migrate(c);
         observe(c);
+        java.util.Set<String> pinned = pins(c);
         List<Notes.Note> out = new ArrayList<>();
+        answered = false;
         try (Cursor q = c.getContentResolver().query(NOTES, null, null, null, null)) {
+            answered = q != null;
             while (q != null && q.moveToNext()) {
                 Notes.Note n = new Notes.Note();
                 n.key = q.getString(q.getColumnIndexOrThrow("id"));
                 n.id = idOf(n.key);
                 n.text = q.getString(q.getColumnIndexOrThrow("text"));
-                n.notify = q.getInt(q.getColumnIndexOrThrow("notify")) == 1;
+                boolean theirs = q.getInt(q.getColumnIndexOrThrow("notify")) == 1;
+                n.pinned = pinned.contains(n.key);
+                n.notify = theirs || n.pinned;
                 n.list = "list".equals(q.getString(q.getColumnIndexOrThrow("kind")));
                 KEYS.put(n.id, n.key);
                 LAST_TEXT.put(n.key, n.text);
-                LAST_NOTIFY.put(n.key, n.notify);
+                LAST_NOTIFY.put(n.key, theirs);
                 out.add(n);
             }
-        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
+        } catch (RuntimeException e) { answered = false; CrashLog.quiet(e); }
+        for (Notes.Note n : Notes.local(c)) if (!n.text.trim().isEmpty()) out.add(n); // written while Scrigno didn't answer: still here until it takes them
         return out;
     }
 
@@ -118,35 +136,49 @@ final class ScrignoLink {
         ownWrite = System.currentTimeMillis();
         for (Notes.Note n : l) {
             if (n.key == null) { add(c, n); continue; }
+            if (n.pinned && !n.notify) { pin(c, n.key, false); n.pinned = false; }
             ContentValues v = new ContentValues();
             if (!n.list && !n.text.equals(LAST_TEXT.get(n.key))) v.put("text", n.text);
             Boolean ln = LAST_NOTIFY.get(n.key);
-            if (ln == null || ln != n.notify) v.put("notify", n.notify ? 1 : 0);
+            boolean theirs = ln != null && ln;
+            if (theirs && !n.notify) v.put("notify", 0);
+            if (n.notify && !theirs && !n.pinned) { pin(c, n.key, true); n.pinned = true; } // Canopy shows it: that doesn't depend on Scrigno's own settings
             if (v.size() == 0) continue;
             try { c.getContentResolver().update(Uri.withAppendedPath(NOTES, n.key), v, null, null); } catch (RuntimeException e) { CrashLog.quiet(e); continue; } // not saved: tried again with the next edit
             LAST_TEXT.put(n.key, n.text);
-            LAST_NOTIFY.put(n.key, n.notify);
+            LAST_NOTIFY.put(n.key, theirs && n.notify);
         }
     }
 
-    static void add(Context c, Notes.Note n) {
+    /** Into Scrigno; if it doesn't answer, the note stays in Canopy and is moved later (it used to be lost). */
+    static boolean add(Context c, Notes.Note n) {
+        long was = n.id;
         ownWrite = System.currentTimeMillis();
         ContentValues v = new ContentValues();
         v.put("text", n.text);
-        v.put("notify", n.notify ? 1 : 0);
+        v.put("notify", 0); // Canopy keeps it in the notification shade itself
         try {
             Uri u = c.getContentResolver().insert(NOTES, v);
-            if (u != null) { n.key = u.getLastPathSegment(); n.id = idOf(n.key); KEYS.put(n.id, n.key); LAST_TEXT.put(n.key, n.text); LAST_NOTIFY.put(n.key, n.notify); }
-        } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
+            if (u != null) { n.key = u.getLastPathSegment(); n.id = idOf(n.key); KEYS.put(n.id, n.key); LAST_TEXT.put(n.key, n.text); LAST_NOTIFY.put(n.key, false); }
+        } catch (RuntimeException e) { CrashLog.quiet(e); }
+        if (n.key == null) { Notes.putLocal(c, n); return false; }
+        n.pinned = n.notify;
+        if (n.pinned) pin(c, n.key, true);
+        if (was != 0) Notes.removeLocal(c, was);
+        return true;
     }
 
     static void delete(Context c, long id) {
         ownWrite = System.currentTimeMillis();
         String k = KEYS.get(id);
+        if (k == null) Notes.removeLocal(c, id); else pin(c, k, false);
         if (k != null) try { c.getContentResolver().delete(Uri.withAppendedPath(NOTES, k), null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
-    static void clearNotes(Context c) { try { c.getContentResolver().delete(NOTES, null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); } }
+    static void clearNotes(Context c) {
+        c.getSharedPreferences("notes", Context.MODE_PRIVATE).edit().remove("pinned").putString("list", "[]").apply();
+        try { c.getContentResolver().delete(NOTES, null, null); } catch (RuntimeException e) { CrashLog.quiet(e); }
+    }
 
     /** Opens a note (a checklist, say) in Scrigno itself. */
     static void open(Context c, String key) {
@@ -221,18 +253,19 @@ final class ScrignoLink {
 
     // ------------------------------------------------------------------ one-time move of the launcher's own notes and tasks
 
-    private static boolean triedMove;
-    private static void migrate(Context c) {
+    private static long triedMove;
+    private static synchronized void migrate(Context c) {
         android.content.SharedPreferences sp = c.getSharedPreferences("notes", Context.MODE_PRIVATE);
-        if (sp.getBoolean("moved_to_scrigno", false)) return;
-        if (triedMove) return; // Scrigno didn't take them this time: tried again when Canopy restarts
-        triedMove = true;
+        boolean moved = sp.getBoolean("moved_to_scrigno", false);
+        if (moved && Notes.local(c).isEmpty()) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (triedMove != 0 && now - triedMove < 60_000) return; // Scrigno didn't take them this time: tried again in a minute
+        triedMove = now;
         for (Notes.Note n : Notes.local(c)) if (!n.text.trim().isEmpty()) {
-            add(c, n);
-            if (n.key == null) { CrashLog.quiet(new IllegalStateException("Scrigno didn't take a note: all stay in Canopy")); return; }
-            Notes.forgetLocal(c, n); // one by one: a note only leaves Canopy once Scrigno has it
+            // one by one: a note only leaves Canopy once Scrigno has it
+            if (!add(c, n)) { CrashLog.quiet(new IllegalStateException("Scrigno didn't take a note: it stays in Canopy")); return; }
         }
-        Notes.cancelLocal(c);
+        if (moved) return;
         android.content.SharedPreferences gp = c.getSharedPreferences("glance", Context.MODE_PRIVATE);
         try {
             org.json.JSONArray a = new org.json.JSONArray(gp.getString("tasks", "[]"));

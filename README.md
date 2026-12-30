@@ -27,6 +27,12 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.7
+- The New note shortcut opens the small note pop-up again and the note stays in the notification shade, also with Scrigno installed (it only opened Scrigno). The note is still saved in Scrigno.
+- "Show in notifications" on a feed note is done by Canopy itself; editing the note in Scrigno updates the notification.
+- A note written while Scrigno doesn't answer is kept in Canopy and moved over later; it used to be lost.
+- If Canopy's notifications are turned off, it says so when you save a note.
+
 ### What's new in 2.1.6
 - Home screen showing only the wallpaper after leaving an app (an Android bug with launchers other than the phone's own): go home twice and Canopy brings itself back; clearing the app from recents is no longer needed.
 - To make it less likely, Canopy no longer uses its own window animation for returning home, and no longer changes its window on every return.
