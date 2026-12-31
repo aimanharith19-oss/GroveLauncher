@@ -670,15 +670,15 @@ public class SettingsActivity extends Activity {
 
     /** "When you leave Canopy": web tabs frozen at once (playing media spared or not), or kept running. */
     private void webBackground() {
-        final String[] labels = {"Pause tabs, keep playing music & videos", "Pause everything", "Keep tabs running (uses battery)"};
+        final String[] labels = {"Pause tabs, keep playing music & videos", "Pause everything", "Close pages, keep their icons (least battery)", "Keep tabs running (drains the battery)"};
         String m = FeedWeb.bgMode(this);
-        final int cur = "always".equals(m) ? 2 : sp.getBoolean("web_background", true) ? 0 : 1;
+        final int cur = "always".equals(m) ? 3 : "close".equals(m) ? 2 : sp.getBoolean("web_background", true) ? 0 : 1;
         LinearLayout r = row("Web tabs when you leave", labels[cur]);
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Ui.dialog(SettingsActivity.this).setTitle("Web tabs when you leave").setSingleChoiceItems(labels, cur, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
-                        sp.edit().putString("web_bg_mode", w == 2 ? "always" : "now").putBoolean("web_background", w != 1).apply();
+                        sp.edit().putString("web_bg_mode", w == 3 ? "always" : w == 2 ? "close" : "now").putBoolean("web_background", w != 1).apply();
                         d.dismiss();
                         build();
                     }

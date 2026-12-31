@@ -143,22 +143,13 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         awm = AppWidgetManager.getInstance(this);
         widgetHost = new LauncherWidgetView.WidgetHost(this, WIDGET_HOST_ID);
         setSInstance(new java.lang.ref.WeakReference<>(this));
-        adoptWebViews();
-        // after an install/update or a restart, open the current web tab right away so it's already fresh
-        if (FeedWeb.freshStart(this)) {
-            final String cur = FeedWeb.prefs(this).getString("current", "feed");
-            if (cur != null && FeedWeb.tabs(this).contains(cur) && !webViews.containsKey(cur)) {
-                App.MAIN.postDelayed(new Runnable() { @Override public void run() {
-                    if (isDestroyed() || stopped) return; // (opened behind another app it was never frozen)
-                    feedWebView(cur);
-                    root.postDelayed(new Runnable() { @Override public void run() { // loaded: it must not keep running behind the home screen
-                        if (stopped || feedAmt > 0.02f || overlayAnimating) return; // frozen when you leave, or on screen
-                        webForFeed = true;
-                        syncWebToFeed();
-                    } }, 20_000);
-                } }, 1500);
-            }
+        android.content.SharedPreferences bsp = Prefs.sp(this);
+        if (!bsp.getBoolean("web_always_off", false)) { // "keep tabs running" was the biggest battery cost: off once (it can be chosen again)
+            android.content.SharedPreferences.Editor be = bsp.edit().putBoolean("web_always_off", true);
+            if ("always".equals(bsp.getString("web_bg_mode", null))) be.putString("web_bg_mode", "now").putBoolean("web_background", true);
+            be.putBoolean("lag_record", false).apply(); // it costs power while it records
         }
+        adoptWebViews();
         // Text drawn on the wallpaper follows it: black on light wallpapers, white on dark ones.
         if (android.os.Build.VERSION.SDK_INT >= 27 && wallListener == null) {
             wallListener = new android.app.WallpaperManager.OnColorsChangedListener() {
@@ -281,6 +272,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** A web tab was just put on screen: make sure it is awake and repaints (a re-attached page could stay blank). */
     void showingWeb(final android.webkit.WebView wv) {
         if (webAsleep) wakeWeb();
+        wv.setVisibility(View.VISIBLE);
         try { wv.onResume(); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         // only the tab on screen (and one playing media) runs: the others are paused, not closed
         for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet())
@@ -307,7 +299,14 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (webViews.isEmpty()) return;
         String m = FeedWeb.bgMode(this);
         if ("always".equals(m)) return;
-        if ("now".equals(m)) sleepWeb();
+        if ("close".equals(m)) {
+            boolean keep = FeedWeb.background(this) && audible();
+            for (String id : new ArrayList<>(webViews.keySet())) {
+                if ((keep && isPlaying(id)) || id.equals(pipTab)) continue;
+                if (feed != null) feed.closePage(id); else deleteFeedWebView(id);
+            }
+        }
+        if ("now".equals(m) || "close".equals(m)) sleepWeb();
         else root.postDelayed(sleepWebRunnable, FeedWeb.BG_GRACE);
     }
 
@@ -381,6 +380,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     @Override protected void onStop() {
         LagMonitor.setForeground(false);
         BatteryLog.screen(this, false);
+        if (feed != null) feed.closed();
+        LagMonitor.expire(this);
         if (!webViews.isEmpty() && !webAsleep) BatteryLog.webAwake(true);
         finishPendingRemove(); // leaving the home screen makes a removal final
         super.onStop();
@@ -618,9 +619,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (needsRecreate) { needsRecreate = false; recreate(); return; }
         if (repo.isLoaded() && store.version() != boundVersion) { if (touching()) requestBind(); else bindAll(); }
         // Refresh the feed only while it's off-screen, so sliding to it never shows a reload.
-        // (at most once a minute: rebuilding the cards queries calendar, usage stats… on every return home)
+        // (when something changed, or every five minutes: rebuilding the cards queries calendar, usage stats… on every return home)
         if (feed != null && workspace.getCurrentPage() != 0
-                && android.os.SystemClock.elapsedRealtime() - lastFeedRefresh > 60_000) {
+                && (feed.isStale() || android.os.SystemClock.elapsedRealtime() - lastFeedRefresh > 300_000)) {
             lastFeedRefresh = android.os.SystemClock.elapsedRealtime();
             root.postDelayed(new Runnable() {
                 @Override public void run() {
@@ -887,6 +888,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         root = new FrameLayout(this);
         root.setOnDragListener(rootDrag);
         setContentView(root);
+        root.getViewTreeObserver().addOnDrawListener(BatteryLog.counter());
 
         // a blurred copy of the wallpaper for the feed / drawer on phones without Android's window blur
         blurLayer = new android.widget.ImageView(this);
@@ -1660,6 +1662,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private View backdrop;
     private float feedAmt, overlayAmt;
+    private boolean feedWasOpen;
     boolean feedOpen() { return feedAmt > 0.02f; }
     private android.widget.ImageView blurLayer;
     private Boolean windowBlur;
@@ -1787,6 +1790,8 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     /** Web tabs only run while the feed is on screen: on the home screen and in the drawer they are frozen (playing media is spared). */
     private void syncWebToFeed() {
         boolean open = feedAmt > 0.02f;
+        if (feed != null && feedWasOpen && !open) feed.closed();
+        feedWasOpen = open;
         // (a tab frozen while you were in an app is woken as soon as the feed shows, even if the feed never closed)
         if ((open == webForFeed && !(open && webAsleep)) || webViews.isEmpty()) return;
         webForFeed = open;
@@ -1802,12 +1807,21 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
                 }
                 if (any != null && !spared) { any.pauseTimers(); webAsleep = true; }
             }
+            // a tab that keeps playing behind the home screen is heard, not drawn: every video frame redrew the whole home screen
+            for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet())
+                if (!e.getKey().equals(pipTab)) e.getValue().setVisibility(open || !isPlaying(e.getKey()) ? View.VISIBLE : View.INVISIBLE);
         } catch (Throwable ignored) { CrashLog.quiet(ignored); }
+    }
+
+    /** For the battery report: which part of Canopy is on screen. */
+    void notePlace() {
+        BatteryLog.place(overlayAmt > 0.5f ? BatteryLog.DRAWER : feedAmt <= 0.5f ? BatteryLog.HOME : feed == null || "feed".equals(feed.currentTab()) ? BatteryLog.FEED : BatteryLog.WEB);
     }
 
     private void applyDepth() {
         if (backdrop == null) return;
         syncWebToFeed();
+        notePlace();
         boolean blurOn = Prefs.sp(this).getBoolean("depth_blur", true);
         float amt = Math.max(feedAmt, overlayAmt);
         // feed background (Settings > Feed): dark blur, white blur or a plain colour

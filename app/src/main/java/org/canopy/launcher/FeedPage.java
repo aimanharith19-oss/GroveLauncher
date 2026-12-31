@@ -126,10 +126,15 @@ public final class FeedPage extends LinearLayout {
         webPane.setOrientation(VERTICAL);
         webPane.setVisibility(GONE);
         content.addView(webPane, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        // no text field takes the cursor by itself: its blinking redrew the screen twice a second, all day
+        setFocusableInTouchMode(true);
+        setDescendantFocusability(FOCUS_BEFORE_DESCENDANTS);
+        if (android.os.Build.VERSION.SDK_INT >= 26) setDefaultFocusHighlightEnabled(false);
         migrateWebCards();
         dropAppTabs();
         String saved = FeedWeb.prefs(c).getString("current", "feed");
-        current = FeedWeb.tabs(c).contains(saved) ? saved : "feed";
+        // a website opens when you tap its icon, never by itself at start-up
+        current = FeedWeb.tabs(c).contains(saved) && launcher.peekFeedWebView(saved) != null ? saved : "feed";
         refresh();
     }
 
@@ -426,8 +431,7 @@ public final class FeedPage extends LinearLayout {
             AppInfo a = FeedWeb.appOf(c, id);
             return a != null ? a.icon : letterIcon("?", on);
         }
-        android.webkit.WebView wv = launcher.peekFeedWebView(id);
-        android.graphics.Bitmap fav = wv != null ? wv.getFavicon() : null;
+        android.graphics.Bitmap fav = stableIcon(c, id); // (from the open page only, it was gone once the page closed)
         if (fav != null) return new android.graphics.drawable.BitmapDrawable(getResources(), fav);
         return letterIcon(FeedWeb.title(c, id), on);
     }
@@ -443,6 +447,7 @@ public final class FeedPage extends LinearLayout {
             boolean on = id.equals(current);
             ImageView iv = new ImageView(c);
             iv.setImageDrawable(tabIcon(id, on));
+            iv.setAlpha(on || pageOpen(id) ? 1f : 0.55f); // dimmed: its page is closed, tap opens it
             int p = Ui.dp(c, on ? 4 : 5);
             iv.setPadding(p, p, p, p);
             if (on) selChip = iv;
@@ -504,7 +509,7 @@ public final class FeedPage extends LinearLayout {
     private void groupMenu(final String gid) {
         final Context c = getContext();
         String name = FeedWeb.groupName(c, gid);
-        Ui.dialog(c).setTitle(name).setItems(new String[]{"Name group", "Ungroup", "Close all tabs in group"}, new DialogInterface.OnClickListener() {
+        Ui.dialog(c).setTitle(name).setItems(new String[]{"Name group", "Ungroup", "Close all pages (icons stay)", "Remove all from the feed"}, new DialogInterface.OnClickListener() {
             @Override public void onClick(DialogInterface d, int w) {
                 if (w == 0) {
                     final EditText e = Ui.tintField(c, new EditText(c));
@@ -520,6 +525,8 @@ public final class FeedPage extends LinearLayout {
                 } else if (w == 1) {
                     for (String id : FeedWeb.groupMembers(c, gid)) FeedWeb.setGroup(c, id, null);
                     buildTabs();
+                } else if (w == 2) {
+                    for (String id : FeedWeb.groupMembers(c, gid)) closePage(id);
                 } else {
                     for (String id : FeedWeb.groupMembers(c, gid)) closeTab(id);
                 }
@@ -527,7 +534,15 @@ public final class FeedPage extends LinearLayout {
         }).show();
     }
 
-    /** Close a tab (website or app) and show a neighbour if it was open. */
+    private boolean pageOpen(String id) { return (FeedWeb.isAppTab(id) && !FeedWeb.webMode(getContext(), id)) || launcher.peekFeedWebView(id) != null; }
+
+    /** Really closes the website (no memory, no battery); its icon stays in the strip and opens it again where it was. */
+    void closePage(String id) {
+        launcher.deleteFeedWebView(id);
+        if (id.equals(current)) showTab("feed"); else buildTabs();
+    }
+
+    /** Takes a tab (website or app) out of the strip and shows a neighbour if it was open. */
     void closeTab(String id) {
         Context c = getContext();
         List<String> before = FeedWeb.tabs(c);
@@ -547,7 +562,7 @@ public final class FeedPage extends LinearLayout {
         LinearLayout chip = new LinearLayout(c);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         final boolean iconOnly = false; // a single website tab always shows its name; only tabs in a group are icons
-        boolean closable = !"feed".equals(id) && !iconOnly; // icon-only tabs close from the long-press menu
+        boolean closable = !"feed".equals(id) && launcher.peekFeedWebView(id) != null; // only an open page can be closed; the icon always stays
         chip.setPadding(Ui.dp(c, iconOnly ? 10 : 12), Ui.dp(c, 7), Ui.dp(c, iconOnly ? 10 : closable ? 6 : 14), Ui.dp(c, 7));
         chip.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 100)));
         if (on) selChip = chip;
@@ -562,6 +577,7 @@ public final class FeedPage extends LinearLayout {
         t.setMaxWidth(Ui.dp(c, 120));
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(Ui.dp(c, 8), 0, 0, 0);
+        if (!on && !"feed".equals(id) && !closable) t.setAlpha(0.6f); // its page is closed: tap opens it
         if (!iconOnly) chip.addView(t);
         else chip.setContentDescription(label);
         if (closable) {
@@ -571,8 +587,8 @@ public final class FeedPage extends LinearLayout {
             int xp = Ui.dp(c, 3);
             x.setPadding(xp, xp, xp, xp);
             x.setBackground(Ui.pressable(c, 0x00000000, Ui.dp(c, 12)));
-            x.setContentDescription("Close tab");
-            x.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { closeTab(id); } });
+            x.setContentDescription("Close page");
+            x.setOnClickListener(new OnClickListener() { @Override public void onClick(View v) { closePage(id); } });
             LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(Ui.dp(c, 22), Ui.dp(c, 22));
             xlp.leftMargin = Ui.dp(c, 4);
             chip.addView(x, xlp);
@@ -634,6 +650,7 @@ public final class FeedPage extends LinearLayout {
             webPane.setVisibility(VISIBLE);
             in = webPane;
         }
+        launcher.notePlace();
         float w = Math.max(1, getWidth());
         if (in == cardsScroll) {
             in.setTranslationX(dir * w * 0.35f);
@@ -923,7 +940,11 @@ public final class FeedPage extends LinearLayout {
                 }
             });
         }
-        labels.add("Close tab");
+        if (!app && launcher.peekFeedWebView(id) != null) {
+            labels.add("Close page (icon stays)");
+            acts.add(new Runnable() { @Override public void run() { closePage(id); } });
+        }
+        labels.add("Remove from the feed");
         acts.add(new Runnable() { @Override public void run() { closeTab(id); } });
         android.webkit.WebView peek = app ? null : launcher.peekFeedWebView(id);
         int blocked = peek == null ? 0 : FeedWeb.blockedOn(peek);
@@ -1042,15 +1063,17 @@ public final class FeedPage extends LinearLayout {
     }
     private boolean stale;
 
-    /** The home screen is back: what changed while you were away is redrawn, after the return animation. */
-    void home() {
-        if (!stale) return;
-        stale = false;
-        removeCallbacks(refreshLater);
-        postDelayed(refreshLater, launcher.feedOpen() ? 0 : 2500);
-    }
+    /** Something changed while you were away (the launcher redraws it once, after the return animation). */
+    boolean isStale() { return stale; }
+
+    /** The feed closed: a field you were typing in lets go of the cursor (what you typed is saved). */
+    void closed() { if (findFocus() instanceof EditText) requestFocus(); }
+
+    /** Back on the open feed: what changed while you were away is redrawn. */
+    void home() { if (stale && launcher.feedOpen()) refresh(); }
 
     private void rebuildNow() {
+        stale = false;
         removeCallbacks(rebuild);
         Context c = getContext();
         cards.removeAllViews();
@@ -1648,15 +1671,49 @@ public final class FeedPage extends LinearLayout {
     }
 
     /** Notes: many small notes, each a little card inside this card; each can also sit in the notification shade. */
+    /** What Scrigno answered last: shown at once, then checked again off the main thread (each question took 100-300 ms and froze the feed). */
+    private List<Notes.Note> notesSeen;
+    private boolean notesLinked;
+    private int notesAsk;
+
     private View notesBody() {
         final Context c = getContext();
         final LinearLayout outer = new LinearLayout(c);
         outer.setOrientation(LinearLayout.VERTICAL);
+        Notes.setOnExternalChange(externalChange);
+        if (notesSeen != null) fillNotes(outer, notesSeen);
+        final int ask = ++notesAsk;
+        App.IO.execute(new Runnable() {
+            @Override public void run() {
+                final boolean linked = ScrignoLink.on(c);
+                final List<Notes.Note> now = Notes.all(c);
+                App.MAIN.post(new Runnable() {
+                    @Override public void run() {
+                        if (ask != notesAsk) return; // asked again since
+                        if (notesSeen != null && linked == notesLinked && notesSig(now).equals(notesSig(notesSeen))) return;
+                        if (outer.findFocus() instanceof EditText) return; // you're writing here: next time
+                        notesSeen = now;
+                        notesLinked = linked;
+                        fillNotes(outer, now);
+                    }
+                });
+            }
+        });
+        return outer;
+    }
+
+    private static String notesSig(List<Notes.Note> l) {
+        StringBuilder b = new StringBuilder();
+        for (Notes.Note n : l) b.append(n.id).append(n.notify).append(n.list).append(n.key).append(n.text).append('\u0001');
+        return b.toString();
+    }
+
+    private void fillNotes(final LinearLayout outer, final List<Notes.Note> list) {
+        final Context c = getContext();
+        outer.removeAllViews();
         // all notes sit in a box of fixed height that scrolls by itself, so 20+ notes don't make the feed endless
         final LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
-        final List<Notes.Note> list = Notes.all(c);
-        Notes.setOnExternalChange(externalChange);
         List<Notes.Note> shown = new java.util.ArrayList<>(); // the ones in the notification shade first
         for (Notes.Note n : list) if (n.notify) shown.add(n);
         for (Notes.Note n : list) if (!n.notify) shown.add(n);
@@ -1665,26 +1722,14 @@ public final class FeedPage extends LinearLayout {
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 6), Ui.dp(c, 2));
             card.setBackground(Ui.layer(c, Ui.alpha(pal.text, 0x0D), 14));
-            final EditText e = new EditText(c);
-            Ui.tintField(c, e);
-            e.setText(n.text);
-            e.setHint("Note…");
-            e.setTextColor(pal.text);
-            e.setHintTextColor(pal.subtext);
-            e.setTextSize(14);
-            e.setBackground(null);
+            // a light preview; the text editor is made only for the note you tap (20+ editors with all their text made the feed slow)
+            final TextView e = Ui.text(c, n.text.trim().isEmpty() ? "Note\u2026" : n.text.length() > 600 ? n.text.substring(0, 600) + "\u2026" : n.text, 14, n.text.trim().isEmpty() ? pal.subtext : pal.text);
+            e.setMaxLines(8);
+            e.setEllipsize(TextUtils.TruncateAt.END);
             e.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 2));
-            e.setGravity(Gravity.TOP | Gravity.START);
-            if (n.list) { // a Scrigno checklist: tap to tick and edit it there
-                e.setFocusable(false);
-                e.setOnClickListener(detached13(c, n));
-            }
-            final Runnable save = detached14(n, e, c, list);
-            e.addTextChangedListener(new TextWatcher() {
-                @Override public void beforeTextChanged(CharSequence x, int a1, int b1, int d) { }
-                @Override public void onTextChanged(CharSequence x, int a1, int b1, int d) { }
-                @Override public void afterTextChanged(Editable x) { removeCallbacks(save); postDelayed(save, 600); }
-            });
+            final Runnable[] pending = new Runnable[1];
+            e.setOnClickListener(n.list ? detached13(c, n) // a Scrigno checklist: tick and edit it there
+                    : new OnClickListener() { @Override public void onClick(View v) { pending[0] = editNote(e, n, list); } });
             card.addView(e, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout bar = new LinearLayout(c);
             bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1694,7 +1739,6 @@ public final class FeedPage extends LinearLayout {
             bell.setPadding(0, Ui.dp(c, 8), Ui.dp(c, 8), Ui.dp(c, 8));
             bell.setOnClickListener(new OnClickListener() {
                 @Override public void onClick(View v) {
-                    n.text = e.getText().toString();
                     n.notify = !n.notify;
                     if (n.notify) askNotifPermission();
                     Notes.save(c, list, true);
@@ -1719,7 +1763,7 @@ public final class FeedPage extends LinearLayout {
                             if ("Open in Scrigno".contentEquals(it.getTitle())) { ScrignoLink.open(c, n.key); return true; }
                             Ui.dialog(c).setTitle("Delete this note?").setMessage("It's removed from the feed and the notification shade.")
                                     .setPositiveButton("Delete", new android.content.DialogInterface.OnClickListener() {
-                                        @Override public void onClick(android.content.DialogInterface d, int w) { removeCallbacks(save); Notes.delete(c, n.id, true); refresh(); }
+                                        @Override public void onClick(android.content.DialogInterface d, int w) { if (pending[0] != null) removeCallbacks(pending[0]); Notes.delete(c, n.id, true); list.remove(n); refresh(); }
                                     }).setNegativeButton("Cancel", null).show();
                             return true;
                         }
@@ -1745,9 +1789,38 @@ public final class FeedPage extends LinearLayout {
         addButton(r, "+ New note", true, new Runnable() {
             @Override public void run() { askNotifPermission(); Notes.add(c, "", true); refresh(); }
         });
-        if (ScrignoLink.on(c)) addButton(r, "Open Scrigno", false, ScrignoLink.opener(c));
+        if (notesLinked) addButton(r, "Open Scrigno", false, ScrignoLink.opener(c));
         outer.addView(r);
-        return outer;
+    }
+
+    /** Tapped: this note's preview becomes a text field, saved while you type. */
+    private Runnable editNote(TextView preview, final Notes.Note n, List<Notes.Note> list) {
+        Context c = getContext();
+        final EditText e = new EditText(c);
+        Ui.tintField(c, e);
+        e.setText(n.text);
+        e.setHint("Note\u2026");
+        e.setTextColor(pal.text);
+        e.setHintTextColor(pal.subtext);
+        e.setTextSize(14);
+        e.setBackground(null);
+        e.setPadding(0, Ui.dp(c, 6), Ui.dp(c, 6), Ui.dp(c, 2));
+        e.setGravity(Gravity.TOP | Gravity.START);
+        final Runnable save = detached14(n, e, c, list);
+        e.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a1, int b1, int d) { }
+            @Override public void onTextChanged(CharSequence x, int a1, int b1, int d) { }
+            @Override public void afterTextChanged(Editable x) { n.text = x.toString(); removeCallbacks(save); postDelayed(save, 600); }
+        });
+        ViewGroup card = (ViewGroup) preview.getParent();
+        int at = card.indexOfChild(preview);
+        card.removeViewAt(at);
+        card.addView(e, at, new LinearLayout.LayoutParams(-1, -2));
+        e.requestFocus();
+        e.setSelection(e.length());
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.showSoftInput(e, 0);
+        return save;
     }
 
     private void askNotifPermission() {

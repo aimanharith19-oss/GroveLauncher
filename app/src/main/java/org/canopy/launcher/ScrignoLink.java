@@ -105,7 +105,7 @@ final class ScrignoLink {
     /** False when the last question got no answer: an empty list then doesn't mean "no notes". */
     static volatile boolean answered;
 
-    static List<Notes.Note> notes(Context c) {
+    static synchronized List<Notes.Note> notes(Context c) {
         migrate(c);
         observe(c);
         java.util.Set<String> pinned = pins(c);
@@ -132,7 +132,7 @@ final class ScrignoLink {
         return out;
     }
 
-    static void save(Context c, List<Notes.Note> l) {
+    static synchronized void save(Context c, List<Notes.Note> l) {
         ownWrite = System.currentTimeMillis();
         for (Notes.Note n : l) {
             if (n.key == null) { add(c, n); continue; }
@@ -151,7 +151,7 @@ final class ScrignoLink {
     }
 
     /** Into Scrigno; if it doesn't answer, the note stays in Canopy and is moved later (it used to be lost). */
-    static boolean add(Context c, Notes.Note n) {
+    static synchronized boolean add(Context c, Notes.Note n) {
         long was = n.id;
         ownWrite = System.currentTimeMillis();
         ContentValues v = new ContentValues();
@@ -168,14 +168,14 @@ final class ScrignoLink {
         return true;
     }
 
-    static void delete(Context c, long id) {
+    static synchronized void delete(Context c, long id) {
         ownWrite = System.currentTimeMillis();
         String k = KEYS.get(id);
         if (k == null) Notes.removeLocal(c, id); else pin(c, k, false);
         if (k != null) try { c.getContentResolver().delete(Uri.withAppendedPath(NOTES, k), null, null); } catch (Exception ignored) { CrashLog.quiet(ignored); }
     }
 
-    static void clearNotes(Context c) {
+    static synchronized void clearNotes(Context c) {
         c.getSharedPreferences("notes", Context.MODE_PRIVATE).edit().remove("pinned").putString("list", "[]").apply();
         try { c.getContentResolver().delete(NOTES, null, null); } catch (RuntimeException e) { CrashLog.quiet(e); }
     }

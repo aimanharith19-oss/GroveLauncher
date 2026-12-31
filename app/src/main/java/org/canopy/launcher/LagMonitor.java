@@ -33,11 +33,21 @@ final class LagMonitor {
         if (on && v && watch != null) watch.interrupt(); // wake it from its long sleep
     }
 
+    /** Recording costs power, so it ends by itself after a day (the list stays until Canopy restarts). */
+    static void expire(Context c) {
+        if (!on) return;
+        android.content.SharedPreferences sp = Prefs.sp(c);
+        long at = Prefs.getLong(sp, "lag_since", 0), now = System.currentTimeMillis();
+        if (at == 0 || at > now) sp.edit().putLong("lag_since", now).apply();
+        else if (now - at > 24 * 3600_000L) sp.edit().putBoolean("lag_record", false).remove("lag_since").apply();
+    }
+
     static synchronized void sync(Context c) {
         boolean want = Prefs.sp(c).getBoolean("lag_record", false);
         if (want == on) return;
         on = want;
         if (!want) {
+            Prefs.sp(c).edit().remove("lag_since").apply();
             Looper.getMainLooper().setMessageLogging(null);
             Thread w = watch;
             watch = null;

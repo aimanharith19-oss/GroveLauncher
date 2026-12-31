@@ -139,10 +139,21 @@ public class MediaService extends Service {
         return PendingIntent.getService(this, code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    private String sent;
+    private double sentPos;
+    private long sentAt;
+
     /** Updates the session (lock screen, seek bar, headphone buttons) and the notification. */
     private void update() {
         WebMedia.Info i = WebMedia.current();
         if (i == null) { finish(); return; }
+        // pages report every few seconds: Android moves the seek bar by itself, so only a real change is sent on
+        String sig = i.tab + "|" + i.title + "|" + i.artist + "|" + i.playing + "|" + i.rate + "|" + i.dur + "|" + i.next + i.prev + "|" + System.identityHashCode(i.artwork);
+        double expect = sentPos + (i.playing ? (i.at - sentAt) / 1000.0 * i.rate : 0);
+        if (sig.equals(sent) && Math.abs(i.pos - expect) < 2) return;
+        sent = sig;
+        sentPos = i.pos;
+        sentAt = i.at;
         if (session != null) {
             MediaMetadata.Builder md = new MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, i.title)

@@ -27,6 +27,16 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.9
+- Web tab icons always stay in the feed's strip. The x closes only the page (dimmed name = closed); tap the icon to open it again where you were. To take an icon away: hold it > Remove from the feed.
+- No website is opened by itself when Canopy starts: only when you tap its icon.
+- Settings > Web tabs when you leave: new choice "Close pages, keep their icons". "Keep tabs running" is switched off once by this update.
+- A tab playing behind the home screen is no longer drawn, and the player notification is only updated on a real change.
+- Notes card: notes are light previews and only the one you tap becomes a text field; Scrigno is asked off the main thread. The feed also redraws once when you come home, not twice. (Both were most of the lag report.)
+- No text field in the feed takes the cursor by itself (its blinking redrew the screen twice a second).
+- "Record lag" is off after this update and ends by itself after a day.
+- Settings > Battery use starts from zero with each version and shows the processor time and frames for home, feed, websites and drawer.
+
 ### What's new in 2.1.8
 - Battery: silent looping videos in web tabs no longer count as playing, so the tab is frozen when you leave. With the media volume at zero nothing is kept playing either.
 - Battery: Android no longer wakes Canopy for ongoing notifications (VPN, downloads, players). Notification dots are counted when you come home, not after every notification.
