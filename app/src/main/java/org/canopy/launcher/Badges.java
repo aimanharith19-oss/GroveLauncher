@@ -38,16 +38,6 @@ public final class Badges {
         return n == null ? new ArrayList<Note>() : n;
     }
 
-    private static final java.util.Set<String> ongoing = new java.util.HashSet<>();
-
-    /** Apps showing an ongoing (running service) notification right now — package names only. */
-    public static boolean hasOngoing(String pkg) { return ongoing.contains(pkg); }
-
-    static void setOngoing(java.util.Set<String> next) {
-        ongoing.clear();
-        ongoing.addAll(next);
-    }
-
     static void setNotes(Map<String, List<Note>> next) {
         notes.clear();
         notes.putAll(next);
@@ -61,6 +51,7 @@ public final class Badges {
     }
 
     static void set(Map<String, Integer> next) {
+        if (counts.equals(next)) return; // same dots: nothing to redraw
         counts.clear();
         counts.putAll(next);
         for (Listener l : new ArrayList<>(listeners)) l.onBadgesChanged();

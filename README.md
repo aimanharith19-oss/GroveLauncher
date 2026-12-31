@@ -27,6 +27,13 @@ It has no trackers and no ads. It only goes online for web tabs you add to the f
 ### Dock (Microsoft Launcher-style)
 - Swipe the dock up to expand it. You get **quick toggles** (Wi‑Fi, Internet, Bluetooth, torch, auto-rotate, Do Not Disturb, lock, settings), a **brightness slider** and a **second row of apps**.
 
+### What's new in 2.1.8
+- Battery: silent looping videos in web tabs no longer count as playing, so the tab is frozen when you leave. With the media volume at zero nothing is kept playing either.
+- Battery: Android no longer wakes Canopy for ongoing notifications (VPN, downloads, players). Notification dots are counted when you come home, not after every notification.
+- Battery: the feed, the app list and the Bastion card no longer update while you're in other apps or the screen is off.
+- Battery: a web tab opened at start-up is frozen again when the feed isn't open.
+- Settings > Battery use also shows which part of Canopy used the processor.
+
 ### What's new in 2.1.7
 - The New note shortcut opens the small note pop-up again and the note stays in the notification shade, also with Scrigno installed (it only opened Scrigno). The note is still saved in Scrigno.
 - "Show in notifications" on a feed note is done by Canopy itself; editing the note in Scrigno updates the notification.

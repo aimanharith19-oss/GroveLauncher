@@ -83,6 +83,28 @@ final class BatteryLog {
         return (m / 60) + " h " + (m % 60) + " min";
     }
 
+    /** Which part of Canopy used the processor, from Android's own count for each thread. */
+    private static String threads() {
+        java.util.List<long[]> t = new java.util.ArrayList<>();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.io.File[] dirs = new java.io.File("/proc/self/task").listFiles();
+        if (dirs != null) for (java.io.File d : dirs) {
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(new java.io.File(d, "stat")), "UTF-8"))) {
+                String l = r.readLine();
+                if (l == null) continue;
+                int p = l.lastIndexOf(')');
+                String[] f = l.substring(p + 2).split(" ");
+                t.add(new long[]{Long.parseLong(f[11]) + Long.parseLong(f[12]), names.size()});
+                names.add(l.substring(l.indexOf('(') + 1, p));
+            } catch (java.io.IOException | RuntimeException e) { CrashLog.quiet(e); } // a thread that just ended
+        }
+        java.util.Collections.sort(t, new java.util.Comparator<long[]>() { @Override public int compare(long[] x, long[] y) { return Long.compare(y[0], x[0]); } });
+        long hz = android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < Math.min(6, t.size()); i++) b.append("\u2022 ").append(names.get((int) t.get(i)[1])).append(' ').append(dur(t.get(i)[0] * 1000 / Math.max(1, hz))).append('\n');
+        return b.toString();
+    }
+
     static synchronized String report(Context c) {
         load(c);
         screen(c, onScreen); // bring the totals up to now
@@ -94,6 +116,9 @@ final class BatteryLog {
         b.append("While you were in other apps:\n");
         for (int i = 0; i < NAMES.length; i++) b.append("• ").append(bg[i]).append(' ').append(NAMES[i]).append('\n');
         b.append("• web tabs awake ").append(dur(web)).append("\n\n");
+        b.append("Web tabs while away: ").append("always".equals(FeedWeb.bgMode(c)) ? "always running" : FeedWeb.background(c) ? "frozen, except playing sound" : "always frozen").append('\n');
+        b.append("Keep Canopy running: ").append(KeepAliveService.enabled(c) ? "on" : "off").append("\n\n");
+        b.append("Busiest threads since Canopy started:\n").append(threads()).append('\n');
         // a plain reading of the numbers
         double bgShare = bgWall > 0 ? bgCpu * 100.0 / bgWall : 0;
         if (bgShare < 0.5) b.append("Background use is tiny (under 0.5% of the time). Most of what Android shows for Canopy is the time the home screen itself is on screen.");

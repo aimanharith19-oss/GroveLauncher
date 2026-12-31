@@ -23,10 +23,25 @@ public class BadgeService extends NotificationListenerService {
     static synchronized void setInstance(BadgeService v) { instance = v; }
 
     /** Counting reads every notification again: once per burst (a download updates its notification many times a second). */
-    private final Runnable count = new Runnable() { @Override public void run() { if (instance == BadgeService.this) recount(); } };
-    private void recountSoon() { if (!App.MAIN.hasCallbacks(count)) App.MAIN.postDelayed(count, 250); }
+    private final Runnable count = new Runnable() {
+        @Override public void run() {
+            if (instance == BadgeService.this) App.IO.execute(new Runnable() { @Override public void run() { recount(); } }); // a big answer from Android: off the main thread
+        }
+    };
+    private boolean stale;
+    /** While you're in other apps or the screen is off nobody sees the dots: they are counted once, when you come home. */
+    private void recountSoon() {
+        if (!LagMonitor.foreground) { stale = true; return; }
+        if (!App.MAIN.hasCallbacks(count)) App.MAIN.postDelayed(count, 250);
+    }
 
-    @Override public void onListenerConnected() { setInstance(this); recount(); MusicHistory.start(this); }
+    /** The home screen is back. */
+    static void home() {
+        BadgeService s = instance;
+        if (s != null && s.stale) { s.stale = false; App.MAIN.removeCallbacks(s.count); s.count.run(); }
+    }
+
+    @Override public void onListenerConnected() { setInstance(this); recountSoon(); MusicHistory.start(this); }
 
     /** Opened from an app menu: dismiss it like the notification shade does. */
     static void dismiss(String key) {
@@ -34,21 +49,21 @@ public class BadgeService extends NotificationListenerService {
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         BatteryLog.count(BatteryLog.NOTIFICATION);
+        if (sbn == null || sbn.isOngoing()) return; // never counted, never in the history
         try { NotifHistory.record(this, sbn); } catch (Throwable ignored) { CrashLog.quiet(ignored); }
         recountSoon();
     }
-    @Override public void onNotificationRemoved(StatusBarNotification sbn) { recountSoon(); }
+    @Override public void onNotificationRemoved(StatusBarNotification sbn) { if (sbn == null || !sbn.isOngoing()) recountSoon(); }
     @Override public void onListenerDisconnected() { setInstance(null); MusicHistory.stop(); post(new HashMap<String, Integer>()); }
 
-    private void recount() {
+    private synchronized void recount() { // one at a time: the newest count is the one that stays
         final Map<String, Integer> m = new HashMap<>();
         boolean menu = Prefs.sp(this).getBoolean("menu_notifications", true);
         final Map<String, java.util.List<Badges.Note>> notes = new HashMap<>();
-        final java.util.Set<String> ongoing = new java.util.HashSet<>();
         try {
             StatusBarNotification[] all = getActiveNotifications();
             if (all != null) for (StatusBarNotification n : all) {
-                if (!n.isClearable() || n.isOngoing()) { ongoing.add(n.getPackageName()); continue; }
+                if (!n.isClearable() || n.isOngoing()) continue;
                 Notification no = n.getNotification();
                 if ((no.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
                 int add = no.number > 0 ? no.number : 1;
@@ -66,7 +81,7 @@ public class BadgeService extends NotificationListenerService {
             }
         } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         for (java.util.List<Badges.Note> l : notes.values()) java.util.Collections.sort(l, detached1());
-        App.MAIN.post(detached2(notes, ongoing));
+        App.MAIN.post(detached2(notes));
         post(m);
     }
 
@@ -82,7 +97,7 @@ public class BadgeService extends NotificationListenerService {
     }
 
     /** Made in a static method so it holds no reference to the outer object. */
-    private static Runnable detached2(final Map<String, java.util.List<Badges.Note>> notes, final java.util.Set<String> ongoing) {
-        return new Runnable() { @Override public void run() { Badges.setNotes(notes); Badges.setOngoing(ongoing); } };
+    private static Runnable detached2(final Map<String, java.util.List<Badges.Note>> notes) {
+        return new Runnable() { @Override public void run() { Badges.setNotes(notes); } };
     }
 }

@@ -148,7 +148,15 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         if (FeedWeb.freshStart(this)) {
             final String cur = FeedWeb.prefs(this).getString("current", "feed");
             if (cur != null && FeedWeb.tabs(this).contains(cur) && !webViews.containsKey(cur)) {
-                App.MAIN.postDelayed(new Runnable() { @Override public void run() { if (!isDestroyed()) feedWebView(cur); } }, 1500);
+                App.MAIN.postDelayed(new Runnable() { @Override public void run() {
+                    if (isDestroyed() || stopped) return; // (opened behind another app it was never frozen)
+                    feedWebView(cur);
+                    root.postDelayed(new Runnable() { @Override public void run() { // loaded: it must not keep running behind the home screen
+                        if (stopped || feedAmt > 0.02f || overlayAnimating) return; // frozen when you leave, or on screen
+                        webForFeed = true;
+                        syncWebToFeed();
+                    } }, 20_000);
+                } }, 1500);
             }
         }
         // Text drawn on the wallpaper follows it: black on light wallpapers, white on dark ones.
@@ -204,6 +212,9 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
         super.onStart();
         life("start");
         stopped = false;
+        BadgeService.home();
+        repo.home();
+        if (feed != null) feed.home();
         settleHome();
         iconsDark = null; // reapplied below: the system may have reset it while another app was on top
         // (the status bar is set once, in onResume)
@@ -234,11 +245,17 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
     private boolean webAsleep;
     private final Runnable sleepWebRunnable = new Runnable() { @Override public void run() { sleepWeb(); } };
 
+    /** With the media volume at zero nobody hears a tab: it isn't kept playing while you're away. */
+    private boolean audible() {
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        return am == null || am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) > 0;
+    }
+
     /** Freezes the websites' scripts (they stay loaded — nothing is closed or reloaded). Playing media is spared. */
     private void sleepWeb() {
         root.removeCallbacks(sleepWebRunnable);
         if (shown || !stopped) return;
-        boolean keep = FeedWeb.background(this), spared = false;
+        boolean keep = FeedWeb.background(this) && audible(), spared = false;
         android.webkit.WebView any = null;
         for (java.util.Map.Entry<String, android.webkit.WebView> e : webViews.entrySet()) {
             any = e.getValue();
@@ -1643,6 +1660,7 @@ public class LauncherActivity extends Activity implements AppRepository.Listener
 
     private View backdrop;
     private float feedAmt, overlayAmt;
+    boolean feedOpen() { return feedAmt > 0.02f; }
     private android.widget.ImageView blurLayer;
     private Boolean windowBlur;
 

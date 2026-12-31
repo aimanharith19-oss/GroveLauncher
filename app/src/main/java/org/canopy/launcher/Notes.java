@@ -152,6 +152,7 @@ public final class Notes {
         save(c, new ArrayList<Note>(), fromFeed);
     }
 
+    private static final java.util.Map<Long, String> POSTED = new java.util.concurrent.ConcurrentHashMap<>();
     private static int nid(long id) { return BASE + (int) (Math.abs(id) % 100000); }
 
     private static void cancel(Context c, long id) {
@@ -175,13 +176,14 @@ public final class Notes {
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         }
+        java.util.Set<Integer> live = new java.util.HashSet<>();
         // Scrigno gave no answer: that isn't "no notes", so what is in the shade stays there
         if (!linked || ScrignoLink.answered) try {
             for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
                 if (CHANNEL.equals(s.getNotification().getChannelId()) && s.getId() >= BASE) {
                     boolean keep = false;
                     for (Note n : l) if (n.notify && nid(n.id) == s.getId()) keep = true;
-                    if (!keep) nm.cancel(s.getId());
+                    if (!keep) nm.cancel(s.getId()); else live.add(s.getId());
                 }
         } catch (RuntimeException ignored) { CrashLog.quiet(ignored); }
         int accent = Prefs.accent(c);
@@ -210,6 +212,9 @@ public final class Notes {
                     .addAction(new Notification.Action.Builder(null, "Edit", edit).build())
                     .addAction(new Notification.Action.Builder(null, "New note", add).build()); // Delete lives in Edit and asks first
             if (!rest.isEmpty()) b.setStyle(new Notification.BigTextStyle().bigText(rest)); // a one-line note shows once, not twice
+            String sig = n.text + accent;
+            if (live.contains(nid(n.id)) && sig.equals(POSTED.get(n.id))) continue; // already there, unchanged
+            POSTED.put(n.id, sig);
             try { nm.notify(nid(n.id), b.build()); } catch (Exception ignored) { CrashLog.quiet(ignored); }
         }
     }

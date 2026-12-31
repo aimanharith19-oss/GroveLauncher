@@ -46,7 +46,7 @@ public final class AppRepository {
     private int generation;
 
     private final Runnable reloadRunnable = new Runnable() {
-        @Override public void run() { reload(); }
+        @Override public void run() { reloadWaiting = false; reload(); }
     };
 
     static synchronized AppRepository get(Context c) {
@@ -69,6 +69,16 @@ public final class AppRepository {
     }
 
     private void schedule() {
+        App.MAIN.removeCallbacks(reloadRunnable);
+        reloadWaiting = true;
+        // while you're away, a night of app updates reads the app list once, not once per app
+        App.MAIN.postDelayed(reloadRunnable, LagMonitor.foreground ? 350 : 60_000);
+    }
+
+    private boolean reloadWaiting;
+    /** The home screen is back: a change that was waiting is read now. */
+    void home() {
+        if (!reloadWaiting) return;
         App.MAIN.removeCallbacks(reloadRunnable);
         App.MAIN.postDelayed(reloadRunnable, 350);
     }

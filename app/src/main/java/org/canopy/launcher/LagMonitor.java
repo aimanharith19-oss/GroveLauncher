@@ -24,7 +24,7 @@ final class LagMonitor {
     private static long sampledSeq = -1;
     private static final ArrayDeque<String> log = new ArrayDeque<>();
     private static Thread watch;
-    static volatile boolean foreground = true; // the launcher is on screen (set from onStart / onStop)
+    static volatile boolean foreground; // the launcher is on screen (set from onStart / onStop)
     /** The one place that changes it (instance code calls this instead of writing the shared field). */
     static synchronized void setForeground(boolean v) {
         foreground = v;

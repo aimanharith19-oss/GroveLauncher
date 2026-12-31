@@ -1037,7 +1037,17 @@ public final class FeedPage extends LinearLayout {
     public void refresh() {
         removeCallbacks(rebuild);
         if (getWindowToken() == null) { rebuildNow(); return; }
+        if (!LagMonitor.foreground) { stale = true; return; } // nobody sees it: once, when you come home
         post(rebuild);
+    }
+    private boolean stale;
+
+    /** The home screen is back: what changed while you were away is redrawn, after the return animation. */
+    void home() {
+        if (!stale) return;
+        stale = false;
+        removeCallbacks(refreshLater);
+        postDelayed(refreshLater, launcher.feedOpen() ? 0 : 2500);
     }
 
     private void rebuildNow() {
@@ -1367,7 +1377,7 @@ public final class FeedPage extends LinearLayout {
     private final Runnable externalChange = new Runnable() {
         @Override public void run() {
             removeCallbacks(this);
-            if (isAttachedToWindow() && cards.findFocus() instanceof EditText) { postDelayed(this, 3000); return; }
+            if (LagMonitor.foreground && isAttachedToWindow() && cards.findFocus() instanceof EditText) { postDelayed(this, 3000); return; }
             refresh();
         }
     };
@@ -2239,13 +2249,31 @@ public final class FeedPage extends LinearLayout {
         row.addView(b, lp);
     }
 
+    /** Listens only while the home screen is visible: Bastion's DNS filter reports every few seconds, day and night. */
+    private static final class GuardCard extends LinearLayout {
+        android.database.ContentObserver watch;
+        private boolean watching;
+        GuardCard(Context c) { super(c); }
+
+        @Override public void onVisibilityAggregated(boolean vis) {
+            super.onVisibilityAggregated(vis);
+            if (watch == null || vis == watching) return;
+            try {
+                if (vis) getContext().getContentResolver().registerContentObserver(GUARD_STATUS, true, watch);
+                else getContext().getContentResolver().unregisterContentObserver(watch);
+                watching = vis;
+            } catch (RuntimeException e) { CrashLog.quiet(e); }
+            if (vis) watch.dispatchChange(false, null); // what changed meanwhile
+        }
+    }
+
     /**
      * Bastion's status, live (it tells Canopy when anything changes): realtime scanning with a switch, web
      * protection, threats, the firewall, and its latest activity — plus scan, update and firewall controls.
      */
     private View guardBody() {
         final Context c = getContext();
-        final LinearLayout col = new LinearLayout(c);
+        final GuardCard col = new GuardCard(c);
         col.setOrientation(VERTICAL);
         final android.database.ContentObserver obs = new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
             // Bastion signals at most every ~5 s; rebuild only while the card is on screen
@@ -2254,15 +2282,7 @@ public final class FeedPage extends LinearLayout {
         col.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override public void onGlobalLayout() { if (Boolean.TRUE.equals(col.getTag(R.id.notif_dirty)) && notifsVisible(col)) { col.setTag(R.id.notif_dirty, null); fillGuard(col); } }
         });
-        col.addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) {
-                try { c.getContentResolver().registerContentObserver(GUARD_STATUS, true, obs); } catch (Exception ignored) { CrashLog.quiet(ignored); }
-                fillGuard(col);
-            }
-            @Override public void onViewDetachedFromWindow(View v) {
-                try { c.getContentResolver().unregisterContentObserver(obs); } catch (Exception ignored) { CrashLog.quiet(ignored); }
-            }
-        });
+        col.watch = obs;
         fillGuard(col);
         return col;
     }

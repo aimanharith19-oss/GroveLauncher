@@ -266,6 +266,10 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
+            <!-- Running-service notifications (VPN speed, downloads, players) change every second: Android no longer wakes Canopy for them -->
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="ongoing" />
         </service>
 
     </application>
